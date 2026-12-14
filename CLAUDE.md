@@ -27,7 +27,8 @@ Restrições: carta de até 2 páginas, PT-BR, formato carta; data de referênci
 
 ## Arquitetura
 `python run.py --client albert --date 2025-05-07` → saídas em `output/<cliente>/<AAAA-MM>/`.
-1. Extrato → `portfolio.json`: LLM extrai; código confere as somas (para se não bater).
+1. Extrato → `portfolio.json`: LLM extrai; código confere as somas, a coerência de cada
+   linha e se cada valor está escrito no extrato. Uma correção; se falhar de novo, para.
 2. Cálculo do mês → `metrics.json`: código.
 3. Research → `macro_view.json`: LLM, uma vez por mês para todos os clientes, com trecho de evidência.
 4. Regras do perfil → `candidates.json`: código (`config/`).
@@ -71,5 +72,8 @@ em grafos do Rivet (inglês, com Graph Input/Output), chamados pelo Python via
 
 ## Status do essencial
 0. Setup: feito.
-1. Extrato em tabela · 2. Cálculo do mês · 3. Regras do perfil · 4. Grafos Rivet ·
+1. Extrato em tabela: feito (14/12/2026). gpt-4.1 escolhido por medição (10/10 aceitos
+   e iguais ao gabarito; o mini teve 8/10). O custo que o Rivet informa vem errado
+   (1000x menor); guardamos só tokens.
+2. Cálculo do mês · 3. Regras do perfil · 4. Grafos Rivet ·
 5. Validador · 6. PDF · 7. Relatório curto e README.

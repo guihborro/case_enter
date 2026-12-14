@@ -1,0 +1,133 @@
+version: 4
+data:
+  attachedData:
+    trivet:
+      testSuites: []
+      version: 1
+  graphs:
+    extract_statement:
+      metadata:
+        description: >-
+          Reads the text of an account statement and returns every field as JSON,
+          in the schema received as input (OpenAI Structured Outputs). Python then
+          checks every total and every value against the text before trusting it.
+          On a second attempt, 'feedback' lists the checks the first answer failed.
+        id: extract_statement
+        name: extract_statement
+      nodes:
+        '[in_statement_text]:graphInput "Graph Input"':
+          data:
+            dataType: string
+            id: statement_text
+            useDefaultValueInput: false
+          outgoingConnections:
+            - data->"Statement prompt" prompt_statement/statement_text
+          visualData: 0/250/330/1//
+        '[in_feedback]:graphInput "Graph Input"':
+          data:
+            dataType: string
+            id: feedback
+            useDefaultValueInput: false
+          outgoingConnections:
+            - data->"Statement prompt" prompt_statement/feedback
+          visualData: 0/0/330/9//
+        '[in_response_schema]:graphInput "Graph Input"':
+          data:
+            dataType: object
+            id: response_schema
+            useDefaultValueInput: false
+          outgoingConnections:
+            - data->"Extract statement" chat_extract/responseSchema
+          visualData: 0/500/330/2//
+        '[system_rules]:text "Extraction rules"':
+          data:
+            text: |-
+              You extract data from the text of a Brazilian brokerage account statement (XP Investimentos).
+
+              How the text looks:
+              - It was extracted from a PDF, so the table layout is lost. Column headers and values are listed one per line.
+              - Inside a table block, the values of each column follow the same order as the asset names of that block.
+              - Some blocks show the values before the asset names, and column headers can repeat.
+
+              Rules:
+              - Copy values exactly as written. Never calculate, infer, round or complete a value.
+              - If a field is not shown for an asset, return null.
+              - Numbers mix US style (R$386,858.82) and Brazilian style (R$ 83.267,36; -41,7%). Return plain numbers: 386858.82, 83267.36, -41.7.
+              - Percentages stay in percentage points: 8.91% is 8.91.
+              - Dates are returned as YYYY-MM-DD: 22/04/2021 is 2021-04-22.
+              - Copy asset names and rates exactly as written, keeping the original spelling.
+              - List every asset exactly once.
+              - The field descriptions in the response schema say which statement column feeds each field.
+          outgoingConnections:
+            - output->"Extract statement" chat_extract/systemPrompt
+          visualData: 420/-150/380/3//
+        '[prompt_statement]:prompt "Statement prompt"':
+          data:
+            enableFunctionCall: false
+            promptText: |-
+              Extract every field of the account statement below.
+              {{feedback}}
+              <statement>
+              {{statement_text}}
+              </statement>
+            type: user
+            useTypeInput: false
+          outgoingConnections:
+            - output->"Extract statement" chat_extract/prompt
+          visualData: 420/250/330/4//
+        '[chat_extract]:chat "Extract statement"':
+          data:
+            additionalParameters: []
+            cache: false
+            enableFunctionUse: false
+            maxTokens: 8000
+            model: gpt-4.1
+            outputUsage: true
+            overrideModel: ""
+            parallelFunctionCalling: false
+            responseFormat: json_schema
+            responseSchemaName: account_statement
+            stop: ""
+            temperature: 0
+            top_p: 1
+            useAdditionalParametersInput: false
+            useAsGraphPartialOutput: false
+            useFrequencyPenaltyInput: false
+            useMaxTokensInput: false
+            useModelInput: false
+            usePresencePenaltyInput: false
+            useStop: false
+            useStopInput: false
+            useTemperatureInput: false
+            useTopP: false
+            useTopPInput: false
+            useUseTopPInput: false
+            useUserInput: false
+          outgoingConnections:
+            - response->"Parse JSON" json_statement/input
+            - usage->"Graph Output" out_usage/value
+          visualData: 860/250/280/5//
+        '[json_statement]:extractJson "Parse JSON"':
+          data: {}
+          outgoingConnections:
+            - output->"Graph Output" out_statement/value
+          visualData: 1220/200/280/6//
+        '[out_statement]:graphOutput "Graph Output"':
+          data:
+            dataType: object
+            id: statement
+          visualData: 1580/200/300/7//
+        '[out_usage]:graphOutput "Graph Output"':
+          data:
+            dataType: object
+            id: usage
+          visualData: 1580/450/300/8//
+  metadata:
+    description: >-
+      Monthly investment letter for XP middle-market clients (Enter case, v2).
+      Each graph is one LLM step with explicit inputs and outputs, called from
+      Python (run.py) through rivet-node. Calculations, rules, validation and the
+      PDF are done in Python.
+    id: monthly_letter_v2
+    title: Monthly Letter v2
+  plugins: []

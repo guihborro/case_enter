@@ -1,7 +1,7 @@
 """Generate the monthly investment letter for one client on one reference date.
 
 Usage:
-    python run.py --client albert --date 2025-05-07
+    python run.py --client albert --date 2025-05-07 [--refresh]
 
 One run = one client + one reference date = one letter. Every step writes its
 result to output/<client>/<YYYY-MM>/, so any number in the letter can be traced
@@ -11,6 +11,8 @@ back to the file (and the input) that produced it.
 import argparse
 from datetime import date
 from pathlib import Path
+
+from src.ingest.statement import StatementRejected, build_portfolio
 
 ROOT = Path(__file__).resolve().parent
 
@@ -41,6 +43,11 @@ def parse_args(argv=None):
         type=date.fromisoformat,
         help="reference date of the letter, YYYY-MM-DD (e.g. 2025-05-07)",
     )
+    parser.add_argument(
+        "--refresh",
+        action="store_true",
+        help="call the LLM again even if a cached answer exists for the same inputs",
+    )
     return parser.parse_args(argv)
 
 
@@ -53,9 +60,18 @@ def main(argv=None):
 
     out_dir = ROOT / "output" / args.client / args.date.strftime("%Y-%m")
     out_dir.mkdir(parents=True, exist_ok=True)
-
     print(f"Client: {args.client} | reference date: {args.date} | output: {out_dir}")
-    for name, output_file, description in STEPS:
+
+    try:
+        portfolio = build_portfolio(client_dir, out_dir, refresh=args.refresh)
+    except StatementRejected as rejected:
+        print(f"  [stopped] statement: {rejected}")
+        for check in rejected.failures:
+            print(f"    - {check.name}: {check.detail}")
+        raise SystemExit(1)
+    print(f"  [done] statement   -> {portfolio.name}")
+
+    for name, output_file, description in STEPS[1:]:
         print(f"  [not implemented] {name:<11} -> {output_file:<21} {description}")
 
 
