@@ -1,0 +1,88 @@
+"""Public market data, downloaded once and cached in data/external/.
+
+Sources (all official or the usual public source):
+  - Banco Central (SGS API): CDI daily rate (series 12), IPCA monthly (433)
+    and IPCA over 12 months (13522).
+  - Yahoo Finance (yfinance): Ibovespa daily closes (^BVSP).
+  - CVM open data: daily quota of every fund (inf_diario_fi_YYYYMM.zip).
+
+The cache makes reruns fast, works offline and keeps the numbers of a letter
+stable: delete data/external/ to download again.
+"""
+
+import csv
+import io
+import json
+import zipfile
+from datetime import date, timedelta
+from pathlib import Path
+
+import requests
+
+ROOT = Path(__file__).resolve().parents[2]
+CACHE = ROOT / "data" / "external"
+HEADERS = {"User-Agent": "monthly-letter-poc/1.0"}
+
+SGS_CDI_DAILY = 12
+SGS_IPCA_MONTH = 433
+SGS_IPCA_12M = 13522
+
+
+def _download(url: str, timeout: int = 120) -> bytes:
+    response = requests.get(url, headers=HEADERS, timeout=timeout)
+    response.raise_for_status()
+    return response.content
+
+
+def bcb_series(code: int, start: date, end: date) -> list[tuple[date, float]]:
+    """(date, value) of a Banco Central SGS series between two dates, inclusive."""
+    path = CACHE / "bcb" / f"sgs_{code}_{start}_{end}.json"
+    if not path.exists():
+        url = (f"https://api.bcb.gov.br/dados/serie/bcdata.sgs.{code}/dados?formato=json"
+               f"&dataInicial={start:%d/%m/%Y}&dataFinal={end:%d/%m/%Y}")
+        data = json.loads(_download(url))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    rows = json.loads(path.read_text(encoding="utf-8"))
+    parse = lambda text: date(int(text[6:10]), int(text[3:5]), int(text[0:2]))  # noqa: E731 (dd/mm/yyyy)
+    return [(parse(row["data"]), float(row["valor"])) for row in rows]
+
+
+def yahoo_closes(symbol: str, start: date, end: date) -> dict[date, float]:
+    """Daily closes of a Yahoo Finance symbol between two dates, inclusive."""
+    path = CACHE / "yahoo" / f"{symbol.replace('^', '')}_{start}_{end}.csv"
+    if not path.exists():
+        import yfinance as yf  # imported here: only needed when the cache is empty
+
+        history = yf.Ticker(symbol).history(start=start, end=end + timedelta(days=1), auto_adjust=False)
+        if history.empty:
+            raise RuntimeError(f"Yahoo Finance returned no data for {symbol} from {start} to {end}")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(["date", "close"])
+            for timestamp, close in history["Close"].items():
+                writer.writerow([timestamp.date().isoformat(), f"{close:.2f}"])
+    with path.open(encoding="utf-8") as f:
+        return {date.fromisoformat(row["date"]): float(row["close"]) for row in csv.DictReader(f)}
+
+
+def cvm_quotas(cnpjs: set[str], months: set[str]) -> dict[str, dict[date, float]]:
+    """Daily quota of each fund (CNPJ as 00.000.000/0000-00) in the given months (YYYYMM)."""
+    quotas = {cnpj: {} for cnpj in cnpjs}
+    for month in sorted(months):
+        path = CACHE / "cvm" / f"inf_diario_fi_{month}.zip"
+        if not path.exists():
+            url = f"https://dados.cvm.gov.br/dados/FI/DOC/INF_DIARIO/DADOS/inf_diario_fi_{month}.zip"
+            content = _download(url, timeout=300)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
+        with zipfile.ZipFile(path) as archive:
+            for name in archive.namelist():
+                with archive.open(name) as raw:
+                    for row in csv.DictReader(io.TextIOWrapper(raw, encoding="latin-1"), delimiter=";"):
+                        cnpj = row["CNPJ_FUNDO_CLASSE"]
+                        # A fund with sub-classes reports one row per sub-class; we use the class row.
+                        if cnpj in quotas and not row.get("ID_SUBCLASSE"):
+                            quotas[cnpj][date.fromisoformat(row["DT_COMPTC"])] = float(row["VL_QUOTA"])
+    return quotas

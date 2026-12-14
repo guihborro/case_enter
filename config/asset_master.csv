@@ -1,0 +1,13 @@
+statement_name,kind,asset_class,sub_class,private_credit,cnpj,current_ticker,note
+LREN3,stock,equity,stock,no,,LREN3,Lojas Renner
+MRFG3,stock,equity,stock,no,,MRFG3,Marfrig; Yahoo keeps its price history under MBRF3.SA
+ARZZ3,stock,equity,stock,no,,AZZA3,Arezzo&Co merged with Grupo Soma in 2024 and now trades as AZZA3
+HAPV3,stock,equity,stock,no,,HAPV3,Hapvida; 15:1 reverse split on 2025-06-06 (after the reference date)
+Riza Lotus Plus Advisory FIC FIRF REF DI CP,fund,fixed_income,postfixed,yes,43.917.493/0001-31,,CVM: RIZA LOTUS PLUS ADVISORY FI FINANCEIRO EM COTAS DE FUNDOS DE INVESTIMENTO RENDA FIXA
+Brave I FIC FIM CP,fund,multimarket,credit,yes,,,Not found by name in the CVM registry (current or legacy): CNPJ to be confirmed by the advisor
+Trend Investback FIC FIRF Simples,fund,fixed_income,postfixed,no,,,Not found by name in the CVM registry; may have been renamed (TREND INB?) but not confirmed
+Truxt Long Bias Advisory FIC FIM,fund,equity,long_biased,no,30.830.162/0001-18,,Legally a multimarket fund; long-biased equity in practice
+STK Long Biased FIC FIA,fund,equity,long_biased,no,12.282.747/0001-69,,
+Constellation Institucional Advisory FIC FIA,fund,equity,equity_fund,no,34.462.109/0001-62,,
+Ibiuna Hedge ST Advisory FIC FIM,fund,multimarket,macro,no,30.493.349/0001-73,,
+CDB BANCO C6 CONSIGNADO S.A. - SET/2024,bond,fixed_income,inflation,no,,,Bank CDB (FGC coverage); IPCA + 5.45%

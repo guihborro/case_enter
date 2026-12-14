@@ -66,6 +66,13 @@ em grafos do Rivet (inglês, com Graph Input/Output), chamados pelo Python via
   histórico da MRFG3 está em MBRF3.SA. Hapvida grupou 15:1 em 06/06/2025.
 - Copom: meta Selic 14,25% → 14,75% (decisão 07/05/2025, vigência 08/05). CDI de
   08/04 a 07/05/2025: +1,003%. Ibovespa 07/04→07/05/2025: +6,22%.
+- Fundos na CVM (classe Advisory quando o extrato diz Advisory): Riza 43.917.493/0001-31,
+  Truxt 30.830.162/0001-18, STK 12.282.747/0001-69, Constellation 34.462.109/0001-62,
+  Ibiuna 30.493.349/0001-73. Brave I e Trend Investback não foram achados pelo nome: ficam
+  sem rendimento do mês e com alerta. Mês (cotas CVM): Riza +1,15%; Truxt +9,16%;
+  STK +8,80%; Constellation +11,91%; Ibiuna +0,63%. Ativos com dado (64% do investido): +3,02%.
+- IPCA público em 07/05/2025: março, 0,56% no mês e 5,48% em 12 meses (abril saiu em 09/05).
+- Caixa parado: 19,3% do patrimônio; deixou de render ≈ R$ 749 a 100% do CDI no mês.
 - Relatório macro (06/02/2025): PIB 2,0% (2025); IPCA 6,1%; Selic terminal 15,50%;
   câmbio 6,20; Fed sem cortes. Dívida bruta tem dois valores no próprio relatório
   (tabela 80,3/83,9; texto 79,9/83,6). Visão baixista para preço de commodities.
@@ -75,5 +82,7 @@ em grafos do Rivet (inglês, com Graph Input/Output), chamados pelo Python via
 1. Extrato em tabela: feito (14/12/2026). gpt-4.1 escolhido por medição (10/10 aceitos
    e iguais ao gabarito; o mini teve 8/10). O custo que o Rivet informa vem errado
    (1000x menor); guardamos só tokens.
-2. Cálculo do mês · 3. Regras do perfil · 4. Grafos Rivet ·
+2. Cálculo do mês: feito (14/12/2026). Fundos pela cota diária da CVM (CNPJ em
+   `config/asset_master.csv`); IPCA só o já publicado na data da carta.
+3. Regras do perfil · 4. Grafos Rivet ·
 5. Validador · 6. PDF · 7. Relatório curto e README.

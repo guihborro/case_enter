@@ -9,10 +9,13 @@ back to the file (and the input) that produced it.
 """
 
 import argparse
+import json
+import sys
 from datetime import date
 from pathlib import Path
 
 from src.ingest.statement import StatementRejected, build_portfolio
+from src.metrics.month import build_metrics
 
 ROOT = Path(__file__).resolve().parent
 
@@ -52,11 +55,15 @@ def parse_args(argv=None):
 
 
 def main(argv=None):
+    sys.stdout.reconfigure(encoding="utf-8")  # alerts are in Portuguese; Windows consoles default to cp1252
     args = parse_args(argv)
 
     client_dir = ROOT / "data" / "clients" / args.client
     if not client_dir.is_dir():
         raise SystemExit(f"Client folder not found: {client_dir} (see data/README.md)")
+    price_file = ROOT / "data" / "market" / f"stock_prices_{args.date}.csv"
+    if not price_file.exists():
+        raise SystemExit(f"Price file not found for {args.date}: {price_file}")
 
     out_dir = ROOT / "output" / args.client / args.date.strftime("%Y-%m")
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -71,7 +78,13 @@ def main(argv=None):
         raise SystemExit(1)
     print(f"  [done] statement   -> {portfolio.name}")
 
-    for name, output_file, description in STEPS[1:]:
+    metrics_file = build_metrics(portfolio, args.date, price_file, out_dir)
+    alerts = json.loads(metrics_file.read_text(encoding="utf-8"))["alerts"]
+    print(f"  [done] metrics     -> {metrics_file.name} ({len(alerts)} alerts for the advisor)")
+    for alert in alerts:
+        print(f"    - [{alert['severity']}] {alert['message']}")
+
+    for name, output_file, description in STEPS[2:]:
         print(f"  [not implemented] {name:<11} -> {output_file:<21} {description}")
 
 

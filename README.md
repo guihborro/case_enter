@@ -10,8 +10,8 @@ choosing among allowed suggestions and explaining them, writing the letter).
 Calculations, profile rules, validation and PDF rendering are code. Every number
 in the letter is checked against the computed numbers before the advisor sees it.
 
-> Status: work in progress. Steps 0 (setup) and 1 (statement to table) are done;
-> the other pipeline steps are being implemented one by one.
+> Status: work in progress. Steps 0 (setup), 1 (statement to table) and 2 (month
+> calculation) are done; the other pipeline steps are being implemented one by one.
 
 ## How it works
 
@@ -65,6 +65,34 @@ was asked to fix it, it once changed the invested total to make the sum match;
 the provenance check rejected that too. gpt-4.1 costs about US$ 0.025 per
 statement (list price, retries included), once per client per month.
 
+### Step 2: month calculation
+
+Code only (`src/metrics/month.py`), writing `metrics.json`. Public data is
+downloaded once and cached in `data/external/` (`src/market/public_data.py`).
+
+- **Window:** 07/04/2025 to 07/05/2025, one month back from the reference date
+  (assumption: the price file does not say when its "last month price" is from).
+- **Month return:** stocks from the case price file, as the case asks; funds from
+  the daily quota the CVM publishes for each fund (the statement has no monthly
+  figure for funds). Funds are found by CNPJ in `config/asset_master.csv`, written
+  once and reviewed (see `config/README.md`). A fund without a confirmed CNPJ
+  gets no return and an alert: a guessed CNPJ would put a wrong number in the letter.
+- **Benchmarks:** CDI for the same window (Banco Central), Ibovespa for the same
+  window (Yahoo Finance), and the latest IPCA **already published** on the
+  reference date. The Banco Central series is indexed by reference month, so on
+  7 May it already shows April's IPCA, published only on 9 May; the code uses
+  March. A letter may only use what was public on its date.
+- **Portfolio facts:** allocation by asset class (with cash), largest position,
+  private credit share, and what the idle cash missed at 100% of the CDI.
+- **Alerts for the advisor:** anything odd is flagged, never silently fixed:
+  a matured bond still in the statement, statement quotes older than the month,
+  a stock moving 30% or more in a month, a price that differs between statement
+  and price file, a fund without CNPJ or quota, a ticker that changed.
+
+Albert, 07/04 to 07/05/2025: assets with data (64% of the invested amount)
++3.02%, against CDI +1.00% and Ibovespa +6.22%; stocks +3.30% (R$ 1,925.97);
+idle cash is 19.3% of equity and missed about R$ 749; 6 alerts.
+
 ## Setup
 
 Requirements: Python 3.12+, Node.js 20+.
@@ -92,6 +120,7 @@ Outputs go to `output/<client>/<YYYY-MM>/`.
 pytest
 ```
 
-The tests do not call the LLM: they check the golden extraction passes, that
-the mistakes the model really made are caught, and the retry and cache flow
-with canned answers.
+The tests use no network and no LLM: they check that the golden extraction
+passes, that the mistakes the model really made are caught, the retry and cache
+flow with canned answers, and the month calculation with fixed market data
+against the numbers verified by hand.
