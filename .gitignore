@@ -8,11 +8,7 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
-# Case files are not redistributable (see data/README.md)
-data/clients/
-data/research/
-data/market/
-data/original/
+# Cache of public data downloaded by the pipeline (BCB, CVM, B3); rebuilt on demand
 data/external/
 
 # Pipeline runs (contain case data). Final deliverables are added explicitly.

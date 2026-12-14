@@ -1,8 +1,9 @@
 # Case data
 
-The case files are **not versioned**: the XP research report forbids redistribution
-and this repository may be public. Download them from the case Google Drive folder
-(`[External] Challenge`) and save them with the names below.
+The case files come from the case Google Drive folder (`[External] Challenge`).
+They are versioned only because this repository is **private**: the XP research
+report forbids redistribution, so never make the repository public with them.
+The table maps each file to its original name in the Drive.
 
 | Path in this repo | Original name in the Drive | Drive file ID |
 |---|---|---|
