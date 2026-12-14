@@ -1,0 +1,19 @@
+# Secrets: the OpenAI key lives only in .env
+.env
+
+# Environments and caches
+.venv/
+node_modules/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Case files are not redistributable (see data/README.md)
+data/clients/
+data/research/
+data/market/
+data/original/
+data/external/
+
+# Pipeline runs (contain case data). Final deliverables are added explicitly.
+output/

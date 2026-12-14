@@ -1,0 +1,15 @@
+# Configuration and data access
+python-dotenv>=1.0      # loads OPENAI_API_KEY from .env
+pyyaml>=6.0             # profile rules and other config files
+pydantic>=2.8           # schemas for every JSON the pipeline writes or receives from the LLM
+requests>=2.32          # BCB (CDI, IPCA) and CVM (fund quotas) public APIs
+yfinance>=1.0           # Ibovespa and B3 closes for benchmarks and data checks
+
+# Charts and letter rendering
+matplotlib>=3.9         # contribution chart
+jinja2>=3.1             # HTML letter template
+playwright>=1.48        # HTML -> PDF with headless Chromium
+pypdf>=5.0              # page count check (letter must fit in 2 pages)
+
+# Tests
+pytest>=8.3

@@ -1,0 +1,72 @@
+# Case Enter: carta mensal de investimentos (XP middle market)
+
+Contexto do projeto para o Claude. Resumo verificado contra os arquivos do case em 14/12/2026.
+
+## Regras de trabalho
+- Código, comentários, prompts e grafo do Rivet: inglês. Carta ao cliente: PT-BR.
+  Explicações ao Guilherme: PT-BR.
+- A chave da OpenAI fica só no `.env` (`OPENAI_API_KEY`). Nunca em código, no
+  `.rivet-project` ou no git.
+- O repositório no GitHub (guihborro/case_enter) estava **público** em 14/12/2026.
+  Os arquivos do case não vão para o git (o relatório da XP proíbe redistribuição).
+  Ver `data/README.md`.
+- O Guilherme precisa explicar e defender tudo sozinho: código simples e legível,
+  e o "porquê" de cada decisão documentado.
+- Prazo de entrega: 21/12/2026.
+
+## O case
+A XP quer que cada assessor atenda 3x mais clientes com menos de R$ 1 mi. A carta
+mensal explica: (1) como a carteira foi no mês, (2) como o cenário pode afetá-la,
+(3) como considerar ajustá-la conforme o perfil de risco e o research.
+A "v1" é o MVP que a Enter entregou: `data/original/v1_enter_challenge.rivet-project`
+e a carta `data/original/v1_output_letter.docx` ("Prezado João"). É o "antes".
+Restrições: carta de até 2 páginas, PT-BR, formato carta; data de referência 07/05/2025.
+
+## Arquitetura
+`python run.py --client albert --date 2025-05-07` → saídas em `output/<cliente>/<AAAA-MM>/`.
+1. Extrato → `portfolio.json`: LLM extrai; código confere as somas (para se não bater).
+2. Cálculo do mês → `metrics.json`: código.
+3. Research → `macro_view.json`: LLM, uma vez por mês para todos os clientes, com trecho de evidência.
+4. Regras do perfil → `candidates.json`: código (`config/`).
+5. Sugestões → `recommendations.json`: LLM escolhe dentro dos candidatos; código valida.
+6. Carta → `letter.json`: LLM escreve; código confere cada número.
+7. PDF: modelo HTML → Chromium (Playwright); até 2 páginas.
+Híbrido: Python faz dados, contas, regras, validação e PDF. As chamadas de LLM ficam
+em grafos do Rivet (inglês, com Graph Input/Output), chamados pelo Python via
+`@ironclad/rivet-node`.
+
+## Decisões
+- Uma execução = um cliente + uma data = uma carta.
+- Janela do mês: 07/04/2025 → 07/05/2025 (hipótese: o CSV não diz a data do "last month price").
+- Os dados do case são a verdade da carta; anomalias viram alertas para o assessor.
+- Referência principal: IPCA (o perfil quer preservar o poder de compra); depois CDI;
+  Ibovespa só para a parte em ações.
+- Perfil vira regras escritas uma vez (YAML). O LLM não reinterpreta o perfil.
+- "Caiu muito" não é "vender": queda gera alerta de revisão.
+- O relatório da XP é só macro, não recomenda ativos. A tradução tema → classe é nossa,
+  em config, revisável.
+- A carta sugere ("vale considerar"); o assessor não gere a carteira (item 6 do aviso
+  legal do relatório da XP).
+
+## Fatos verificados dos dados
+- Patrimônio R$ 386.858,82 = investido R$ 312.186,20 + saldo R$ 74.672,62.
+  Classes: ações 60.311,79; fundos 211.395,66; renda fixa (CDB) 40.478,75. Todas batem.
+- Ações no mês (CSV): +3,30%, +R$ 1.925,97 (LREN3 +8,94%, MRFG3 −16,38%,
+  ARZZ3 +0,05%, HAPV3 +76,44%).
+- O extrato é, na prática, de abril/2024: os preços das 4 ações são os fechamentos
+  reais de 05/04/2024 (LREN3 16,94; ARZZ3 56,58; HAPV3 3,97; MRFG3 10,26) e a cota
+  dos fundos é de 04–05/04/2024.
+- HAPV3 no CSV mistura anos: 2,25 = fechamento real de 07/05/2025; 3,97 = 05/04/2024.
+  Mês real (07/04→07/05/2025): 2,06 → 2,25. MRFG3 a 12,27 não bate com nenhuma data.
+- CDB C6 IPCA+5,45% venceu em 05/09/2024. ARZZ3 virou AZZA3 (2024). No Yahoo, o
+  histórico da MRFG3 está em MBRF3.SA. Hapvida grupou 15:1 em 06/06/2025.
+- Copom: meta Selic 14,25% → 14,75% (decisão 07/05/2025, vigência 08/05). CDI de
+  08/04 a 07/05/2025: +1,003%. Ibovespa 07/04→07/05/2025: +6,22%.
+- Relatório macro (06/02/2025): PIB 2,0% (2025); IPCA 6,1%; Selic terminal 15,50%;
+  câmbio 6,20; Fed sem cortes. Dívida bruta tem dois valores no próprio relatório
+  (tabela 80,3/83,9; texto 79,9/83,6). Visão baixista para preço de commodities.
+
+## Status do essencial
+0. Setup: feito.
+1. Extrato em tabela · 2. Cálculo do mês · 3. Regras do perfil · 4. Grafos Rivet ·
+5. Validador · 6. PDF · 7. Relatório curto e README.

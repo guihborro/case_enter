@@ -1,0 +1,9 @@
+{
+  "name": "case-enter-xp-letter",
+  "private": true,
+  "type": "module",
+  "description": "Runs the Rivet graphs (the LLM steps of the monthly letter) from the command line.",
+  "engines": {
+    "node": ">=20"
+  }
+}
