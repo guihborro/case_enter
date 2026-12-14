@@ -7,9 +7,12 @@ Contexto do projeto para o Claude. Resumo verificado contra os arquivos do case 
   Explicações ao Guilherme: PT-BR.
 - A chave da OpenAI fica só no `.env` (`OPENAI_API_KEY`). Nunca em código, no
   `.rivet-project` ou no git.
-- O repositório no GitHub (guihborro/case_enter) estava **público** em 14/12/2026.
-  Os arquivos do case não vão para o git (o relatório da XP proíbe redistribuição).
-  Ver `data/README.md`.
+- O repositório no GitHub (guihborro/case_enter) é **privado** desde 14/12/2026, e por
+  isso os arquivos do case estão versionados em `data/`. Nunca torná-lo público com eles
+  (o relatório da XP proíbe redistribuição). Ver `data/README.md`.
+- Modelos liberados pela chave (14/12/2026): gpt-4o, gpt-4o-mini, gpt-4.1, gpt-4.1-mini e a
+  família gpt-5.x (ex.: gpt-5.4-mini, gpt-5.4-nano, gpt-5.5).
+- Node.js 26 + `@ironclad/rivet-node` 1.25 instalados; o projeto v1 carrega com `loadProjectFromFile`.
 - O Guilherme precisa explicar e defender tudo sozinho: código simples e legível,
   e o "porquê" de cada decisão documentado.
 - Prazo de entrega: 21/12/2026.

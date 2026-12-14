@@ -5,5 +5,8 @@
   "description": "Runs the Rivet graphs (the LLM steps of the monthly letter) from the command line.",
   "engines": {
     "node": ">=20"
+  },
+  "dependencies": {
+    "@ironclad/rivet-node": "^1.25.0"
   }
 }
