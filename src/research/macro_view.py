@@ -18,9 +18,9 @@ from datetime import date
 from pathlib import Path
 
 from src.llm import rivet
-from src.llm.checked_call import StepRejected, call_with_checks, retry_feedback, save_step_result
+from src.llm.checked_call import StepRejected, call_with_checks, retry_feedback
 from src.paths import RESEARCH_DIR
-from src.qa.check import Check
+from src.qa.check import Check, save_step_result
 from src.research.macro_checks import run_all_checks
 from src.research.macro_schema import MacroView
 

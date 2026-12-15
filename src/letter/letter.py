@@ -30,9 +30,9 @@ from src.letter.facts import LetterContext, build_context
 from src.letter.letter_checks import check_text
 from src.letter.letter_schema import SECTIONS, Letter
 from src.llm import rivet
-from src.llm.checked_call import StepRejected, call_with_checks, llm_summary, retry_feedback, save_step_result
+from src.llm.checked_call import StepRejected, call_with_checks, llm_summary, retry_feedback
 from src.paths import ROOT
-from src.qa.check import Check
+from src.qa.check import Check, save_step_result
 from src.research.macro_schema import MacroView
 
 GRAPH = "write_letter"

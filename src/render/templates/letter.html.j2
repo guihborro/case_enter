@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+{#- The letter as printed. It lays out letter.json's blocks in their order and
+    with their exact text; it adds no words of its own, only the two charts. -#}
+{%- macro figure(fig, layout) %}
+  <figure class="{{ layout }}">
+    <figcaption>{{ fig.caption }}</figcaption>
+    {{ fig.svg }}
+    {%- if fig.note %}
+    <div class="note">{{ fig.note }}</div>
+    {%- endif %}
+  </figure>
+{%- endmacro %}
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>{{ title }}</title>
+  <style>{{ css }}</style>
+</head>
+<body>
+  <header class="letterhead">
+    <div class="title">{{ title }}</div>
+    <div class="date">{{ date }}</div>
+  </header>
+  {%- for block in blocks %}
+  {%- if block.type == "greeting" %}
+  <p class="greeting">{{ block.text }}</p>
+  {%- elif block.type == "heading" %}
+  <h2>{{ block.text }}</h2>
+  {%- elif block.type == "paragraph" %}
+  {%- if block.figure %}{{ figure(block.figure, "side") }}{% endif %}
+  <p>{{ block.text }}</p>
+  {%- elif block.type == "table" %}
+  <table class="moves">
+    <thead>
+      <tr>{% for cell in block.header %}<th{% if loop.index == 3 %} class="value"{% endif %}>{{ cell }}</th>{% endfor %}</tr>
+    </thead>
+    <tbody>
+      {%- for action, asset, value, share in block.rows %}
+      <tr><td>{{ action }}</td><td>{{ asset }}</td><td class="value">{{ value }}</td><td class="share">{{ share }}</td></tr>
+      {%- endfor %}
+    </tbody>
+  </table>
+  {%- if block.figure %}{{ figure(block.figure, "wide") }}{% endif %}
+  {%- elif block.type == "signoff" %}
+  <div class="signoff">
+    {%- for line in block.lines %}
+    <div{% if loop.index == 2 %} class="name"{% endif %}>{{ line }}</div>
+    {%- endfor %}
+  </div>
+  {%- elif block.type == "notes" %}
+  <p class="notes">{{ block.text }}</p>
+  {%- elif block.type == "legal" %}
+  <p class="legal">{{ block.text }}</p>
+  {%- endif %}
+  {%- endfor %}
+</body>
+</html>

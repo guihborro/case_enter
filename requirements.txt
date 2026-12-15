@@ -5,11 +5,10 @@ pydantic>=2.8           # schemas for every JSON the pipeline writes or receives
 requests>=2.32          # BCB (CDI, IPCA) and CVM (fund quotas) public APIs
 yfinance>=1.0           # Ibovespa and B3 closes for benchmarks and data checks
 
-# Charts and letter rendering
-matplotlib>=3.9         # contribution chart
+# Letter rendering (step 7); the charts are SVG written by our own code
 jinja2>=3.1             # HTML letter template
-playwright>=1.48        # HTML -> PDF with headless Chromium
-pypdf>=5.0              # page count check (letter must fit in 2 pages)
+playwright>=1.48        # HTML -> PDF with Chromium; then: python -m playwright install chromium
+pypdf>=5.0              # reads the PDF back: page count, text and numbers checks
 
 # Tests and code quality (settings in pyproject.toml)
 pytest>=8.3

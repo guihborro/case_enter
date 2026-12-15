@@ -13,9 +13,9 @@ from src.files import sha256
 from src.ingest.statement_checks import run_all_checks
 from src.ingest.statement_schema import Statement, response_schema
 from src.llm import rivet
-from src.llm.checked_call import StepRejected, call_with_checks, llm_summary, retry_feedback, save_step_result
+from src.llm.checked_call import StepRejected, call_with_checks, llm_summary, retry_feedback
 from src.paths import ROOT
-from src.qa.check import Check, failed
+from src.qa.check import Check, failed, save_step_result
 
 GRAPH = "extract_statement"
 

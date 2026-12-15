@@ -15,7 +15,8 @@ Contents: [1. Statement](#step-1-statement-to-table) ·
 [3. Research view](#step-3-research-view) ·
 [4. Profile rules](#step-4-profile-rules) ·
 [5. Suggestions](#step-5-suggestions) ·
-[6. The letter](#step-6-the-letter)
+[6. The letter](#step-6-the-letter) ·
+[7. The PDF](#step-7-the-pdf)
 
 ## Step 1: statement to table
 
@@ -252,3 +253,44 @@ letter. Before the eval, reading letters found what the checks then learned:
 for the funds without quota, a markdown table inside a paragraph, and
 "MRFG3 is not a consolidated company" (it has 18 years on B3: what fails is the
 regularity of its dividends, so the reason now says which part of R1 failed).
+
+## Step 7: the PDF
+
+Code only (`src/render/`), writing `letter.pdf`, `letter.html` and
+`render.json`. It reads `letter.json`, the letter that passed step 6, and adds
+no words of its own.
+
+- **Template** (`templates/letter.html.j2`, `letter.css`): it lays out the
+  blocks of `letter.json` in their order and with their exact text, on A4
+  with the margins in the stylesheet (`@page`). The text is escaped, so
+  nothing in a letter can become markup.
+- **Two charts** (`charts.py`), drawn as SVG by our own code: no chart
+  library, and the labels stay real text in the letter's font.
+  - *Rendimento do mês*, beside "Como foi o mês": the client's investments
+    against the CDI and the client's stocks against the Ibovespa. The client's
+    bars are blue and the benchmarks gray, with the value at the tip of each
+    bar. The IPCA is left out: the published IPCA is from another month.
+  - *Alocação*, under the table of moves: each asset class today (light
+    blue) and after the moves (dark blue), with an arrow for the direction,
+    over the profile's band (gray).
+  - Every label is a fact's value as the letter writes it ("+3,02%"), and
+    every mark is drawn from that value, so a chart cannot show a number the
+    checks did not see. The bands are drawn but not labeled, for the same
+    reason. Colors follow a validated palette (the two blues pass an ordinal
+    check; the gray is context, and every gray bar is labeled).
+- **Printing.** Chromium, through Playwright, prints the HTML. It is the same
+  engine as the browser, so `letter.html` shows what was printed.
+- **Checks** (`pdf.py`), on the PDF read back with pypdf:
+  1. at most 2 pages, the case's limit;
+  2. every piece of the checked letter is in the PDF, word for word
+     (paragraphs, table cells, signature, notes, legal notice), so the layout
+     cut nothing;
+  3. every number in the PDF is in the checked letter or its fact sheet,
+     charts included.
+
+  If one fails, the PDF is kept as `letter_rejected.pdf`, the failures go to
+  `render_rejected.json`, and the run stops. The tests print a letter that is
+  too long, on purpose, and expect exactly this.
+
+Albert's letter: 2 pages (the second about half full, which leaves room for a
+longer month), 3 checks passed.

@@ -146,7 +146,11 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
    `write_letter` feito (14/12/2026): gpt-4.1 5/5 na 1ª; mini também 5/5, mas em 4 de 5 não
    comparou com o CDI e levou o dobro do tempo. ≈6.700 tokens por carta.
 5. Validador: feito com a carta (`src/letter/letter_checks.py`, 19 conferências; a carta da
-   v1 é reprovada). Falta o limite de 2 páginas, que depende do PDF.
+   v1 é reprovada). O PDF tem mais 3 (até 2 páginas, nada cortado, nenhum número sem conferência).
    Estrutura e qualidade (14/12/2026): pacotes coesos, docstrings, ruff, README novo e
    `docs/pipeline.md`; saídas do Albert idênticas antes e depois.
-6. PDF · 7. Relatório curto.
+6. PDF: feito (15/12/2026). `src/render/`: modelo Jinja2 + CSS, 2 gráficos SVG feitos em código
+   (rendimento × CDI/Ibovespa ao lado do mês; alocação hoje → após, sobre a faixa do perfil,
+   abaixo da tabela). Rótulos dos gráficos = valores da folha de fatos. Chromium (Playwright)
+   imprime; pypdf relê e confere. Albert: 2 páginas (a 2ª pela metade). 117 testes.
+7. Relatório curto: falta.

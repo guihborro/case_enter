@@ -48,7 +48,8 @@ v2 splits the work:
 - **If an answer fails its checks twice, the run stops.** No letter is better
   than a wrong letter.
 
-The v1 letter fails the v2 checks. The v2 letter passes all 19.
+The v1 letter fails the v2 checks. The v2 letter passes all 19, and its PDF
+passes 3 more: two pages at most, nothing cut, no number that was not checked.
 
 ## Quick start
 
@@ -60,6 +61,7 @@ python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 npm install
+python -m playwright install chromium   # the browser that prints the PDF
 copy .env.example .env    # then paste your key into OPENAI_API_KEY
 ```
 
@@ -81,6 +83,7 @@ Client: albert | reference date: 2025-05-07 | output: output\albert\2025-05
   [done] recommend   -> recommendations.json (5 moves: purchases R$ 77.300,00, reductions R$ 22.000,00)
   [done] letter      -> letter.json (19 checks passed, 732 words; text in letter.txt)
     - check before sending: CDB BANCO C6 CONSIGNADO S.A. - SET/2024 venceu em 05/09/2024 ...
+  [done] render      -> letter.pdf (2 pages, 3 checks passed; the page itself in letter.html)
 ```
 
 When the LLM answers are already cached, a run takes seconds and costs nothing.
@@ -91,7 +94,7 @@ When the LLM answers are already cached, a run takes seconds and costs nothing.
 | `python run.py ... --refresh` | Ask the LLM again in every LLM step |
 | `python run.py ... --refresh letter recommend` | Ask again only in the steps named (`statement`, `macro_view`, `recommend`, `letter`) |
 | `python scripts/eval_letter.py --models gpt-4.1 gpt-4.1-mini --runs 5` | Measure one LLM step across models (also `eval_extraction`, `eval_macro_view`, `eval_recommend`) |
-| `pytest` | Run the 100 tests (no network, no LLM) |
+| `pytest` | Run the 117 tests (no network, no LLM) |
 | `ruff check .` and `ruff format --check .` | Lint and check the formatting |
 
 ### What a run writes
@@ -106,8 +109,11 @@ In `output/<client>/<YYYY-MM>/`:
 | `recommendations.json` | The plan: moves, amounts, allocation after the moves, and 22 checks |
 | `letter.json` | The letter as blocks, the fact sheet it was written from, its 19 checks, and the advisor's notes |
 | `letter.txt` | The letter as plain text |
+| **`letter.pdf`** | **The letter for the client: A4, at most 2 pages, with two charts** |
+| `letter.html` | The page Chromium printed (open it in a browser to see the layout) |
+| `render.json` | The PDF's pages and its 3 checks |
 | `*_extraction.json`, `*_llm.json` | The LLM cache: the answer and, for every attempt, its tokens and failed checks |
-| `*_rejected.json` | Only when a step was rejected: the answer and the checks it failed |
+| `*_rejected.json` | Only when a step was rejected: the answer and the checks it failed (and `letter_rejected.pdf` for a PDF) |
 
 The research view is the same for every client in a month. It goes to
 `output/_monthly/<YYYY-MM>/macro_view.json`.
@@ -143,7 +149,7 @@ flowchart LR
 | 4 | Profile rules | Code (suitability is compliance) | — |
 | 5 | Plan | The LLM chooses among the candidates | Choose outside the candidates, or do sums: code computes every amount |
 | 6 | Letter | The LLM writes | Use a number that is not in the fact sheet, or see the client's name and account |
-| 7 | PDF | Code | — |
+| 7 | PDF | Code: HTML template, SVG charts, Chromium; then it reads the PDF back and checks it | — |
 
 Python runs the pipeline. The four LLM steps are graphs in one Rivet project
 (`rivet/monthly_letter.rivet-project`). Python calls them through
@@ -216,10 +222,11 @@ case_enter/
 │   ├── research/           Step 3: macro_schema.py · macro_checks.py · macro_view.py
 │   ├── rules/              Step 4: candidates.py
 │   ├── recommend/          Step 5: plan_schema.py · plan_checks.py · plan.py
-│   └── letter/             Step 6: letter_schema.py · facts.py · names.py · brief.py · compose.py
-│                                   · letter_checks.py · letter.py
+│   ├── letter/             Step 6: letter_schema.py · facts.py · names.py · brief.py · compose.py
+│   │                               · letter_checks.py · letter.py
+│   └── render/             Step 7: charts.py (SVG) · html.py · pdf.py (print and check) · templates/
 ├── scripts/                eval_*.py: measure each LLM step across models
-├── tests/                  100 tests; fixtures/ holds the hand-made golden files
+├── tests/                  117 tests; fixtures/ holds the hand-made golden files
 ├── docs/pipeline.md        Each step in detail, with its measurements
 ├── data/                   Case inputs (see data/README.md); data/external/ is a download cache
 └── output/                 What each run writes (not versioned)
@@ -227,13 +234,19 @@ case_enter/
 
 ## Code design
 
-**One package per step, and each step package has the same shape:**
+**One package per step. The four LLM steps share the same shape:**
 
 | File | Role | Example |
 |---|---|---|
 | `*_schema.py` | The contract with the LLM: a Pydantic model that becomes the JSON schema | `plan_schema.py` |
 | `*_checks.py` | Pure functions that take an answer and return a list of `Check`s. No files, no network. | `plan_checks.py` |
 | `<step>.py` | Thin glue: prepare the inputs, call `call_with_checks`, save with `save_step_result` | `plan.py` |
+
+The code-only steps (`metrics`, `rules`, `render`) split the same way: loading
+data apart from calculating, and the checks of the PDF in their own function.
+Every step that produces something the client reads ends the same way: its
+checks pass and it saves its result, or it saves why and the run stops
+(`ChecksFailed`, `save_step_result` in `src/qa/check.py`).
 
 This gives each kind of change one place. A letter rule goes in
 `letter_checks.py`. A prompt goes in the Rivet graph. A profile limit goes in
@@ -243,7 +256,7 @@ This gives each kind of change one place. A letter rule goes in
 
 ```mermaid
 flowchart TD
-    run["run.py<br/>orchestration"] --> steps["Step packages<br/>ingest · metrics · research · rules · recommend · letter"]
+    run["run.py<br/>orchestration"] --> steps["Step packages<br/>ingest · metrics · research · rules · recommend · letter · render"]
     steps --> shared["Shared<br/>llm · qa · market · config · paths · files · format_br"]
 ```
 
@@ -275,6 +288,7 @@ in `output/`, and they share only schemas. For example, `rules`,
 | Research theme → segment | `config/research_mapping.yaml` | The XP report is macro only: this translation is ours, and reviewable |
 | Asset register (class, CNPJ) | `config/asset_master.csv` | A fund without a confirmed CNPJ gets no month return and an alert |
 | Letter texts | `config/letter.yaml` | Headings, greeting, signature, legal notice |
+| Letter look | `src/render/templates/` (`letter.html.j2`, `letter.css`) | Page size, margins, type; the chart colors are in `src/render/charts.py` |
 
 Every choice in `config/` is explained in [config/README.md](config/README.md).
 
@@ -300,7 +314,7 @@ details, and what reading the answers taught the checks, are in
 ## Tests and code quality
 
 ```powershell
-pytest                    # 100 tests, about 3 seconds
+pytest                    # 117 tests, about 7 seconds
 ruff check .              # lint: errors, likely bugs, imports, docstrings
 ruff format --check .     # formatting
 ```
@@ -317,6 +331,9 @@ The tests use no network and no LLM. They cover the following:
 - Every limit of the plan.
 - The letter: a letter that follows every rule passes, the v1 letter fails,
   and each rule broken on purpose fails exactly its own check.
+- The PDF: chart labels are facts, the page shows every piece of the letter,
+  and a letter too long for two pages is printed, rejected and kept aside.
+  These two tests use Chromium and are skipped if it is not installed.
 
 Lint and test settings are in `pyproject.toml`.
 
@@ -337,5 +354,5 @@ Lint and test settings are in `pyproject.toml`.
 | Step | Status |
 |---|---|
 | 1-6: statement, metrics, research view, profile rules, plan, letter | Done, measured and tested |
-| 7: PDF (HTML template → Chromium, at most 2 pages) | Next |
-| Short report (1-2 pages) | After the PDF |
+| 7: PDF (HTML template, SVG charts, Chromium, at most 2 pages) | Done and tested |
+| Short report (1-2 pages) | Next |

@@ -21,7 +21,9 @@ from src.letter.letter import build_letter
 from src.llm.checked_call import StepRejected
 from src.metrics.month import build_metrics
 from src.paths import CLIENTS_DIR, MARKET_DIR, ROOT, client_output_dir, monthly_output_dir
+from src.qa.check import ChecksFailed
 from src.recommend.plan import build_recommendations
+from src.render.pdf import build_pdf
 from src.research.macro_schema import MacroView
 from src.research.macro_view import build_macro_view
 from src.rules.candidates import build_candidates_file
@@ -101,8 +103,8 @@ def run_pipeline(args: argparse.Namespace) -> None:
     letter_file = build_letter(out_dir, macro, refresh=args.refresh["letter"])
     report_letter(read_json(letter_file))
 
-    for name, output_file, description in STEPS[6:]:
-        print(f"  [not implemented] {name:<11} -> {output_file:<21} {description}")
+    render_file = build_pdf(out_dir)
+    report_render(read_json(render_file))
 
 
 # ---------- what each step prints ----------
@@ -157,21 +159,30 @@ def report_letter(letter: dict) -> None:
         print(f"    - check before sending: {note}")
 
 
-def report_rejection(rejected: StepRejected) -> None:
-    """An LLM answer failed its checks twice: show why. No letter is better than a wrong one."""
+def report_render(render: dict) -> None:
+    """The PDF, its pages and its checks."""
+    print(
+        f"  [done] render      -> {render['pdf']} ({render['pages']} pages, "
+        f"{render['checks']['passed']} checks passed; the page itself in letter.html)"
+    )
+
+
+def report_rejection(rejected: ChecksFailed) -> None:
+    """A step's output failed its checks: show why. No letter is better than a wrong one."""
     print(f"  [stopped] {rejected.step}: {rejected}")
     for check in rejected.failures:
         print(f"    - {check.name}: {check.detail}")
-    print("    The answer is cached: rerun with --refresh to ask the model again.")
+    if isinstance(rejected, StepRejected):
+        print("    The answer is cached: rerun with --refresh to ask the model again.")
 
 
 def main(argv: list[str] | None = None) -> None:
-    """Entry point: run the pipeline; exit with code 1 if an LLM step was rejected."""
+    """Entry point: run the pipeline; exit with code 1 if a step's output was rejected."""
     sys.stdout.reconfigure(encoding="utf-8")  # alerts are in Portuguese; Windows consoles default to cp1252
     args = parse_args(argv)
     try:
         run_pipeline(args)
-    except StepRejected as rejected:
+    except ChecksFailed as rejected:
         report_rejection(rejected)
         raise SystemExit(1) from None
 
