@@ -8,6 +8,7 @@ Facts and rules written once and reviewed by a person. The LLM never edits them.
 | `asset_master.csv` | Every asset that appears in a statement: class, segments, credit quality, CNPJ |
 | `universe.csv` | What may be suggested as a new purchase |
 | `research_mapping.yaml` | How the house macro view turns into favorable or unfavorable segments |
+| `letter.yaml` | The letter's fixed texts: title, greeting, headings, signature, legal notice |
 
 ## profiles/moderado.yaml
 
@@ -83,3 +84,11 @@ rising"), each with a quote from the report; this file says what each direction
 means for each segment (for example "selic rising: post-fixed bonds
 favorable"). Keeping it here makes the translation reviewable and the same for
 every client.
+
+## letter.yaml
+
+The parts of the letter that are the same for every client, in Portuguese:
+title, greeting, headings, signature and legal notice. Code puts them around
+what the LLM writes, so compliance reviews them once. They hold no numbers:
+every number in the letter comes from the fact sheet. The greeting is neutral
+("Olá, Albert,") because the statement does not say the client's gender.

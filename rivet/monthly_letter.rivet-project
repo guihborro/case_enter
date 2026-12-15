@@ -370,6 +370,131 @@ data:
             dataType: object
             id: usage
           visualData: 1580/450/300/8//
+    write_letter:
+      metadata:
+        description: >-
+          Writes the five paragraphs of one client's monthly letter, in Brazilian
+          Portuguese, from a fact sheet prepared by code: every number already
+          formatted, with the words that name it. Python adds the greeting, the
+          table of moves, the signature, the notes and the legal notice, and checks
+          every number, name and rule in the whole letter. On a second attempt,
+          'feedback' lists the checks the first answer failed.
+        id: write_letter
+        name: write_letter
+      nodes:
+        '[in_letter_feedback]:graphInput "Graph Input"':
+          data:
+            dataType: string
+            id: feedback
+            useDefaultValueInput: false
+          outgoingConnections:
+            - data->"Letter prompt" prompt_letter/feedback
+          visualData: 0/0/330/9//
+        '[in_letter_brief]:graphInput "Graph Input"':
+          data:
+            dataType: string
+            id: brief
+            useDefaultValueInput: false
+          outgoingConnections:
+            - data->"Letter prompt" prompt_letter/brief
+          visualData: 0/250/330/1//
+        '[in_letter_schema]:graphInput "Graph Input"':
+          data:
+            dataType: object
+            id: response_schema
+            useDefaultValueInput: false
+          outgoingConnections:
+            - data->"Write letter" chat_letter/responseSchema
+          visualData: 0/500/330/2//
+        '[system_letter]:text "Letter rules"':
+          data:
+            text: |-
+              You write the monthly letter from an investment advisor at XP Investimentos (Brazil) to one client with less than R$ 1 million invested. Write in Brazilian Portuguese, for a person without finance training: short sentences, warm and direct, no jargon without a few words explaining it (CDI, Ibovespa, multimercado, crédito privado).
+
+              The letter has five parts, one paragraph each:
+              - month: how the investments did from the start of the month to the letter's date. Give the return of the investments with public data, how much of the invested total that covers, and which funds are left out, with month.without_month_return.why (do not guess another reason). Compare it with the CDI; compare stocks only with the Ibovespa. Name the main positive and negative contributors. Say how much cash sits idle and what it missed earning.
+              - scenario: what the XP research report expects ahead, naming the report's date, and what it may mean for this portfolio (see scenario[].for_this_portfolio). Pick the three or four themes that matter most to this client. A quote, in quotation marks, must be the whole scenario[].quote, copied exactly; otherwise say it in your own words.
+              - suggestions: how to consider adjusting the portfolio, following the plan: every move, by asset name and amount, and why, and what changes afterwards (idle cash, asset classes against the profile). A table with the moves comes right after this paragraph.
+              - talk_points: the holdings in talk_points, each with its reason, inviting a conversation with the advisor. They are for a conversation, never for a sale.
+              - closing: one or two sentences inviting the client to talk with the advisor.
+
+              Rules for numbers (code checks every one, in the whole letter):
+              - Write a number only by copying a facts[].value exactly, character by character (sign, decimals, "R$", "%"), or a number written inside a facts[].means. Never round, add, subtract or convert. No other dates, no ordinals, no numbered lists.
+              - Each number must be in the same sentence as one of its facts[].name_it_with words, so the reader knows what it measures. Dates need no word.
+              - After a word that already says the direction (caiu, queda, recuou), drop the sign: "caiu 16,38%", never "caiu -16,38%".
+              - The latest IPCA is from another month: never put it in the same sentence as a return of the month, and do not say the portfolio beat or lost to inflation.
+
+              Other rules:
+              - Name assets exactly as the brief writes them. Mention no asset that is not in the brief.
+              - Each part is one paragraph of plain text: no tables, lists, line breaks or markdown. Code adds the table of moves.
+              - In a sentence that names a talk_points asset, do not use these words, not even to deny them: vender, venda, reduzir, redução, resgatar, resgate, zerar, sair, desfazer.
+              - The plan suggests, it does not order: "vale considerar", "sugerimos avaliar". The client decides with the advisor. Never promise returns ("garantido", "com certeza", "sem risco").
+              - Speak to the client as "você". Do not greet and do not sign: code adds "Olá, <nome>," and the advisor's signature. Avoid words that assume the client's gender ("prezado", "ajudá-lo", "satisfeito").
+              - Between 350 and 500 words in total, so the whole letter fits in two pages.
+          outgoingConnections:
+            - output->"Write letter" chat_letter/systemPrompt
+          visualData: 420/-150/380/3//
+        '[prompt_letter]:prompt "Letter prompt"':
+          data:
+            enableFunctionCall: false
+            promptText: |-
+              Write this month's letter for this client.
+              {{feedback}}
+              <brief>
+              {{brief}}
+              </brief>
+            type: user
+            useTypeInput: false
+          outgoingConnections:
+            - output->"Write letter" chat_letter/prompt
+          visualData: 420/250/330/4//
+        '[chat_letter]:chat "Write letter"':
+          data:
+            additionalParameters: []
+            cache: false
+            enableFunctionUse: false
+            maxTokens: 3000
+            model: gpt-4.1
+            outputUsage: true
+            overrideModel: ""
+            parallelFunctionCalling: false
+            responseFormat: json_schema
+            responseSchemaName: letter
+            stop: ""
+            temperature: 0
+            top_p: 1
+            useAdditionalParametersInput: false
+            useAsGraphPartialOutput: false
+            useFrequencyPenaltyInput: false
+            useMaxTokensInput: false
+            useModelInput: false
+            usePresencePenaltyInput: false
+            useStop: false
+            useStopInput: false
+            useTemperatureInput: false
+            useTopP: false
+            useTopPInput: false
+            useUseTopPInput: false
+            useUserInput: false
+          outgoingConnections:
+            - response->"Parse JSON" json_letter/input
+            - usage->"Graph Output" out_letter_usage/value
+          visualData: 860/250/280/5//
+        '[json_letter]:extractJson "Parse JSON"':
+          data: {}
+          outgoingConnections:
+            - output->"Graph Output" out_letter/value
+          visualData: 1220/200/280/6//
+        '[out_letter]:graphOutput "Graph Output"':
+          data:
+            dataType: object
+            id: letter
+          visualData: 1580/200/300/7//
+        '[out_letter_usage]:graphOutput "Graph Output"':
+          data:
+            dataType: object
+            id: usage
+          visualData: 1580/450/300/8//
   metadata:
     description: >-
       Monthly investment letter for XP middle-market clients (Enter case, v2).

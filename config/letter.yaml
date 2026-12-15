@@ -1,0 +1,25 @@
+# Fixed texts of the client letter (step 6). Code adds them around what the LLM
+# writes, so they are the same for every client and a person reviews them once.
+# Portuguese, because the client reads them. No numbers here: every number in
+# the letter must come from the fact sheet (src/letter/facts.py).
+
+title: Carta mensal de investimentos
+# The statement does not say the client's gender, so the greeting is neutral.
+greeting: "Olá, {first_name},"
+headings:
+  month: Como foi o mês
+  scenario: O cenário e a sua carteira
+  suggestions: Ajustes que vale considerar
+  talk_points: Para conversarmos
+signoff:
+  - Atenciosamente,
+  - "{advisor_name}"
+  - Assessor de investimentos
+legal_notice: >-
+  Esta carta tem caráter informativo e foi preparada pelo seu assessor com base
+  nos dados da sua conta e no relatório macroeconômico da XP. As sugestões
+  consideram o seu perfil de investidor e não são uma ordem: qualquer decisão
+  deve ser conversada com o assessor antes. Rentabilidade passada não é
+  garantia de rentabilidade futura. Ações, fundos de investimento e títulos
+  públicos não contam com a garantia do FGC. Investimentos têm riscos, inclusive
+  de perda do valor aplicado.

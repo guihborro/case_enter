@@ -1,7 +1,7 @@
 """Generate the monthly investment letter for one client on one reference date.
 
 Usage:
-    python run.py --client albert --date 2025-05-07 [--refresh]
+    python run.py --client albert --date 2025-05-07 [--refresh [STEP ...]]
 
 One run = one client + one reference date = one letter. Every step writes its
 result to output/<client>/<YYYY-MM>/, so any number in the letter can be traced
@@ -17,6 +17,7 @@ from pathlib import Path
 
 from src import format_br as br
 from src.ingest.statement import StatementRejected, build_portfolio
+from src.letter.letter import LetterRejected, build_letter
 from src.metrics.month import build_metrics
 from src.recommend.plan import PlanRejected, build_recommendations
 from src.research.macro_schema import MacroView
@@ -37,6 +38,9 @@ STEPS = [
 ]
 
 
+LLM_STEPS = ["statement", "macro_view", "recommend", "letter"]
+
+
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(
         description="Generate the monthly investment letter for one client."
@@ -54,10 +58,25 @@ def parse_args(argv=None):
     )
     parser.add_argument(
         "--refresh",
-        action="store_true",
-        help="call the LLM again (every LLM step) even if a cached answer exists",
+        nargs="*",
+        choices=LLM_STEPS,
+        metavar="STEP",
+        help="call the LLM again even if a cached answer exists: every LLM step, or only the ones "
+             f"named ({', '.join(LLM_STEPS)})",
     )
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    named = args.refresh
+    args.refresh = {step: named is not None and (not named or step in named) for step in LLM_STEPS}
+    return args
+
+
+def stop(step: str, rejected) -> None:
+    """An LLM answer failed its checks twice: show why and stop. No letter is better than a wrong one."""
+    print(f"  [stopped] {step}: {rejected}")
+    for check in rejected.failures:
+        print(f"    - {check.name}: {check.detail}")
+    print("    The answer is cached: rerun with --refresh to ask the model again.")
+    raise SystemExit(1)
 
 
 def main(argv=None):
@@ -76,13 +95,9 @@ def main(argv=None):
     print(f"Client: {args.client} | reference date: {args.date} | output: {out_dir}")
 
     try:
-        portfolio = build_portfolio(client_dir, out_dir, refresh=args.refresh)
+        portfolio = build_portfolio(client_dir, out_dir, refresh=args.refresh["statement"])
     except StatementRejected as rejected:
-        print(f"  [stopped] statement: {rejected}")
-        for check in rejected.failures:
-            print(f"    - {check.name}: {check.detail}")
-        print("    The answer is cached: rerun with --refresh to ask the model again.")
-        raise SystemExit(1)
+        stop("statement", rejected)
     print(f"  [done] statement   -> {portfolio.name}")
 
     metrics_file = build_metrics(portfolio, args.date, price_file, out_dir)
@@ -93,13 +108,9 @@ def main(argv=None):
 
     monthly_dir = ROOT / "output" / "_monthly" / args.date.strftime("%Y-%m")
     try:
-        macro_file = build_macro_view(args.date, monthly_dir, refresh=args.refresh)
+        macro_file = build_macro_view(args.date, monthly_dir, refresh=args.refresh["macro_view"])
     except MacroViewRejected as rejected:
-        print(f"  [stopped] macro_view: {rejected}")
-        for check in rejected.failures:
-            print(f"    - {check.name}: {check.detail}")
-        print("    The answer is cached: rerun with --refresh to ask the model again.")
-        raise SystemExit(1)
+        stop("macro_view", rejected)
     view = json.loads(macro_file.read_text(encoding="utf-8"))
     age = (args.date - date.fromisoformat(view["report_date"])).days
     print(f"  [done] macro_view  -> {macro_file.relative_to(ROOT)} "
@@ -115,13 +126,9 @@ def main(argv=None):
 
     try:
         plan_file = build_recommendations(candidates_file, MacroView.model_validate(view), out_dir,
-                                          refresh=args.refresh)
+                                          refresh=args.refresh["recommend"])
     except PlanRejected as rejected:
-        print(f"  [stopped] recommend: {rejected}")
-        for check in rejected.failures:
-            print(f"    - {check.name}: {check.detail}")
-        print("    The answer is cached: rerun with --refresh to ask the model again.")
-        raise SystemExit(1)
+        stop("recommend", rejected)
     plan = json.loads(plan_file.read_text(encoding="utf-8"))
     totals = plan["totals"]
     print(f"  [done] recommend   -> {plan_file.name} ({len(plan['moves'])} moves: purchases "
@@ -129,7 +136,17 @@ def main(argv=None):
     for move in plan["moves"]:
         print(f"    - {move['candidate_id']} {move['action']} {move['asset']}: {br.brl(move['amount_brl'])}")
 
-    for name, output_file, description in STEPS[5:]:
+    try:
+        letter_file = build_letter(out_dir, MacroView.model_validate(view), refresh=args.refresh["letter"])
+    except LetterRejected as rejected:
+        stop("letter", rejected)
+    letter = json.loads(letter_file.read_text(encoding="utf-8"))
+    print(f"  [done] letter      -> {letter_file.name} ({letter['checks']['passed']} checks passed, "
+          f"{letter['words']['whole_letter']} words; text in letter.txt)")
+    for note in letter["advisor_notes"]:
+        print(f"    - check before sending: {note}")
+
+    for name, output_file, description in STEPS[6:]:
         print(f"  [not implemented] {name:<11} -> {output_file:<21} {description}")
 
 

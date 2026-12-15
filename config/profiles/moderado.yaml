@@ -8,6 +8,11 @@
 
 profile: moderado
 label: Moderado
+# What the letter measures the portfolio against. "O foco do investidor é preservar seu
+# poder de compra e incrementá-lo marginalmente": inflation (IPCA) first, then the CDI;
+# the Ibovespa only for the stock part.
+goal: preservar o poder de compra e incrementá-lo marginalmente
+benchmarks: [IPCA, CDI]
 
 # R1. "Ações de empresas consolidadas ... que historicamente pagam dividendos anuais."
 stocks:

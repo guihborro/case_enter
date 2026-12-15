@@ -69,6 +69,12 @@ em grafos do Rivet (inglês, com Graph Input/Output), chamados pelo Python via
   usam todo o orçamento: caixa acima da faixa é dinheiro parado.
 - CDB de banco grande não conta no teto de crédito privado (crédito bancário dentro do FGC).
 - Todo passo de LLM segue `src/llm/checked_call.py`: chama, confere, uma correção, para.
+- Carta: o código monta a folha de fatos (cada número já em PT-BR + palavras que o nomeiam);
+  o LLM só copia. Cada número precisa estar numa frase com uma dessas palavras.
+- O LLM da carta não vê nome, conta, extrato nem o CDB vencido (o assessor confirma antes).
+  Saudação neutra ("Olá, Albert,"): o extrato não diz o gênero. Alertas vão ao assessor
+  em `letter.json`, não à carta.
+- O IPCA publicado é de outro mês: nunca na mesma frase que um rendimento do mês.
 
 ## Fatos verificados dos dados
 - Patrimônio R$ 386.858,82 = investido R$ 312.186,20 + saldo R$ 74.672,62.
@@ -124,5 +130,9 @@ em grafos do Rivet (inglês, com Graph Input/Output), chamados pelo Python via
    O cache de cada passo agora depende só do próprio grafo.
    `recommend` feito (14/12/2026): gpt-4.1 5/5 aceitos na 1ª (4 planos iguais); mini 0/5.
    Albert: reduz Riza e Brave R$ 11 mil cada; R$ 77.300 em CDB 40%, IPCA+ 40%, Ibiuna 20%;
-   caixa 19,3% → 5,0%. Falta `write_letter`.
-5. Validador · 6. PDF · 7. Relatório curto e README.
+   caixa 19,3% → 5,0%.
+   `write_letter` feito (14/12/2026): gpt-4.1 5/5 na 1ª; mini também 5/5, mas em 4 de 5 não
+   comparou com o CDI e levou o dobro do tempo. ≈6.700 tokens por carta.
+5. Validador: feito com a carta (`src/letter/letter_checks.py`, 19 conferências; a carta da
+   v1 é reprovada). Falta o limite de 2 páginas, que depende do PDF.
+6. PDF · 7. Relatório curto e README.

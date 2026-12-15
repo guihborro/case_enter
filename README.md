@@ -10,9 +10,8 @@ choosing among allowed suggestions and explaining them, writing the letter).
 Calculations, profile rules, validation and PDF rendering are code. Every number
 in the letter is checked against the computed numbers before the advisor sees it.
 
-> Status: work in progress. Steps 1 to 5 (statement, month calculation,
-> research view, profile rules, suggestions) are done; the letter and the PDF
-> are next.
+> Status: work in progress. Steps 1 to 6 (statement, month calculation,
+> research view, profile rules, suggestions, letter) are done; the PDF is next.
 
 ## How it works
 
@@ -216,6 +215,58 @@ bank's CDB (40%), Tesouro IPCA+ (40%) and Ibiuna (20%). Cash goes from 19.3% to
 5.0% of equity, fixed income from 54.2% to 64.5% and multimarket from 3.0% to
 7.0%, all inside their bands.
 
+### Step 6: the letter
+
+The LLM writes; code decides what may be said and checks every word.
+
+- **Fact sheet** (`src/letter/facts.py`): every number the letter may use,
+  computed and written the Brazilian way by code ("R$ 74.672,62", "+3,02%"),
+  with what it measures and the words that name it ("saldo", "CDI", "MRFG3").
+- **What the LLM sees** (graph `write_letter`, gpt-4.1, temperature 0): the fact
+  sheet, the macro view with what each theme means for this portfolio, the
+  plan, and the holdings to talk about with their reason in Portuguese. It does
+  not see the client's name, account or statement, nor the matured CDB, which
+  the advisor must confirm before any letter mentions it.
+- **What it writes**: five short paragraphs, the three parts the case asks for
+  (the month, the scenario and the portfolio, the adjustments) plus the
+  holdings to talk about and a closing. Code adds the date, a neutral greeting
+  (the statement does not say the client's gender), the table of moves, the
+  signature, a note on how the numbers were made and the legal notice
+  (`config/letter.yaml`).
+- **Checks** (`src/letter/letter_checks.py`), on the whole letter as the client
+  reads it: every number is a fact, keeps its sign and sits in a sentence that
+  names what it measures (a right number given to the wrong thing fails);
+  comparisons with the CDI and the Ibovespa keep their direction; no return of
+  the month next to an IPCA of another month; greets the client and no one
+  else; the legal notice; no promise of returns; no sale suggested for a holding
+  to talk about (a fall asks for a talk, never a sale); no word about the
+  matured CDB; only known tickers; every move and talk point present; quotes
+  copied exactly from the report; plain paragraphs; Portuguese; at most 550
+  words written by the LLM.
+- **The v1 letter fails** these checks: numbers that are not in the data (3,5%,
+  17,4%, Selic at 9%), "Prezado João" for a client called Albert, no legal
+  notice, the matured C6 CDB, and none of the moves the profile asks for.
+- What the advisor must check before sending (the HAPV3 price, the funds without
+  CNPJ, the matured CDB, stale fund quotas) goes to `letter.json`, not to the
+  letter.
+
+Measured with `scripts/eval_letter.py` (5 runs each, 14/12/2026; there is no
+golden letter, so the letters were also read):
+
+| Model | Passed on 1st try | Accepted (≤ 2 tries) | Words by the LLM | Seconds |
+|---|---|---|---|---|
+| gpt-4.1 | 5/5 | 5/5 | 513 | 7.5 |
+| gpt-4.1-mini | 5/5 | 5/5 | 452 | 16.4 |
+
+Both pass every check, so the choice came from reading them: gpt-4.1 compared
+the month with the CDI in all 5 letters; gpt-4.1-mini only stated the CDI in 4
+of 5, and took twice as long. gpt-4.1 uses about 6,700 tokens (US$ 0.02) per
+letter. Before the eval, reading letters found what the checks then learned:
+"caiu -16,38%" (a double negative), a quote cut with "...", a guessed reason
+for the funds without quota, a markdown table inside a paragraph, and
+"MRFG3 is not a consolidated company" (it has 18 years on B3: what fails is the
+regularity of its dividends, so the reason now says which part of R1 failed).
+
 ## Setup
 
 Requirements: Python 3.12+, Node.js 20+.
@@ -231,10 +282,12 @@ Put the case files in `data/` as described in [data/README.md](data/README.md).
 ## Run
 
 ```
-python run.py --client albert --date 2025-05-07            # add --refresh to ignore the cache
+python run.py --client albert --date 2025-05-07            # the letter text goes to letter.txt
+python run.py --client albert --date 2025-05-07 --refresh letter   # ask the LLM again for one step (or all: --refresh)
 python scripts/eval_extraction.py --models gpt-4.1 --runs 5  # measure the extraction
 python scripts/eval_macro_view.py --models gpt-4.1 --runs 5   # measure the research reading
 python scripts/eval_recommend.py --models gpt-4.1 --runs 5     # measure the plan (after run.py)
+python scripts/eval_letter.py --models gpt-4.1 --runs 5        # measure the letter (after run.py)
 ```
 
 Outputs go to `output/<client>/<YYYY-MM>/`; the macro view, shared by every
@@ -253,5 +306,7 @@ against the numbers verified by hand, both CVM file formats (before and after
 CVM Resolution 175), the macro view checks (quotes and numbers against the
 report, the side column, the latest report before the letter), the profile
 rules on Albert's portfolio (the agreed outcomes, limits, and a large drop that
-never turns into a sale), and the plan (amounts computed by code, every limit,
-reductions that must be present, no numbers in the text).
+never turns into a sale), the plan (amounts computed by code, every limit,
+reductions that must be present, no numbers in the text), and the letter (a
+letter that follows every rule passes, the v1 letter fails, and each rule
+broken on purpose fails exactly its own check).
