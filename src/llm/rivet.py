@@ -16,23 +16,24 @@ from pathlib import Path
 import yaml
 from dotenv import load_dotenv
 
-ROOT = Path(__file__).resolve().parents[2]
-PROJECT_FILE = ROOT / "rivet" / "monthly_letter.rivet-project"
-RUNNER = ROOT / "rivet" / "run_graph.mjs"
+from src.paths import ENV_FILE, RIVET_PROJECT, RIVET_RUNNER, ROOT
+
+PROJECT_FILE = RIVET_PROJECT
 
 
 class RivetError(RuntimeError):
-    pass
+    """A graph could not run: no API key, no Node.js, or an error inside Rivet."""
 
 
-def _as_rivet_value(value):
-    # Rivet infers strings, numbers and booleans; an object must say its type.
+def _as_rivet_value(value: object) -> object:
+    """Rivet infers strings, numbers and booleans; an object must say its type."""
     if isinstance(value, dict):
         return {"type": "object", "value": value}
     return value
 
 
 def _graphs(project_file: Path) -> dict:
+    """Every graph of a Rivet project file, by name."""
     return yaml.safe_load(project_file.read_text(encoding="utf-8"))["data"]["graphs"]
 
 
@@ -58,8 +59,18 @@ def project_with_model(graph: str, model: str, folder: Path, project_file: Path 
 
 
 def run_graph(graph: str, inputs: dict, project_file: Path = PROJECT_FILE, timeout_seconds: int = 600) -> dict:
-    """Run one graph and return its outputs. project_file is changed only by evaluations."""
-    load_dotenv(ROOT / ".env")
+    """Run one graph and return its outputs as plain Python values.
+
+    Args:
+        graph: name of the graph in the project.
+        inputs: one value per Graph Input node of the graph.
+        project_file: the Rivet project; another file only in evaluations.
+        timeout_seconds: how long to wait for the graph.
+
+    Raises:
+        RivetError: no API key, no Node.js, or the graph failed.
+    """
+    load_dotenv(ENV_FILE)
     if not os.environ.get("OPENAI_API_KEY"):
         raise RivetError("OPENAI_API_KEY is not set: copy .env.example to .env and add the key")
 
@@ -69,7 +80,7 @@ def run_graph(graph: str, inputs: dict, project_file: Path = PROJECT_FILE, timeo
 
     payload = json.dumps({name: _as_rivet_value(value) for name, value in inputs.items()})
     result = subprocess.run(
-        [node, str(RUNNER), graph, str(project_file)],
+        [node, str(RIVET_RUNNER), graph, str(project_file)],
         input=payload,
         capture_output=True,
         text=True,

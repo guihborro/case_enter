@@ -17,10 +17,10 @@ goes to the advisor, and the v1 letter, which must fail them.
 import re
 from collections import defaultdict
 
-from src.letter.facts import LetterContext, plain
-from src.research.macro_checks import normalize
+from src.letter.facts import LetterContext
 from src.qa.check import Check
 from src.qa.numbers import key, readings
+from src.qa.text import normalize, plain
 
 MAX_WORDS = 550  # the LLM's text; with the table and the legal notice, two pages
 # Digits glued to letters are names, not numbers: LREN3, C6, B3.
@@ -30,16 +30,26 @@ DATE = re.compile(r"\b\d{2}/\d{2}/\d{4}\b")
 TICKER = re.compile(r"\b[A-Z]{4}\d{1,2}\b")
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-ZÀ-Ý\"“(])|\n+")
 GREETING = re.compile(r"\b(?:Prezad[oa](?:\(a\))?|Car[oa](?:\(a\))?|Olá,?)\s+([A-ZÀ-Ý][a-zà-ÿ]+)")
-PROMISES = ["rentabilidade garantida", "retorno garantido", "ganho garantido", "garantimos", "sem risco",
-            "risco zero", "com certeza", "certamente vai", "sem perdas"]
+PROMISES = [
+    "rentabilidade garantida",
+    "retorno garantido",
+    "ganho garantido",
+    "garantimos",
+    "sem risco",
+    "risco zero",
+    "com certeza",
+    "certamente vai",
+    "sem perdas",
+]
 SELL_WORDS = ["vend", "reduz", "zerar", "resgat", "sair d", "desfaz", "se desfazer"]
 # A sign that doubles or contradicts the word before it. "caiu -16,38%" reads as a
 # double negative (a rise?), "subiu -2%" contradicts itself. "subiu +6,22%" is only
 # redundant, so it passes.
 FALL_WORDS = r"caiu|cai|queda de|recuou|recuo de|perdeu|desvalorizou"
 RISE_WORDS = r"subiu|sobe|alta de|avançou|avanço de|valorizou|valorização de|ganho de"
-CONFUSING_SIGN = re.compile(rf"\b(?:(?:{FALL_WORDS})\s+(?:de\s+)?[+\-\u2212]|(?:{RISE_WORDS})\s+(?:de\s+)?[\-\u2212])\s?\d",
-                            re.I)
+CONFUSING_SIGN = re.compile(
+    rf"\b(?:(?:{FALL_WORDS})\s+(?:de\s+)?[+\-\u2212]|(?:{RISE_WORDS})\s+(?:de\s+)?[\-\u2212])\s?\d", re.I
+)
 QUOTE = re.compile(r"[\"“]([^\"“”]{12,}?)[\"”]")
 ELLIPSIS = re.compile(r"\.\.\.|…|\[\.\.\.\]")
 MARKUP = re.compile(r"\||\*\*|^#|^\s*[-*•]\s|\n", re.M)
@@ -47,10 +57,11 @@ ENGLISH = {"the", "and", "with", "which", "this", "that", "will", "should", "por
 
 
 def _is_year(value: float) -> bool:
+    """A whole number that reads as a year (it needs no anchor word)."""
     return value == int(value) and 1990 <= value <= 2100
 
 
-def _fact_numbers(ctx: LetterContext):
+def _fact_numbers(ctx: LetterContext) -> tuple[dict[float, list[list[str]]], set[tuple[str, float]], set[str]]:
     """From every number written in a fact (label or value): value -> anchor lists,
     the (sign, value) pairs allowed, and the dates."""
     anchors, signed, dates = defaultdict(list), set(), set()
@@ -70,10 +81,12 @@ def _fact_numbers(ctx: LetterContext):
 
 
 def sentences(text: str) -> list[str]:
+    """Split a text into sentences (and lines), the unit in which a number must find its anchor."""
     return [s for s in SENTENCE_END.split(text) if s.strip()]
 
 
 def number_checks(text: str, ctx: LetterContext) -> list[Check]:
+    """Numbers: every one is a fact, keeps its sign, and sits next to a word that names it."""
     anchors, signed, fact_dates = _fact_numbers(ctx)
     unknown_dates = sorted(set(DATE.findall(text)) - fact_dates)
     not_facts, wrong_sign, unanchored = [], [], []
@@ -91,13 +104,19 @@ def number_checks(text: str, ctx: LetterContext) -> list[Check]:
             elif not any(_is_year(v) for v in values) and [] not in matches:
                 words = {w for anchor_list in matches for w in anchor_list}
                 if not any(plain(w) in plain(sentence) for w in words):
-                    unanchored.append(f"{token} in \"{sentence.strip()[:120]}\" (expected one of: {sorted(words)})")
+                    unanchored.append(f'{token} in "{sentence.strip()[:120]}" (expected one of: {sorted(words)})')
     return [
-        Check("every number is in the fact sheet", not not_facts and not unknown_dates,
-              f"not in the facts: {sorted(set(not_facts)) + unknown_dates or 'none'}"),
+        Check(
+            "every number is in the fact sheet",
+            not not_facts and not unknown_dates,
+            f"not in the facts: {sorted(set(not_facts)) + unknown_dates or 'none'}",
+        ),
         Check("signed numbers keep their sign", not wrong_sign, f"wrong sign: {wrong_sign or 'none'}"),
-        Check("each number is in a sentence that names what it measures", not unanchored,
-              "; ".join(unanchored) or "all anchored"),
+        Check(
+            "each number is in a sentence that names what it measures",
+            not unanchored,
+            "; ".join(unanchored) or "all anchored",
+        ),
     ]
 
 
@@ -105,12 +124,21 @@ def period_checks(text: str, ctx: LetterContext) -> list[Check]:
     """The latest IPCA is from another month: never in the same sentence as a return of the month."""
     values = {f.key: f.value for f in ctx.facts}
     ipca = [values[k] for k in ("ipca_month", "ipca_12m") if k in values]
-    month = [values[k] for k in values if k in ("month_return", "stocks_return", "funds_return")
-             or k.startswith("return_")]
-    mixed = [s.strip()[:120] for s in sentences(text)
-             if any(v in s for v in ipca) and any(v in s or v.lstrip("+") in s for v in month)]
-    return [Check("no return of the month in the same sentence as an IPCA of another month", not mixed,
-                  "; ".join(mixed) or "none")]
+    month = [
+        values[k] for k in values if k in ("month_return", "stocks_return", "funds_return") or k.startswith("return_")
+    ]
+    mixed = [
+        s.strip()[:120]
+        for s in sentences(text)
+        if any(v in s for v in ipca) and any(v in s or v.lstrip("+") in s for v in month)
+    ]
+    return [
+        Check(
+            "no return of the month in the same sentence as an IPCA of another month",
+            not mixed,
+            "; ".join(mixed) or "none",
+        )
+    ]
 
 
 def style_checks(written_sections: dict[str, str], ctx: LetterContext) -> list[Check]:
@@ -125,21 +153,30 @@ def style_checks(written_sections: dict[str, str], ctx: LetterContext) -> list[C
         if not all(any(p in source for source in sources) for p in parts if p):
             changed.append(quote[:100])
     return [
-        Check("each part is one plain paragraph (no table, list or line break)", not markup,
-              f"parts with markup: {markup or 'none'}"),
-        Check("no sign that doubles or contradicts a fall or rise ('caiu -16,38%')", not confusing,
-              f"found: {confusing or 'none'}"),
+        Check(
+            "each part is one plain paragraph (no table, list or line break)",
+            not markup,
+            f"parts with markup: {markup or 'none'}",
+        ),
+        Check(
+            "no sign that doubles or contradicts a fall or rise ('caiu -16,38%')",
+            not confusing,
+            f"found: {confusing or 'none'}",
+        ),
         Check("quotes are copied exactly from the research report", not changed, f"changed: {changed or 'none'}"),
     ]
 
 
 # A comparison fact says its direction in its label ("... acima do CDI"); the
 # sentence that uses its number must not say the opposite.
-OPPOSITE = {"acima": ["abaixo", "inferior", "perdeu para", "ficou atrás", "ficando atrás"],
-            "abaixo": ["acima", "superou", "superior", "bateu", "à frente"]}
+OPPOSITE = {
+    "acima": ["abaixo", "inferior", "perdeu para", "ficou atrás", "ficando atrás"],
+    "abaixo": ["acima", "superou", "superior", "bateu", "à frente"],
+}
 
 
 def comparison_checks(text: str, ctx: LetterContext) -> list[Check]:
+    """Comparisons with the CDI and the Ibovespa say the same direction as the facts."""
     wrong = []
     for fact in ctx.facts:
         direction = next((d for d in OPPOSITE if f" {d} " in f" {fact.label} "), None)
@@ -148,34 +185,51 @@ def comparison_checks(text: str, ctx: LetterContext) -> list[Check]:
         number = fact.value.split()[0]
         for sentence in sentences(text):
             if number in sentence and any(w in plain(sentence) for w in map(plain, OPPOSITE[direction])):
-                wrong.append(f"{fact.label}: \"{sentence.strip()[:120]}\"")
-    return [Check("comparisons keep their direction (above or below the CDI and the Ibovespa)", not wrong,
-                  "; ".join(wrong) or "none")]
+                wrong.append(f'{fact.label}: "{sentence.strip()[:120]}"')
+    return [
+        Check(
+            "comparisons keep their direction (above or below the CDI and the Ibovespa)",
+            not wrong,
+            "; ".join(wrong) or "none",
+        )
+    ]
 
 
 def people_checks(text: str, ctx: LetterContext) -> list[Check]:
+    """The letter greets the client by first name, and no one else."""
     names = GREETING.findall(text)
     others = sorted({n for n in names if n != ctx.client_first_name})
-    return [Check("greets the client by name, and no one else", bool(names) and not others,
-                  f"greeted: {names or 'nobody'}; client: {ctx.client_first_name}")]
+    return [
+        Check(
+            "greets the client by name, and no one else",
+            bool(names) and not others,
+            f"greeted: {names or 'nobody'}; client: {ctx.client_first_name}",
+        )
+    ]
 
 
 def compliance_checks(text: str, ctx: LetterContext) -> list[Check]:
+    """Legal notice, no promise, no sale of a holding to talk about, no hidden asset, known tickers."""
     lowered = plain(text)
     promises = [p for p in PROMISES if plain(p) in lowered]
     sells = []
     for point in ctx.talk_points:
         for sentence in sentences(text):
-            if any(plain(a) in plain(sentence) for a in point["anchors"]) and \
-                    any(w in plain(sentence) for w in SELL_WORDS):
-                sells.append(f"{point['asset']}: \"{sentence.strip()[:120]}\"")
-    hidden = [h["asset"] for h in ctx.hidden
-              if any(re.search(rf"\b{re.escape(plain(a))}\b", lowered) for a in h["anchors"])]
+            if any(plain(a) in plain(sentence) for a in point["anchors"]) and any(
+                w in plain(sentence) for w in SELL_WORDS
+            ):
+                sells.append(f'{point["asset"]}: "{sentence.strip()[:120]}"')
+    hidden = [
+        h["asset"] for h in ctx.hidden if any(re.search(rf"\b{re.escape(plain(a))}\b", lowered) for a in h["anchors"])
+    ]
     unknown = sorted(set(TICKER.findall(text)) - ctx.known_tickers)
     legal = plain(" ".join(ctx.legal_notice.split()))
     return [
-        Check("the legal notice is in the letter", bool(legal) and legal in plain(" ".join(text.split())),
-              "present" if legal and legal in plain(" ".join(text.split())) else "missing"),
+        Check(
+            "the legal notice is in the letter",
+            bool(legal) and legal in plain(" ".join(text.split())),
+            "present" if legal and legal in plain(" ".join(text.split())) else "missing",
+        ),
         Check("no promise of returns", not promises, f"found: {promises or 'none'}"),
         Check("no sale suggested for an asset under review", not sells, "; ".join(sells) or "none"),
         Check("no mention of an asset the advisor must confirm first", not hidden, f"mentioned: {hidden or 'none'}"),
@@ -184,6 +238,7 @@ def compliance_checks(text: str, ctx: LetterContext) -> list[Check]:
 
 
 def content_checks(written: str, ctx: LetterContext) -> list[Check]:
+    """Every move and talk point is in the LLM's text, in Portuguese, within the word limit."""
     lowered = plain(written)
     missing_moves = [m["asset"] for m in ctx.moves if not any(plain(a) in lowered for a in m["anchors"])]
     missing_points = [p["asset"] for p in ctx.talk_points if not any(plain(a) in lowered for a in p["anchors"])]
@@ -202,7 +257,12 @@ def check_text(full_text: str, written: str | dict[str, str], ctx: LetterContext
     as one text (any letter) or by section (ours, which adds the style checks)."""
     sections = written if isinstance(written, dict) else None
     written_text = "\n".join(sections.values()) if sections else written
-    return (number_checks(full_text, ctx) + period_checks(full_text, ctx) + comparison_checks(full_text, ctx)
-            + people_checks(full_text, ctx)
-            + compliance_checks(full_text, ctx) + content_checks(written_text, ctx)
-            + (style_checks(sections, ctx) if sections else []))
+    return (
+        number_checks(full_text, ctx)
+        + period_checks(full_text, ctx)
+        + comparison_checks(full_text, ctx)
+        + people_checks(full_text, ctx)
+        + compliance_checks(full_text, ctx)
+        + content_checks(written_text, ctx)
+        + (style_checks(sections, ctx) if sections else [])
+    )

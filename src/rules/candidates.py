@@ -15,55 +15,38 @@ review (R5); a sale is only suggested when the asset is outside the profile and
 the scenario is unfavorable, or when a cap or band is exceeded.
 """
 
-import csv
-import json
-import re
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
-import yaml
-
+from src import config
+from src.files import read_json, write_json
 from src.market import public_data
 from src.research.macro_schema import MacroView
 
-ROOT = Path(__file__).resolve().parents[2]
-CONFIG = ROOT / "config"
 CLASSES = ["fixed_income", "multimarket", "equity"]
+StockFacts = Callable[[str], dict]  # Yahoo symbol -> first trade and dividend dates (tests pass fixed ones)
 
 
-# ---------- configuration ----------
-
-def client_profile(risk_profile_text: str) -> str:
-    """'Classificação do Perfil de Investimento: Moderado' -> 'moderado'."""
-    match = re.search(r"Classifica\w+ do Perfil de Investimento:\s*(\w+)", risk_profile_text)
-    if not match:
-        raise ValueError("Risk profile classification not found in the profile text")
-    return match.group(1).lower()
-
-
-def load_profile(name: str) -> dict:
-    path = CONFIG / "profiles" / f"{name}.yaml"
-    if not path.exists():
-        raise FileNotFoundError(f"No rules written for profile '{name}': expected {path}")
-    return yaml.safe_load(path.read_text(encoding="utf-8"))
-
-
-def _read_csv(path: Path) -> list[dict]:
-    with path.open(encoding="utf-8", newline="") as f:
-        return list(csv.DictReader(f))
+# ---------- small helpers ----------
 
 
 def _segments(row: dict) -> list[str]:
+    """Segments of an asset ("postfixed;private_credit") as a list."""
     return [s for s in row.get("segments", "").split(";") if s]
 
 
 def _money(value: float) -> float:
+    """Money rounded to cents."""
     return round(value, 2)
 
 
 # ---------- lens 1: suitability ----------
 
-def stock_suitability(symbol: str, profile: dict, reference: date, facts_source=public_data.yahoo_stock_facts) -> dict:
+
+def stock_suitability(
+    symbol: str, profile: dict, reference: date, facts_source: StockFacts = public_data.yahoo_stock_facts
+) -> dict:
     """R1: consolidated (years listed) and a dividend payer (years with dividends or JCP)."""
     if not symbol:
         return {"result": "unconfirmed", "rule": "R1", "detail": "no market data symbol to check R1"}
@@ -71,16 +54,23 @@ def stock_suitability(symbol: str, profile: dict, reference: date, facts_source=
     facts = facts_source(symbol)
     years_listed = (reference - date.fromisoformat(facts["first_trade"])).days / 365.25
     window = list(range(reference.year - rules["dividend_years_window"], reference.year))
-    paid = sorted({date.fromisoformat(d).year for d in facts["dividend_dates"]
-                   if date.fromisoformat(d) < reference and date.fromisoformat(d).year in window})
+    paid = sorted(
+        {
+            date.fromisoformat(d).year
+            for d in facts["dividend_dates"]
+            if date.fromisoformat(d) < reference and date.fromisoformat(d).year in window
+        }
+    )
     consolidated = years_listed >= rules["min_years_listed"]
     pays = len(paid) >= rules["dividend_years_required"]
     return {
         "result": "allowed" if consolidated and pays else "not_allowed",
         "rule": "R1",
-        "detail": (f"{years_listed:.1f} years listed (minimum {rules['min_years_listed']}); dividends in "
-                   f"{len(paid)} of {len(window)} years {window[0]}-{window[-1]} "
-                   f"(minimum {rules['dividend_years_required']})"),
+        "detail": (
+            f"{years_listed:.1f} years listed (minimum {rules['min_years_listed']}); dividends in "
+            f"{len(paid)} of {len(window)} years {window[0]}-{window[-1]} "
+            f"(minimum {rules['dividend_years_required']})"
+        ),
         "years_listed": round(years_listed, 1),
         "dividend_years": paid,
     }
@@ -91,11 +81,15 @@ def credit_suitability(grade: str, accepted: list[str], rule: str) -> dict:
     if not grade:
         return {"result": "unconfirmed", "rule": rule, "detail": "credit quality not on file"}
     ok = grade in accepted
-    return {"result": "allowed" if ok else "not_allowed", "rule": rule,
-            "detail": f"credit grade '{grade}' ({'accepted' if ok else 'not accepted'}: {', '.join(accepted)})"}
+    return {
+        "result": "allowed" if ok else "not_allowed",
+        "rule": rule,
+        "detail": f"credit grade '{grade}' ({'accepted' if ok else 'not accepted'}: {', '.join(accepted)})",
+    }
 
 
-def suitability(row: dict, kind: str, profile: dict, reference: date, facts_source) -> dict:
+def suitability(row: dict, kind: str, profile: dict, reference: date, facts_source: StockFacts) -> dict:
+    """Lens 1: is the asset allowed for the profile? R1 for stocks, R2 for fixed income, the fund rules otherwise."""
     if kind == "stock":
         return stock_suitability(row.get("yahoo_symbol", ""), profile, reference, facts_source)
     grade = row.get("credit_grade", "")
@@ -105,11 +99,15 @@ def suitability(row: dict, kind: str, profile: dict, reference: date, facts_sour
             accepted = profile["funds"]["private_credit_needs_grade"]
         return credit_suitability(grade, accepted, "R2")
     allowed = profile["funds"].get(row["asset_class"]) == "allowed"
-    return {"result": "allowed" if allowed else "not_allowed", "rule": "funds",
-            "detail": f"{row['asset_class']} funds are {'allowed' if allowed else 'not allowed'} for this profile"}
+    return {
+        "result": "allowed" if allowed else "not_allowed",
+        "rule": "funds",
+        "detail": f"{row['asset_class']} funds are {'allowed' if allowed else 'not allowed'} for this profile",
+    }
 
 
 # ---------- lens 2: weight ----------
+
 
 def band_status(metrics: dict, profile: dict) -> dict:
     """Each class against its band, in % of total equity, with the BRL gaps."""
@@ -120,7 +118,9 @@ def band_status(metrics: dict, profile: dict) -> dict:
         value = current.get(asset_class, 0.0)
         pct = 100 * value / equity
         bands[asset_class] = {
-            "value": _money(value), "share_of_equity_pct": round(pct, 2), "band_pct": [low, high],
+            "value": _money(value),
+            "share_of_equity_pct": round(pct, 2),
+            "band_pct": [low, high],
             "status": "below" if pct < low else "above" if pct > high else "inside",
             "gap_to_floor_brl": _money(max(0.0, low / 100 * equity - value)),
             "room_to_ceiling_brl": _money(max(0.0, high / 100 * equity - value)),
@@ -130,6 +130,7 @@ def band_status(metrics: dict, profile: dict) -> dict:
 
 
 def cap_excesses(position: dict, metrics: dict, profile: dict, master_row: dict) -> list[dict]:
+    """Lens 2: the profile caps a holding breaks (private credit in total, a single position), with the excess."""
     equity = metrics["totals"]["equity"]
     caps = profile["caps"]
     found = []
@@ -137,20 +138,33 @@ def cap_excesses(position: dict, metrics: dict, profile: dict, master_row: dict)
         total = metrics["concentration"]["private_credit_value"]
         limit = caps["private_credit_max_pct"] / 100 * equity
         if total > limit:
-            found.append({"cap": "private_credit", "limit_pct": caps["private_credit_max_pct"],
-                          "current_pct": round(100 * total / equity, 2), "excess_brl": _money(total - limit)})
+            found.append(
+                {
+                    "cap": "private_credit",
+                    "limit_pct": caps["private_credit_max_pct"],
+                    "current_pct": round(100 * total / equity, 2),
+                    "excess_brl": _money(total - limit),
+                }
+            )
     if master_row.get("credit_grade") != "sovereign":
         limit = caps["single_position_max_pct"] / 100 * equity
         if position["value"] > limit:
-            found.append({"cap": "single_position", "limit_pct": caps["single_position_max_pct"],
-                          "current_pct": position["share_of_equity_pct"],
-                          "excess_brl": _money(position["value"] - limit)})
+            found.append(
+                {
+                    "cap": "single_position",
+                    "limit_pct": caps["single_position_max_pct"],
+                    "current_pct": position["share_of_equity_pct"],
+                    "excess_brl": _money(position["value"] - limit),
+                }
+            )
     return found
 
 
 # ---------- lens 3: research ----------
 
+
 def active_research_rules(macro: MacroView | None, mapping: dict) -> list[dict]:
+    """The rules of config/research_mapping.yaml whose theme and direction the macro view has, with its quote."""
     if macro is None:
         return []
     directions = {t.theme: t for t in macro.themes}
@@ -163,19 +177,29 @@ def active_research_rules(macro: MacroView | None, mapping: dict) -> list[dict]:
 
 
 def research_view(segments: list[str], active_rules: list[dict], research_used: bool) -> dict:
+    """Lens 3: favorable, unfavorable, mixed or neutral for an asset's segments."""
     if not research_used:
         return {"result": "unknown", "rules": [], "detail": "no macro view available"}
-    effects = [(rule["id"], segment, rule["effects"][segment])
-               for rule in active_rules for segment in segments if segment in rule["effects"]]
+    effects = [
+        (rule["id"], segment, rule["effects"][segment])
+        for rule in active_rules
+        for segment in segments
+        if segment in rule["effects"]
+    ]
     kinds = {effect for _, _, effect in effects}
-    result = ("neutral" if not kinds else "mixed" if len(kinds) > 1 else kinds.pop())
-    return {"result": result, "rules": sorted({rule_id for rule_id, _, _ in effects}),
-            "detail": [f"{rule_id}: {segment} {effect}" for rule_id, segment, effect in effects]}
+    result = "neutral" if not kinds else "mixed" if len(kinds) > 1 else kinds.pop()
+    return {
+        "result": result,
+        "rules": sorted({rule_id for rule_id, _, _ in effects}),
+        "detail": [f"{rule_id}: {segment} {effect}" for rule_id, segment, effect in effects],
+    }
 
 
 # ---------- lens 4: facts ----------
 
+
 def asset_facts(position: dict, metrics: dict, profile: dict) -> list[str]:
+    """Lens 4: the data alerts about the asset, plus a large monthly drop (R5)."""
     codes = sorted({a["code"] for a in metrics["alerts"] if position["name"] in a["assets"]})
     drop = position.get("month_return_pct")
     if drop is not None and drop <= -profile["alerts"]["monthly_drop_review_pct"]:
@@ -184,6 +208,7 @@ def asset_facts(position: dict, metrics: dict, profile: dict) -> list[str]:
 
 
 # ---------- decisions ----------
+
 
 def decide(position: dict, lenses: dict, bands: dict) -> tuple[str, list[str], float]:
     """(decision, reasons, BRL that may be reduced) for a holding, first rule that applies."""
@@ -207,18 +232,58 @@ def decide(position: dict, lenses: dict, bands: dict) -> tuple[str, list[str], f
     return "hold", [], 0.0
 
 
-def _candidate(action, name, source, asset_class, max_brl, reasons, research, movement, description=""):
+def _candidate(
+    action: str,
+    name: str,
+    source: str,
+    asset_class: str,
+    max_brl: float,
+    reasons: list[str],
+    research: str,
+    movement: dict,
+    description: str = "",
+) -> dict | None:
+    """One allowed move with its BRL range, or None when the maximum is below the minimum ticket."""
     max_brl = _money(max_brl)
     if max_brl < movement["min_ticket_brl"]:
         return None
-    return {"action": action, "asset": name, "source": source, "asset_class": asset_class,
-            "min_brl": float(movement["min_ticket_brl"]), "max_brl": max_brl,
-            "reasons": reasons, "research": research, "description": description}
+    return {
+        "action": action,
+        "asset": name,
+        "source": source,
+        "asset_class": asset_class,
+        "min_brl": float(movement["min_ticket_brl"]),
+        "max_brl": max_brl,
+        "reasons": reasons,
+        "research": research,
+        "description": description,
+    }
 
 
-def build_candidates(metrics: dict, master: dict, universe: list[dict], profile: dict, mapping: dict,
-                     macro: MacroView | None, reference: date,
-                     facts_source=public_data.yahoo_stock_facts) -> dict:
+def build_candidates(
+    metrics: dict,
+    master: dict,
+    universe: list[dict],
+    profile: dict,
+    mapping: dict,
+    macro: MacroView | None,
+    reference: date,
+    facts_source: StockFacts = public_data.yahoo_stock_facts,
+) -> dict:
+    """Apply the four lenses to every holding and to the buy universe: what candidates.json holds.
+
+    Args:
+        metrics: metrics.json of step 2.
+        master: the asset master; universe: what may be bought.
+        profile: the profile's rules; mapping: the research mapping.
+        macro: the month's macro view, or None (the research lens is then skipped).
+        reference: the letter's date.
+        facts_source: where R1's stock facts come from (tests pass fixed ones).
+
+    Returns:
+        Bands, limits, every holding with its lenses and decision, the candidates
+        (each with an id, a minimum and a maximum in BRL) and the items to review.
+    """
     equity = metrics["totals"]["equity"]
     movement = profile["movement"]
     monthly_limit = movement["monthly_turnover_max_pct"] / 100 * equity
@@ -231,24 +296,49 @@ def build_candidates(metrics: dict, master: dict, universe: list[dict], profile:
         row = master.get(position["name"], {"asset_class": position["asset_class"]})
         lenses = {
             "suitability": suitability(row, position["kind"], profile, reference, facts_source),
-            "weight": {"class_status": bands.get(position["asset_class"], {}).get("status"),
-                       "caps_exceeded": cap_excesses(position, metrics, profile, row)},
+            "weight": {
+                "class_status": bands.get(position["asset_class"], {}).get("status"),
+                "caps_exceeded": cap_excesses(position, metrics, profile, row),
+            },
             "research": research_view(_segments(row), active_rules, research_used),
             "facts": asset_facts(position, metrics, profile),
         }
         decision, reasons, reducible = decide(position, lenses, bands)
-        holdings.append({"asset": position["name"], "kind": position["kind"], "asset_class": position["asset_class"],
-                         "value": position["value"], "share_of_equity_pct": position["share_of_equity_pct"],
-                         "lenses": lenses, "decision": decision, "reasons": reasons})
+        holdings.append(
+            {
+                "asset": position["name"],
+                "kind": position["kind"],
+                "asset_class": position["asset_class"],
+                "value": position["value"],
+                "share_of_equity_pct": position["share_of_equity_pct"],
+                "lenses": lenses,
+                "decision": decision,
+                "reasons": reasons,
+            }
+        )
         if decision == "reduce":
-            candidate = _candidate("reduce", position["name"], "holding", position["asset_class"],
-                                   min(reducible, position["value"], monthly_limit), reasons,
-                                   lenses["research"]["result"], movement)
+            candidate = _candidate(
+                "reduce",
+                position["name"],
+                "holding",
+                position["asset_class"],
+                min(reducible, position["value"], monthly_limit),
+                reasons,
+                lenses["research"]["result"],
+                movement,
+            )
             if candidate:
                 candidates.append(candidate)
         elif decision in ("review", "confirm_matured"):
-            reviews.append({"action": decision, "asset": position["name"], "value": position["value"],
-                            "reasons": reasons, "facts": lenses["facts"]})
+            reviews.append(
+                {
+                    "action": decision,
+                    "asset": position["name"],
+                    "value": position["value"],
+                    "reasons": reasons,
+                    "facts": lenses["facts"],
+                }
+            )
 
     # Where new money may go: classes with room under their ceiling, using the
     # universe; an existing holding only when the universe has no product for the class.
@@ -258,50 +348,94 @@ def build_candidates(metrics: dict, master: dict, universe: list[dict], profile:
     for item in universe:
         fit = suitability(item, item["kind"], profile, reference, facts_source)
         research = research_view(_segments(item), active_rules, research_used)
-        universe_rows.append({"asset": item["name"], "kind": item["kind"], "asset_class": item["asset_class"],
-                              "suitability": fit, "research": research, "description": item["description"]})
+        universe_rows.append(
+            {
+                "asset": item["name"],
+                "kind": item["kind"],
+                "asset_class": item["asset_class"],
+                "suitability": fit,
+                "research": research,
+                "description": item["description"],
+            }
+        )
 
     for asset_class in CLASSES:
         band = bands[asset_class]
         room = min(band["room_to_ceiling_brl"], monthly_limit)
         reason = "class_below_band" if band["status"] == "below" else "class_has_room"
-        options = [u for u in universe_rows if u["asset_class"] == asset_class
-                   and u["suitability"]["result"] == "allowed" and u["research"]["result"] != "unfavorable"]
+        options = [
+            u
+            for u in universe_rows
+            if u["asset_class"] == asset_class
+            and u["suitability"]["result"] == "allowed"
+            and u["research"]["result"] != "unfavorable"
+        ]
         for option in options:
-            candidate = _candidate("buy", option["asset"], "universe", asset_class, room, [reason],
-                                   option["research"]["result"], movement, option["description"])
+            candidate = _candidate(
+                "buy",
+                option["asset"],
+                "universe",
+                asset_class,
+                room,
+                [reason],
+                option["research"]["result"],
+                movement,
+                option["description"],
+            )
             if candidate:
                 candidates.append(candidate)
         if not options:
             for h in holdings:
-                if (h["asset_class"] == asset_class and h["decision"] == "hold"
-                        and h["lenses"]["research"]["result"] != "unfavorable"):
-                    candidate = _candidate("buy", h["asset"], "holding", asset_class, room,
-                                           [reason, "no_universe_product_for_class"],
-                                           h["lenses"]["research"]["result"], movement)
+                if (
+                    h["asset_class"] == asset_class
+                    and h["decision"] == "hold"
+                    and h["lenses"]["research"]["result"] != "unfavorable"
+                ):
+                    candidate = _candidate(
+                        "buy",
+                        h["asset"],
+                        "holding",
+                        asset_class,
+                        room,
+                        [reason, "no_universe_product_for_class"],
+                        h["lenses"]["research"]["result"],
+                        movement,
+                    )
                     if candidate:
                         candidates.append(candidate)
 
     order = {"favorable": 0, "neutral": 1, "unknown": 1, "mixed": 2, "unfavorable": 3}
-    candidates.sort(key=lambda c: (c["action"] != "reduce", "class_below_band" not in c["reasons"],
-                                   order[c["research"]], c["asset"]))
+    candidates.sort(
+        key=lambda c: (
+            c["action"] != "reduce",
+            "class_below_band" not in c["reasons"],
+            order[c["research"]],
+            c["asset"],
+        )
+    )
     for number, candidate in enumerate(candidates, start=1):
         candidate["id"] = f"C{number}"
 
     return {
         "reference_date": reference.isoformat(),
-        "profile": {"name": profile["profile"], "label": profile["label"],
-                    "rules_file": f"config/profiles/{profile['profile']}.yaml"},
-        "research": {"used": research_used,
-                     "active_rules": [{k: r[k] for k in ("id", "when", "effects", "why", "evidence")}
-                                      for r in active_rules],
-                     "note": None if research_used else "macro_view.json not found: research lens skipped"},
-        "limits": {"monthly_turnover_max_brl": _money(monthly_limit),
-                   "monthly_turnover_max_pct": movement["monthly_turnover_max_pct"],
-                   "min_ticket_brl": float(movement["min_ticket_brl"]),
-                   "deployable_cash_brl": _money(deployable_cash),
-                   "note": "Suggested purchases add up to at most the monthly limit, and must be paid for "
-                           "with deployable cash plus suggested reductions."},
+        "profile": {
+            "name": profile["profile"],
+            "label": profile["label"],
+            "rules_file": config.profile_file(profile["profile"]),
+        },
+        "research": {
+            "used": research_used,
+            "active_rules": [{k: r[k] for k in ("id", "when", "effects", "why", "evidence")} for r in active_rules],
+            "note": None if research_used else "macro_view.json not found: research lens skipped",
+        },
+        "limits": {
+            "monthly_turnover_max_brl": _money(monthly_limit),
+            "monthly_turnover_max_pct": movement["monthly_turnover_max_pct"],
+            "min_ticket_brl": float(movement["min_ticket_brl"]),
+            "deployable_cash_brl": _money(deployable_cash),
+            "note": "Suggested purchases add up to at most the monthly limit, and must be paid for "
+            "with deployable cash plus suggested reductions.",
+        },
         "bands": bands,
         "holdings": holdings,
         "universe": universe_rows,
@@ -310,17 +444,31 @@ def build_candidates(metrics: dict, master: dict, universe: list[dict], profile:
     }
 
 
-def build_candidates_file(metrics_file: Path, client_dir: Path, out_dir: Path, reference: date,
-                          macro_file: Path) -> Path:
-    """macro_file: the month's macro view, shared by every client (it may not exist yet)."""
-    metrics = json.loads(metrics_file.read_text(encoding="utf-8"))
-    profile = load_profile(client_profile((client_dir / "risk_profile.txt").read_text(encoding="utf-8")))
-    master = {row["statement_name"]: row for row in _read_csv(CONFIG / "asset_master.csv")}
-    universe = _read_csv(CONFIG / "universe.csv")
-    mapping = yaml.safe_load((CONFIG / "research_mapping.yaml").read_text(encoding="utf-8"))
-    macro = MacroView.model_validate_json(macro_file.read_text(encoding="utf-8")) if macro_file.exists() else None
+def build_candidates_file(
+    metrics_file: Path, client_dir: Path, out_dir: Path, reference: date, macro_file: Path
+) -> Path:
+    """Read metrics.json, the client's profile and the configuration; write out_dir/candidates.json.
 
-    result = build_candidates(metrics, master, universe, profile, mapping, macro, reference)
+    Args:
+        metrics_file: metrics.json of step 2.
+        client_dir: the client's folder (its risk_profile.txt names the profile).
+        out_dir: the client's output folder for the month.
+        reference: the letter's date.
+        macro_file: the month's macro view, shared by every client (it may not exist).
+    """
+    profile = config.load_profile(
+        config.client_profile_name((client_dir / "risk_profile.txt").read_text(encoding="utf-8"))
+    )
+    macro = MacroView.model_validate_json(macro_file.read_text(encoding="utf-8")) if macro_file.exists() else None
+    result = build_candidates(
+        read_json(metrics_file),
+        config.load_asset_master(),
+        config.load_universe(),
+        profile,
+        config.load_research_mapping(),
+        macro,
+        reference,
+    )
     out = out_dir / "candidates.json"
-    out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_json(out, result)
     return out

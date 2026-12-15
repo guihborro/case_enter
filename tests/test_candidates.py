@@ -10,9 +10,10 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from src.metrics.month import compute_metrics, load_asset_master
+from src.config import client_profile_name, load_asset_master, load_profile
+from src.metrics.month import compute_metrics
 from src.research.macro_schema import MacroView
-from src.rules.candidates import build_candidates, client_profile, load_profile, stock_suitability
+from src.rules.candidates import build_candidates, stock_suitability
 from tests.test_month import MASTER, REFERENCE, STATEMENT, fake_market
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -52,7 +53,7 @@ def holding(result, name):
 
 def test_profile_is_read_from_the_profile_text():
     text = (ROOT / "data/clients/albert/risk_profile.txt").read_text(encoding="utf-8")
-    assert client_profile(text) == "moderado"
+    assert client_profile_name(text) == "moderado"
 
 
 def test_r1_needs_ten_years_listed_and_dividends_in_four_of_five_years():
@@ -116,7 +117,9 @@ def test_research_lens_uses_the_mapping():
     lren = holding(result, "LREN3")
     assert lren["lenses"]["research"]["result"] == "unfavorable" and lren["decision"] == "hold"
     # Unfavorable research removes buy options.
-    assert {c["asset"] for c in result["candidates"] if c["research"] == "unfavorable" and c["action"] == "buy"} == set()
+    assert {
+        c["asset"] for c in result["candidates"] if c["research"] == "unfavorable" and c["action"] == "buy"
+    } == set()
 
 
 def test_a_large_drop_never_triggers_a_sale():

@@ -40,6 +40,18 @@ Híbrido: Python faz dados, contas, regras, validação e PDF. As chamadas de LL
 em grafos do Rivet (inglês, com Graph Input/Output), chamados pelo Python via
 `@ironclad/rivet-node`.
 
+## Estrutura do código (14/12/2026)
+O case não prescreve estrutura de código (só restrições e entregas). Padrão adotado:
+- Um pacote por passo em `src/`, sempre com o mesmo formato: `*_schema.py` (contrato com
+  o LLM), `*_checks.py` (funções puras: resposta → lista de `Check`), `<passo>.py` (cola:
+  prepara entradas, `call_with_checks`, `save_step_result`).
+- Compartilhado: `src/llm` (Rivet, padrão do passo, avaliações), `src/qa`, `src/market`,
+  `src/paths.py`, `src/files.py`, `src/config.py`, `src/format_br.py`.
+- Dependência num só sentido: `run.py` → passos → compartilhado. Passos não chamam a
+  lógica uns dos outros; trocam dados pelos JSON de `output/` e só compartilham schemas.
+- Docstring e tipos em toda função; `ruff check` e `ruff format` (config em `pyproject.toml`).
+- Detalhe de cada passo em `docs/pipeline.md`; README é a visão geral.
+
 ## Decisões
 - Uma execução = um cliente + uma data = uma carta.
 - Janela do mês: 07/04/2025 → 07/05/2025 (hipótese: o CSV não diz a data do "last month price").
@@ -135,4 +147,6 @@ em grafos do Rivet (inglês, com Graph Input/Output), chamados pelo Python via
    comparou com o CDI e levou o dobro do tempo. ≈6.700 tokens por carta.
 5. Validador: feito com a carta (`src/letter/letter_checks.py`, 19 conferências; a carta da
    v1 é reprovada). Falta o limite de 2 páginas, que depende do PDF.
-6. PDF · 7. Relatório curto e README.
+   Estrutura e qualidade (14/12/2026): pacotes coesos, docstrings, ruff, README novo e
+   `docs/pipeline.md`; saídas do Albert idênticas antes e depois.
+6. PDF · 7. Relatório curto.

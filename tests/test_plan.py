@@ -33,14 +33,19 @@ def buy(asset: str, share: int) -> dict:
 
 
 def plan(reductions=(), purchases=()) -> dict:
-    return {"summary": "Put idle cash to work and lower private credit.",
-            "reductions": list(reductions), "purchases": list(purchases)}
+    return {
+        "summary": "Put idle cash to work and lower private credit.",
+        "reductions": list(reductions),
+        "purchases": list(purchases),
+    }
 
 
 # Reduce Riza and Brave by what can be reinvested this month (R$ 22,000); the budget is
 # min(77,371.76, 55,329.68 + 22,000) rounded down to R$ 100 = R$ 77,300, split 51/38/11.
-GOOD = plan([reduce("Riza", 10000), reduce("Brave", 12000)],
-            [buy("Tesouro Selic", 51), buy("Tesouro IPCA+", 38), buy("Ibiuna", 11)])
+GOOD = plan(
+    [reduce("Riza", 10000), reduce("Brave", 12000)],
+    [buy("Tesouro Selic", 51), buy("Tesouro IPCA+", 38), buy("Ibiuna", 11)],
+)
 
 
 def failed(answer: dict) -> list[str]:
@@ -54,11 +59,17 @@ def amounts(answer: dict) -> dict:
 
 # ---------- amounts are computed by code ----------
 
+
 def test_purchases_split_the_budget_and_add_up_to_it_exactly():
     # 51% = 39,423 -> 39,400; 38% = 29,374 -> 29,300; 11% = 8,503 -> 8,500; the R$ 100 left
     # by rounding goes to the largest purchase.
-    assert amounts(GOOD) == {"Riza Lotus Pl": 10000, "Brave I FIC F": 12000, "Tesouro Selic": 39500,
-                             "Tesouro IPCA+": 29300, "Ibiuna Hedge ": 8500}
+    assert amounts(GOOD) == {
+        "Riza Lotus Pl": 10000,
+        "Brave I FIC F": 12000,
+        "Tesouro Selic": 39500,
+        "Tesouro IPCA+": 29300,
+        "Ibiuna Hedge ": 8500,
+    }
     assert sum(v for k, v in amounts(GOOD).items() if not k.startswith(("Riza", "Brave"))) == 77300
 
 
@@ -68,6 +79,7 @@ def test_budget_is_the_idle_cash_when_there_is_no_reduction():
 
 
 # ---------- checks ----------
+
 
 def test_a_plan_within_every_limit_passes():
     assert failed(GOOD) == []
@@ -92,8 +104,10 @@ def test_purchase_above_the_candidates_maximum_is_caught():
 
 
 def test_shares_must_add_up_to_100():
-    answer = plan([reduce("Riza", 10000), reduce("Brave", 12000)],
-                  [buy("Tesouro Selic", 50), buy("Tesouro IPCA+", 38), buy("Ibiuna", 11)])
+    answer = plan(
+        [reduce("Riza", 10000), reduce("Brave", 12000)],
+        [buy("Tesouro Selic", 50), buy("Tesouro IPCA+", 38), buy("Ibiuna", 11)],
+    )
     assert failed(answer) == ["purchase shares add up to 100%"]
 
 
@@ -110,8 +124,7 @@ def test_a_reduce_candidate_cannot_be_bought():
 
 
 def test_a_candidate_chosen_twice_is_caught():
-    answer = plan([reduce("Riza", 10000), reduce("Brave", 12000)],
-                  [buy("Tesouro Selic", 50), buy("Tesouro Selic", 50)])
+    answer = plan([reduce("Riza", 10000), reduce("Brave", 12000)], [buy("Tesouro Selic", 50), buy("Tesouro Selic", 50)])
     assert "each candidate chosen at most once" in failed(answer)
 
 
@@ -123,15 +136,18 @@ def test_every_reduction_asked_for_must_be_in_the_plan():
 
 def test_money_taken_from_a_class_below_its_band_must_go_back_to_it():
     # R$ 40,000 out of fixed income, only R$ 25,500 back in it.
-    answer = plan([reduce("Riza", 20000), reduce("Brave", 20000)],
-                  [buy("Ibiuna", 60), buy("WEGE3", 7), buy("Tesouro Selic", 33)])
+    answer = plan(
+        [reduce("Riza", 20000), reduce("Brave", 20000)], [buy("Ibiuna", 60), buy("WEGE3", 7), buy("Tesouro Selic", 33)]
+    )
     assert failed(answer) == ["fixed_income: not further from its band"]
 
 
 def test_purchases_in_one_class_share_its_room():
     # Each stock may take up to R$ 5,659.88, but the equity class has that much room in total.
-    answer = plan([reduce("Riza", 10000), reduce("Brave", 12000)],
-                  [buy("Tesouro Selic", 79), buy("WEGE3", 7), buy("ABEV3", 7), buy("ITUB4", 7)])
+    answer = plan(
+        [reduce("Riza", 10000), reduce("Brave", 12000)],
+        [buy("Tesouro Selic", 79), buy("WEGE3", 7), buy("ABEV3", 7), buy("ITUB4", 7)],
+    )
     assert "equity: not further from its band" in failed(answer)
 
 
@@ -143,12 +159,15 @@ def test_numbers_in_the_text_are_caught():
 
 def test_plan_needs_one_to_five_moves():
     assert "from 1 to 5 moves" in failed(plan())
-    six = plan([reduce("Riza", 10000), reduce("Brave", 12000)],
-               [buy("Tesouro Selic", 40), buy("Tesouro IPCA+", 30), buy("CDB", 19), buy("Ibiuna", 11)])
+    six = plan(
+        [reduce("Riza", 10000), reduce("Brave", 12000)],
+        [buy("Tesouro Selic", 40), buy("Tesouro IPCA+", 30), buy("CDB", 19), buy("Ibiuna", 11)],
+    )
     assert "from 1 to 5 moves" in failed(six)
 
 
 # ---------- what the LLM sees ----------
+
 
 def test_brief_has_the_candidates_and_limits_but_no_client_data():
     brief = step.brief(CANDIDATES, MACRO)
@@ -160,6 +179,7 @@ def test_brief_has_the_candidates_and_limits_but_no_client_data():
 
 
 # ---------- flow ----------
+
 
 @pytest.fixture
 def candidates_file(tmp_path):
@@ -176,14 +196,17 @@ def fake_llm(monkeypatch):
         def run_graph(graph, inputs, project_file=None):
             calls.append(inputs)
             return {"plan": answers[len(calls) - 1], "usage": {"total_tokens": 1}}
+
         monkeypatch.setattr(rivet, "run_graph", run_graph)
         return calls
 
     return install
 
 
-SHARES_99 = plan([reduce("Riza", 10000), reduce("Brave", 12000)],
-                 [buy("Tesouro Selic", 50), buy("Tesouro IPCA+", 38), buy("Ibiuna", 11)])
+SHARES_99 = plan(
+    [reduce("Riza", 10000), reduce("Brave", 12000)],
+    [buy("Tesouro Selic", 50), buy("Tesouro IPCA+", 38), buy("Ibiuna", 11)],
+)
 
 
 def test_second_attempt_gets_the_failed_checks_and_can_fix_them(fake_llm, candidates_file, tmp_path):
@@ -194,8 +217,12 @@ def test_second_attempt_gets_the_failed_checks_and_can_fix_them(fake_llm, candid
     assert "purchase shares add up to 100%: 99%" in calls[1]["feedback"]
     saved = json.loads(out.read_text(encoding="utf-8"))
     assert [(m["action"], m["asset"][:13], m["amount_brl"]) for m in saved["moves"]] == [
-        ("reduce", "Riza Lotus Pl", 10000), ("reduce", "Brave I FIC F", 12000),
-        ("buy", "Tesouro Selic", 39500), ("buy", "Tesouro IPCA+", 29300), ("buy", "Ibiuna Hedge ", 8500)]
+        ("reduce", "Riza Lotus Pl", 10000),
+        ("reduce", "Brave I FIC F", 12000),
+        ("buy", "Tesouro Selic", 39500),
+        ("buy", "Tesouro IPCA+", 29300),
+        ("buy", "Ibiuna Hedge ", 8500),
+    ]
     assert saved["totals"]["purchase_budget_brl"] == 77300 == saved["totals"]["purchases_brl"]
     assert saved["allocation_after"]["cash"]["after_pct"] == 5.01
     assert [r["asset"] for r in saved["reviews"]] == [r["asset"] for r in CANDIDATES["reviews"]]

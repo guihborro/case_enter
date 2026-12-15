@@ -1,0 +1,34 @@
+[project]
+name = "monthly-letter"
+version = "2.0.0"
+description = "Monthly investment letter for XP middle-market clients (Enter AI Deployment case, v2)."
+readme = "README.md"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/W style, F errors, I import order, B likely bugs, UP modern syntax, SIM simpler code,
+# D1 a docstring on every public module, class and function.
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "D1"]
+ignore = [
+    "D105",  # magic methods explain themselves
+    "D107",  # __init__ is documented on its class
+    "E731",  # a short lambda assigned to a name is fine
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["D1"]  # each test's name says what it checks
+# The models in *_schema.py become the JSON schema sent to the LLM, and Pydantic
+# would send a class docstring with it. They are documented in the module
+# docstring and in each Field(description=...), which the model is meant to read.
+"src/*/*_schema.py" = ["D101"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["src", "run"]

@@ -21,8 +21,18 @@ DIRECTIONS = {
     "fiscal_risk": ["rising", "stable", "falling"],
 }
 Theme = Literal["selic", "inflation", "activity", "brl", "commodity_prices", "fiscal_risk"]
-Direction = Literal["rising", "stable", "falling", "above_target", "within_target", "below_target",
-                    "accelerating", "slowing", "strengthening", "weakening"]
+Direction = Literal[
+    "rising",
+    "stable",
+    "falling",
+    "above_target",
+    "within_target",
+    "below_target",
+    "accelerating",
+    "slowing",
+    "strengthening",
+    "weakening",
+]
 
 
 class ThemeView(BaseModel):
@@ -34,7 +44,8 @@ class ThemeView(BaseModel):
     evidence: str = Field(description="A sentence copied word for word from the report that supports the direction.")
 
     @model_validator(mode="after")
-    def direction_fits_theme(self):
+    def direction_fits_theme(self) -> "ThemeView":
+        """Each theme has its own directions: 'above_target' fits inflation, not the Selic."""
         if self.direction not in DIRECTIONS[self.theme]:
             raise ValueError(f"'{self.direction}' is not a direction of '{self.theme}': {DIRECTIONS[self.theme]}")
         return self

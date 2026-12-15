@@ -14,30 +14,35 @@ Calls follow the pattern of every LLM step (src/llm/checked_call.py); the
 answer is cached in macro_view_extraction.json.
 """
 
-import json
 from datetime import date
 from pathlib import Path
 
 from src.llm import rivet
-from src.llm.checked_call import call_with_checks, write_json
-from src.qa.check import Check, failed
+from src.llm.checked_call import StepRejected, call_with_checks, retry_feedback, save_step_result
+from src.paths import RESEARCH_DIR
+from src.qa.check import Check
 from src.research.macro_checks import run_all_checks
 from src.research.macro_schema import MacroView
 
-ROOT = Path(__file__).resolve().parents[2]
-RESEARCH_DIR = ROOT / "data" / "research"
 GRAPH = "read_macro_view"
+RETRY_ADVICE = (
+    "Fix only what they point to. An evidence quote must be copied word for word from the report, "
+    "leaving out only side-column text that interrupts it. A number in a summary must be written "
+    "in the report."
+)
 
 
-class MacroViewRejected(Exception):
-    def __init__(self, failures: list[Check], report: Path):
-        self.failures = failures
-        self.report = report
-        super().__init__(f"{len(failures)} macro view check(s) failed; see {report}")
+class MacroViewRejected(StepRejected):
+    """The reading of the research report failed its checks twice."""
+
+    step = "macro view"
 
 
 def latest_report(reference: date, folder: Path = RESEARCH_DIR) -> tuple[Path, date]:
-    """The latest report published on or before the reference date."""
+    """The latest report published on or before the reference date: a letter may only use what was public.
+
+    Reports are data/research/xp_macro_<YYYY-MM-DD>.txt, named by publication date.
+    """
     published = []
     for path in folder.glob("xp_macro_*.txt"):
         day = date.fromisoformat(path.stem.removeprefix("xp_macro_"))
@@ -55,48 +60,50 @@ def response_schema() -> dict:
 
 
 def feedback(previous: dict | None, failures: list[Check]) -> str:
-    """What the model reads on a new attempt: its last answer and the checks it failed."""
-    if not failures:
-        return ""
-    lines = "\n".join(f"- {c.name}: {c.detail}" for c in failures)
-    return (
-        "\nYour previous answer for this report failed the checks below. Fix only what they point to. "
-        "An evidence quote must be copied word for word from the report, leaving out only side-column "
-        "text that interrupts it. A number in a summary must be written in the report. "
-        "Return the full answer.\n"
-        f"Failed checks:\n{lines}\n"
-        f"<previous_answer>\n{json.dumps(previous, ensure_ascii=False)}\n</previous_answer>\n"
+    """Text for the graph's 'feedback' input; see checked_call.retry_feedback."""
+    return retry_feedback(previous, failures, "answer", RETRY_ADVICE)
+
+
+def read_and_check(
+    report_text: str, report_date: str, cache_file: Path, refresh: bool = False, project_file: Path = rivet.PROJECT_FILE
+) -> tuple[dict, MacroView | None, list[Check]]:
+    """Read the report with the LLM (or reuse the cache) and check the answer.
+
+    Returns:
+        (record saved in the cache, parsed view or None, checks).
+    """
+    return call_with_checks(
+        GRAPH,
+        {"report_text": report_text, "response_schema": response_schema()},
+        "macro_view",
+        lambda answer: run_all_checks(answer, report_text, report_date),
+        feedback,
+        cache_file,
+        refresh,
+        project_file,
     )
 
 
-def read_and_check(report_text: str, report_date: str, cache_file: Path, refresh: bool = False,
-                   project_file: Path = rivet.PROJECT_FILE) -> tuple[dict, MacroView | None, list[Check]]:
-    """Read the report with the LLM (or reuse the cache) and check the answer.
+def build_macro_view(reference: date, out_dir: Path, refresh: bool = False, research_dir: Path = RESEARCH_DIR) -> Path:
+    """Read the latest report before the reference date and write out_dir/macro_view.json.
 
-    Returns (record saved in the cache, parsed view or None, checks).
+    Args:
+        reference: the letter's date.
+        out_dir: the month's shared folder (output/_monthly/<YYYY-MM>/).
+        refresh: ask the LLM again even if a cached answer exists.
+        research_dir: where the reports are (tests use another folder).
+
+    Raises:
+        MacroViewRejected: the answer failed its checks twice (macro_view_rejected.json says which).
     """
-    return call_with_checks(GRAPH, {"report_text": report_text, "response_schema": response_schema()},
-                            "macro_view", lambda answer: run_all_checks(answer, report_text, report_date),
-                            feedback, cache_file, refresh, project_file)
-
-
-def build_macro_view(reference: date, out_dir: Path, refresh: bool = False,
-                     research_dir: Path = RESEARCH_DIR) -> Path:
-    """Write out_dir/macro_view.json, or raise MacroViewRejected with the failed checks."""
     out_dir.mkdir(parents=True, exist_ok=True)
     report_file, published = latest_report(reference, research_dir)
     text = report_file.read_text(encoding="utf-8")
-    record, view, checks = read_and_check(text, published.isoformat(),
-                                          out_dir / "macro_view_extraction.json", refresh)
-
-    out, rejected = out_dir / "macro_view.json", out_dir / "macro_view_rejected.json"
-    failures = failed(checks)
-    if failures:
-        out.unlink(missing_ok=True)  # never leave an older view that looks current
-        write_json(rejected, {"report": report_file.name, "failed_checks": [c.as_dict() for c in failures],
-                               "answer": record["answer"]})
-        raise MacroViewRejected(failures, rejected)
-
-    rejected.unlink(missing_ok=True)
-    write_json(out, view.model_dump())
-    return out
+    record, view, checks = read_and_check(text, published.isoformat(), out_dir / "macro_view_extraction.json", refresh)
+    return save_step_result(
+        out_dir / "macro_view.json",
+        view.model_dump() if view else {},
+        checks,
+        {"report": report_file.name, "answer": record["answer"]},
+        MacroViewRejected,
+    )

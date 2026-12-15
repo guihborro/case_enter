@@ -7,14 +7,17 @@ from pathlib import Path
 import pytest
 
 from src import format_br as br
+from src.config import load_asset_master
 from src.ingest.statement_schema import Statement
-from src.metrics.month import (MarketData, Window, cdi_return, compute_metrics, latest_published_ipca,
-                               load_asset_master, load_price_file, month_window, quota_months)
+from src.metrics.market_data import MarketData, load_price_file, quota_months
+from src.metrics.month import cdi_return, compute_metrics, latest_published_ipca
+from src.metrics.window import Window, month_window
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = date(2025, 5, 7)
 STATEMENT = Statement.model_validate(
-    json.loads((ROOT / "tests/fixtures/albert_statement.json").read_text(encoding="utf-8")))
+    json.loads((ROOT / "tests/fixtures/albert_statement.json").read_text(encoding="utf-8"))
+)
 MASTER = load_asset_master()
 PRICES = load_price_file(ROOT / "data/market/stock_prices_2025-05-07.csv")
 
@@ -103,11 +106,20 @@ def test_idle_cash_cost_uses_the_cdi_of_the_window(metrics):
 
 def test_data_problems_become_alerts_not_fixes(metrics):
     codes = sorted(a["code"] for a in metrics["alerts"])
-    assert codes == ["fund_without_cnpj", "fund_without_cnpj", "large_monthly_move", "matured_bond",
-                     "stale_statement_quote", "ticker_changed"]
+    assert codes == [
+        "fund_without_cnpj",
+        "fund_without_cnpj",
+        "large_monthly_move",
+        "matured_bond",
+        "stale_statement_quote",
+        "ticker_changed",
+    ]
     without = {p["name"] for p in metrics["month"]["all_with_data"]["without_return"]}
-    assert without == {"Brave I FIC FIM CP", "Trend Investback FIC FIRF Simples",
-                       "CDB BANCO C6 CONSIGNADO S.A. - SET/2024"}
+    assert without == {
+        "Brave I FIC FIM CP",
+        "Trend Investback FIC FIRF Simples",
+        "CDB BANCO C6 CONSIGNADO S.A. - SET/2024",
+    }
 
 
 def test_missing_quota_is_an_alert():

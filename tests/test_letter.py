@@ -16,19 +16,23 @@ from pathlib import Path
 import pytest
 
 from src import format_br as br
+from src.config import load_letter_config
 from src.letter import letter as step
-from src.letter.compose import compose, load_config, plain_text
-from src.letter.facts import anchors_for, build_context, short_name, talk_points
+from src.letter.brief import brief
+from src.letter.compose import compose, plain_text
+from src.letter.facts import build_context, talk_points
 from src.letter.letter_checks import check_text
 from src.letter.letter_schema import SECTIONS, Letter
+from src.letter.names import anchors_for, short_name
 from src.llm import rivet
 from src.metrics.month import compute_metrics
 from src.recommend import plan as plan_step
 from tests.test_candidates import FULL_MASTER, MACRO, PROFILE, ROOT, UNIVERSE
 from tests.test_month import MASTER, REFERENCE, STATEMENT, fake_market
-from tests.test_plan import CANDIDATES, GOOD as GOOD_PLAN
+from tests.test_plan import CANDIDATES
+from tests.test_plan import GOOD as GOOD_PLAN
 
-CONFIG = load_config()
+CONFIG = load_letter_config()
 METRICS = compute_metrics(STATEMENT, MASTER, fake_market(), REFERENCE)
 PORTFOLIO = {"statement": STATEMENT.model_dump()}
 
@@ -48,8 +52,9 @@ def make_plan() -> dict:
 
 
 PLAN = make_plan()
-CTX = build_context(PORTFOLIO, METRICS, CANDIDATES, PLAN, MACRO, FULL_MASTER, UNIVERSE,
-                    legal_notice=CONFIG["legal_notice"])
+CTX = build_context(
+    PORTFOLIO, METRICS, CANDIDATES, PLAN, MACRO, FULL_MASTER, UNIVERSE, legal_notice=CONFIG["legal_notice"]
+)
 V = {f.key: f.value for f in CTX.facts}
 HIDDEN = {h["asset"] for h in CTX.hidden}
 
@@ -61,30 +66,47 @@ def amount(asset: str) -> str:
 
 def good_letter() -> dict:
     return {
-        "month": (f"Neste mês, os investimentos da sua carteira com dados públicos renderam {V['month_return']}, "
-                  f"um ganho de {V['month_pnl']}. Esse cálculo cobre {V['month_coverage']} do total investido: "
-                  "não encontramos a cota diária pública de Brave I e Trend Investback. "
-                  f"A diferença para o CDI, que rendeu {V['cdi']}, foi de {V['month_vs_cdi']}. "
-                  f"As ações renderam {V['stocks_return']}, contra {V['ibovespa']} do Ibovespa. "
-                  f"MRFG3 caiu {V['return_MRFG3'].lstrip('-')}. O saldo parado em conta é de {V['cash']}, "
-                  f"ou {V['cash_share']} do patrimônio, e deixou de render {V['cash_missed']} no mês."),
-        "scenario": (f"Segundo o relatório da XP de {V['report_date']}, \"{V['scenario_selic']}\" Isso favorece "
-                     "aplicações atreladas ao CDI. A inflação deve seguir acima da meta: "
-                     f"\"{V['scenario_inflation']}\" Títulos ligados ao IPCA ajudam a proteger o poder de compra."),
-        "suggestions": (f"Vale considerar reduzir Riza Lotus Plus em {amount('Riza')} e Brave I em {amount('Brave')}. "
-                        f"Sugerimos avaliar aplicar {amount('Tesouro Selic')} em Tesouro Selic, "
-                        f"{amount('Tesouro IPCA+')} em Tesouro IPCA+ e {amount('Ibiuna')} em Ibiuna Hedge ST. "
-                        f"Assim, o saldo em conta passaria a {V['after_cash']} do patrimônio."),
-        "talk_points": (f"Vale conversarmos sobre MRFG3, que caiu {V['return_MRFG3'].lstrip('-')} no mês e não pagou "
-                        "dividendos com a regularidade que o perfil pede. Também sobre HAPV3, que está na bolsa há "
-                        "menos tempo do que o perfil pede."),
+        "month": (
+            f"Neste mês, os investimentos da sua carteira com dados públicos renderam {V['month_return']}, "
+            f"um ganho de {V['month_pnl']}. Esse cálculo cobre {V['month_coverage']} do total investido: "
+            "não encontramos a cota diária pública de Brave I e Trend Investback. "
+            f"A diferença para o CDI, que rendeu {V['cdi']}, foi de {V['month_vs_cdi']}. "
+            f"As ações renderam {V['stocks_return']}, contra {V['ibovespa']} do Ibovespa. "
+            f"MRFG3 caiu {V['return_MRFG3'].lstrip('-')}. O saldo parado em conta é de {V['cash']}, "
+            f"ou {V['cash_share']} do patrimônio, e deixou de render {V['cash_missed']} no mês."
+        ),
+        "scenario": (
+            f'Segundo o relatório da XP de {V["report_date"]}, "{V["scenario_selic"]}" Isso favorece '
+            "aplicações atreladas ao CDI. A inflação deve seguir acima da meta: "
+            f'"{V["scenario_inflation"]}" Títulos ligados ao IPCA ajudam a proteger o poder de compra.'
+        ),
+        "suggestions": (
+            f"Vale considerar reduzir Riza Lotus Plus em {amount('Riza')} e Brave I em {amount('Brave')}. "
+            f"Sugerimos avaliar aplicar {amount('Tesouro Selic')} em Tesouro Selic, "
+            f"{amount('Tesouro IPCA+')} em Tesouro IPCA+ e {amount('Ibiuna')} em Ibiuna Hedge ST. "
+            f"Assim, o saldo em conta passaria a {V['after_cash']} do patrimônio."
+        ),
+        "talk_points": (
+            f"Vale conversarmos sobre MRFG3, que caiu {V['return_MRFG3'].lstrip('-')} no mês e não pagou "
+            "dividendos com a regularidade que o perfil pede. Também sobre HAPV3, que está na bolsa há "
+            "menos tempo do que o perfil pede."
+        ),
         "closing": "Estou à disposição para conversarmos sobre essas sugestões.",
     }
 
 
 def full_text(answer: dict) -> str:
-    blocks = compose(Letter.model_validate(answer), CONFIG, CTX.client_first_name, CTX.advisor_name,
-                     br.day(REFERENCE), PLAN, METRICS, MACRO, HIDDEN)
+    blocks = compose(
+        Letter.model_validate(answer),
+        CONFIG,
+        CTX.client_first_name,
+        CTX.advisor_name,
+        br.day(REFERENCE),
+        PLAN,
+        METRICS,
+        MACRO,
+        HIDDEN,
+    )
     return plain_text(blocks)
 
 
@@ -103,6 +125,7 @@ def added(section: str, sentence: str) -> dict:
 
 
 # ---------- the fact sheet ----------
+
 
 def test_short_names_and_the_words_that_name_an_asset():
     assert short_name("Riza Lotus Plus Advisory FIC FIRF REF DI CP") == "Riza Lotus Plus"
@@ -127,13 +150,14 @@ def test_talk_points_say_which_part_of_the_stock_rule_failed():
 
 
 def test_brief_has_no_client_data_and_no_matured_bond():
-    text = json.dumps(step.brief(CTX, METRICS, CANDIDATES, PLAN, MACRO, PROFILE), ensure_ascii=False)
+    text = json.dumps(brief(CTX, METRICS, CANDIDATES, PLAN, MACRO, PROFILE), ensure_ascii=False)
     for secret in ("Albert", "792854", "Antonio", "C6", "CONSIGNADO"):
         assert secret not in text
     assert "Tesouro IPCA+" in text and "MRFG3" in text
 
 
 # ---------- the checks on the text ----------
+
 
 def test_a_letter_that_follows_every_rule_passes():
     assert failed(good_letter()) == []
@@ -142,15 +166,19 @@ def test_a_letter_that_follows_every_rule_passes():
 def test_the_v1_letter_fails():
     with zipfile.ZipFile(ROOT / "data/original/v1_output_letter.docx") as z:
         xml = z.read("word/document.xml").decode("utf-8")
-    paragraphs = ["".join(re.findall(r"<w:t[^>]*>(.*?)</w:t>", p, flags=re.S))
-                  for p in re.findall(r"<w:p[ >].*?</w:p>", xml, flags=re.S)]
+    paragraphs = [
+        "".join(re.findall(r"<w:t[^>]*>(.*?)</w:t>", p, flags=re.S))
+        for p in re.findall(r"<w:p[ >].*?</w:p>", xml, flags=re.S)
+    ]
     v1 = "\n".join(p for p in paragraphs if p.strip())
     names = [c.name for c in check_text(v1, v1, CTX) if not c.passed]
-    assert {"every number is in the fact sheet",            # 3,5% / 17,4% / 9% for the Selic...
-            "greets the client by name, and no one else",   # "Prezado João"
-            "the legal notice is in the letter",
-            "no mention of an asset the advisor must confirm first",  # the matured C6 CDB
-            "every suggested move is in the text"} <= set(names)
+    assert {
+        "every number is in the fact sheet",  # 3,5% / 17,4% / 9% for the Selic...
+        "greets the client by name, and no one else",  # "Prezado João"
+        "the legal notice is in the letter",
+        "no mention of an asset the advisor must confirm first",  # the matured C6 CDB
+        "every suggested move is in the text",
+    } <= set(names)
 
 
 def test_a_number_that_is_not_a_fact_is_caught():
@@ -159,7 +187,8 @@ def test_a_number_that_is_not_a_fact_is_caught():
 
 def test_a_right_number_given_to_the_wrong_thing_is_caught():
     assert failed(added("closing", f"Sua carteira tem {amount('Brave')} a mais.")) == [
-        "each number is in a sentence that names what it measures"]
+        "each number is in a sentence that names what it measures"
+    ]
 
 
 def test_a_flipped_sign_is_caught():
@@ -172,23 +201,27 @@ def test_a_comparison_told_the_other_way_round_is_caught():
     opposite = "abaixo" if "acima" in label else "acima"
     sentence = f"A carteira ficou {V['month_vs_cdi']} {opposite} do CDI."
     assert failed(added("month", sentence)) == [
-        "comparisons keep their direction (above or below the CDI and the Ibovespa)"]
+        "comparisons keep their direction (above or below the CDI and the Ibovespa)"
+    ]
 
 
 def test_a_return_of_the_month_next_to_an_ipca_of_another_month_is_caught():
     sentence = f"A carteira rendeu {V['month_return']}, e o IPCA em 12 meses foi {V['ipca_12m']}."
     assert failed(added("month", sentence)) == [
-        "no return of the month in the same sentence as an IPCA of another month"]
+        "no return of the month in the same sentence as an IPCA of another month"
+    ]
 
 
 def test_a_sale_of_a_holding_under_review_is_caught_even_when_denied():
     assert failed(added("talk_points", "Não é o caso de vender MRFG3.")) == [
-        "no sale suggested for an asset under review"]
+        "no sale suggested for an asset under review"
+    ]
 
 
 def test_the_matured_bond_must_not_be_mentioned():
     assert failed(added("closing", "O CDB do C6 também merece atenção.")) == [
-        "no mention of an asset the advisor must confirm first"]
+        "no mention of an asset the advisor must confirm first"
+    ]
 
 
 def test_an_unknown_ticker_is_caught():
@@ -223,30 +256,38 @@ def test_english_and_length_are_checked():
 
 def test_markup_in_a_paragraph_is_caught():
     assert failed(added("suggestions", "\n- Reduzir Riza Lotus Plus")) == [
-        "each part is one plain paragraph (no table, list or line break)"]
+        "each part is one plain paragraph (no table, list or line break)"
+    ]
 
 
 def test_a_sign_that_doubles_a_fall_is_caught_and_a_redundant_rise_passes():
     assert failed(added("talk_points", f"Em resumo, MRFG3 caiu {V['return_MRFG3']}.")) == [
-        "no sign that doubles or contradicts a fall or rise ('caiu -16,38%')"]
+        "no sign that doubles or contradicts a fall or rise ('caiu -16,38%')"
+    ]
     assert failed(added("month", f"O Ibovespa subiu {V['ibovespa']}.")) == []
 
 
 def test_quotes_must_be_the_reports_words():
     wrong = V["scenario_selic"].replace("Vemos", "Esperamos")
-    assert failed(added("scenario", f"Nas palavras da XP: \"{wrong}\"")) == [
-        "quotes are copied exactly from the research report"]
+    assert failed(added("scenario", f'Nas palavras da XP: "{wrong}"')) == [
+        "quotes are copied exactly from the research report"
+    ]
     quote = V["scenario_selic"]  # cut at whole words, as a writer would
-    first, second = quote[:quote.index(", com altas")], quote[quote.index("nas próximas"):]
-    assert failed(added("scenario", f"Nas palavras da XP: \"{first}... {second}\"")) == []
+    first, second = quote[: quote.index(", com altas")], quote[quote.index("nas próximas") :]
+    assert failed(added("scenario", f'Nas palavras da XP: "{first}... {second}"')) == []
 
 
 # ---------- the step: call, check, one correction, stop ----------
 
+
 @pytest.fixture
 def out_dir(tmp_path):
-    for name, data in (("portfolio.json", PORTFOLIO), ("metrics.json", METRICS),
-                       ("candidates.json", CANDIDATES), ("recommendations.json", PLAN)):
+    for name, data in (
+        ("portfolio.json", PORTFOLIO),
+        ("metrics.json", METRICS),
+        ("candidates.json", CANDIDATES),
+        ("recommendations.json", PLAN),
+    ):
         (tmp_path / name).write_text(json.dumps(data, ensure_ascii=False, default=str), encoding="utf-8")
     return tmp_path
 
@@ -259,6 +300,7 @@ def fake_llm(monkeypatch):
         def run_graph(graph, inputs, project_file=None):
             calls.append(inputs)
             return {"letter": answers[len(calls) - 1], "usage": {"total_tokens": 1}}
+
         monkeypatch.setattr(rivet, "run_graph", run_graph)
         return calls
 

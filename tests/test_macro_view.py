@@ -32,6 +32,7 @@ def failed(answer: dict, report_date: str = "2025-02-06") -> list[str]:
 
 # ---------- checks ----------
 
+
 def test_golden_view_passes_every_check():
     assert failed(GOLDEN) == []
 
@@ -63,8 +64,7 @@ def test_too_short_quote_is_caught():
 
 def test_number_not_in_the_report_is_caught():
     summary = "Selic expected to reach a terminal rate of 16.25%."
-    assert failed(golden_with("selic", summary=summary)) == [
-        "selic: numbers in the summary are written in the report"]
+    assert failed(golden_with("selic", summary=summary)) == ["selic: numbers in the summary are written in the report"]
 
 
 def test_direction_of_another_theme_fails_the_schema():
@@ -83,6 +83,7 @@ def test_report_date_must_be_the_file_date():
 
 # ---------- which report ----------
 
+
 def test_latest_report_published_on_or_before_the_letter(tmp_path):
     for day in ("2025-02-06", "2025-04-03", "2025-05-08"):
         (tmp_path / f"xp_macro_{day}.txt").write_text("report", encoding="utf-8")
@@ -99,6 +100,7 @@ def test_no_report_before_the_letter_is_an_error(tmp_path):
 
 # ---------- flow ----------
 
+
 @pytest.fixture
 def fake_llm(monkeypatch):
     """Replace the Rivet call; answers are returned in order and calls are recorded."""
@@ -108,6 +110,7 @@ def fake_llm(monkeypatch):
         def run_graph(graph, inputs, project_file=None):
             calls.append(inputs)
             return {"macro_view": answers[len(calls) - 1], "usage": {"total_tokens": 1}}
+
         monkeypatch.setattr(rivet, "run_graph", run_graph)
         return calls
 
@@ -147,7 +150,8 @@ def test_cached_answer_is_reused_without_calling_the_llm(fake_llm, tmp_path):
 def test_editing_another_graph_keeps_this_cache(tmp_path):
     project = tmp_path / "project.rivet-project"
     text = rivet.PROJECT_FILE.read_text(encoding="utf-8")
-    project.write_text(text.replace("You extract data from the text", "You extract all data from the text"),
-                       encoding="utf-8")
+    project.write_text(
+        text.replace("You extract data from the text", "You extract all data from the text"), encoding="utf-8"
+    )
     assert rivet.graph_sha256("read_macro_view", project) == rivet.graph_sha256("read_macro_view")
     assert rivet.graph_sha256("extract_statement", project) != rivet.graph_sha256("extract_statement")

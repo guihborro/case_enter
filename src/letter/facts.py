@@ -11,11 +11,12 @@ the signature. It does not see the matured bond either: the advisor must
 confirm where that money is before a letter mentions it.
 """
 
-import unicodedata
 from dataclasses import asdict, dataclass, field
 from datetime import date
 
 from src import format_br as br
+from src.letter.names import anchors_for, short_name
+from src.research.macro_schema import MacroView
 
 PORTFOLIO = ["carteira", "investimentos", "aplicações", "patrimônio", "investido", "ativos"]
 CASH = ["saldo", "caixa", "conta", "parado"]
@@ -33,9 +34,20 @@ THEMES = {
     "commodity_prices": ["commodit"],
     "fiscal_risk": ["fiscal", "dívida", "eleiç", "gasto"],
 }
-MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro",
-          "outubro", "novembro", "dezembro"]
-FUND_WORDS = {"ADVISORY", "FIC", "FIM", "FIA", "FIRF", "FI", "-"}
+MONTHS = [
+    "janeiro",
+    "fevereiro",
+    "março",
+    "abril",
+    "maio",
+    "junho",
+    "julho",
+    "agosto",
+    "setembro",
+    "outubro",
+    "novembro",
+    "dezembro",
+]
 # Why a holding is on the list to talk about, in the client's words. R1 says which
 # part of the rule failed: "not consolidated" is wrong for a stock listed for 18 years.
 REASONS_PT = {
@@ -50,147 +62,274 @@ REASONS_PT = {
 
 @dataclass
 class Fact:
+    """One number (or date, or quote) the letter may use, written exactly as the letter must write it.
+
+    Attributes:
+        key: stable id, e.g. "cash_share" or "move_C3".
+        label: what it measures, in Portuguese (the LLM reads it).
+        value: the text to copy, e.g. "19,3%".
+        anchors: words that name it; one must be in the sentence that uses it ([] for dates).
+    """
+
     key: str
-    label: str          # what it measures, in Portuguese
-    value: str          # exactly as the letter must write it
-    anchors: list[str]  # at least one must be in the sentence that uses it; [] = dates
+    label: str
+    value: str
+    anchors: list[str]
 
 
 @dataclass
 class LetterContext:
-    """Everything the checks need besides the facts."""
+    """Everything the checks need to judge a letter: the facts and what must, or must not, be said."""
+
     client_first_name: str
     advisor_name: str
     facts: list[Fact]
-    moves: list[dict] = field(default_factory=list)        # {"asset", "anchors"}
+    moves: list[dict] = field(default_factory=list)  # {"asset", "anchors"}: must be in the text
     talk_points: list[dict] = field(default_factory=list)  # {"asset", "anchors"}: never suggest selling
-    hidden: list[dict] = field(default_factory=list)       # {"asset", "anchors"}: must not be mentioned
+    hidden: list[dict] = field(default_factory=list)  # {"asset", "anchors"}: must not be mentioned
     known_tickers: set[str] = field(default_factory=set)
     legal_notice: str = ""
 
     def as_dict(self) -> dict:
+        """The context as plain JSON-ready data."""
         data = asdict(self)
         data["known_tickers"] = sorted(self.known_tickers)
         return data
 
 
-def plain(text: str) -> str:
-    """Lower case without accents, so 'Ibiúna' and 'ibiuna' match."""
-    return "".join(c for c in unicodedata.normalize("NFD", text.casefold()) if unicodedata.category(c) != "Mn")
+# ---------- the fact sheet, one group at a time (the order is the order the LLM reads) ----------
 
 
-def short_name(name: str) -> str:
-    """'Riza Lotus Plus Advisory FIC FIRF REF DI CP' -> 'Riza Lotus Plus'; tickers stay."""
-    words = []
-    for word in name.split():
-        if word.upper() in FUND_WORDS:
-            break
-        words.append(word)
-    return " ".join(words) or name
-
-
-def anchors_for(name: str, master_row: dict | None = None) -> list[str]:
-    """Words that name an asset in a sentence."""
-    if master_row and master_row.get("kind") == "stock":
-        current = master_row.get("current_ticker")
-        return [name] + ([current] if current and current != name else [])
-    short = short_name(name)
-    if short.startswith("Tesouro"):
-        return [short]
-    if short.upper().startswith("CDB"):  # a specific CDB is named by its bank code, e.g. C6
-        distinct = [w for w in name.split() if any(ch.isdigit() for ch in w) and "/" not in w]
-        return distinct or ["CDB"]
-    return [short.split()[0]]
-
-
-def build_facts(metrics: dict, plan: dict, macro, master: dict) -> list[Fact]:
-    facts: list[Fact] = []
-
-    def add(key, label, value, anchors):
-        facts.append(Fact(key, label, value, anchors))
-
+def _date_facts(metrics: dict) -> list[Fact]:
+    """The letter's date and the start of the month analyzed."""
     reference, start = date.fromisoformat(metrics["reference_date"]), date.fromisoformat(metrics["window"]["start"])
-    add("reference_date", "Data da carta", br.day(reference), [])
-    add("month_start", "Início do mês analisado (o mês vai até a data da carta)", br.day(start), [])
+    return [
+        Fact("reference_date", "Data da carta", br.day(reference), []),
+        Fact("month_start", "Início do mês analisado (o mês vai até a data da carta)", br.day(start), []),
+    ]
 
+
+def _total_facts(metrics: dict) -> list[Fact]:
+    """Equity, invested, idle cash and what the cash missed earning."""
     totals, cash = metrics["totals"], metrics["cash"]
-    add("equity", "Patrimônio total", br.brl(totals["equity"]), ["patrimônio"])
-    add("invested", "Total investido", br.brl(totals["invested"]), PORTFOLIO)
-    add("cash", "Saldo parado em conta", br.brl(totals["cash"]), CASH)
-    add("cash_share", "Saldo em conta, em % do patrimônio", br.pct(cash["share_of_equity_pct"], 1), CASH)
-    add("cash_missed", "Quanto o saldo parado deixou de render no mês se rendesse 100% do CDI",
-        br.brl(cash["cdi_income_missed"]), CASH + ["cdi", "rend"])
+    return [
+        Fact("equity", "Patrimônio total", br.brl(totals["equity"]), ["patrimônio"]),
+        Fact("invested", "Total investido", br.brl(totals["invested"]), PORTFOLIO),
+        Fact("cash", "Saldo parado em conta", br.brl(totals["cash"]), CASH),
+        Fact("cash_share", "Saldo em conta, em % do patrimônio", br.pct(cash["share_of_equity_pct"], 1), CASH),
+        Fact(
+            "cash_missed",
+            "Quanto o saldo parado deixou de render no mês se rendesse 100% do CDI",
+            br.brl(cash["cdi_income_missed"]),
+            CASH + ["cdi", "rend"],
+        ),
+    ]
 
+
+def _month_facts(metrics: dict) -> list[Fact]:
+    """The month's return and gain: all assets with public data, stocks, funds."""
     month = metrics["month"]
     all_data = month["all_with_data"]
-    add("month_return", "Rendimento no mês dos investimentos com dado público", 
-        br.pct(all_data["return_pct"], 2, signed=True), PORTFOLIO)
-    add("month_pnl", "Ganho no mês dos investimentos com dado público", br.brl(all_data["pnl"]),
-        PORTFOLIO + ["ganho", "result"])
-    add("month_coverage", "Parte do total investido com rendimento do mês calculado",
-        br.pct(all_data["share_of_invested_pct"], 1), PORTFOLIO)
-    add("stocks_return", "Rendimento no mês das ações", br.pct(month["stocks"]["return_pct"], 2, signed=True), ["ações"])
-    add("stocks_pnl", "Ganho no mês das ações", br.brl(month["stocks"]["pnl"]), ["ações"])
-    add("funds_return", "Rendimento no mês dos fundos com cota pública",
-        br.pct(month["funds"]["return_pct"], 2, signed=True), ["fundos"])
-    add("funds_pnl", "Ganho no mês dos fundos com cota pública", br.brl(month["funds"]["pnl"]), ["fundos"])
+    return [
+        Fact(
+            "month_return",
+            "Rendimento no mês dos investimentos com dado público",
+            br.pct(all_data["return_pct"], 2, signed=True),
+            PORTFOLIO,
+        ),
+        Fact(
+            "month_pnl",
+            "Ganho no mês dos investimentos com dado público",
+            br.brl(all_data["pnl"]),
+            PORTFOLIO + ["ganho", "result"],
+        ),
+        Fact(
+            "month_coverage",
+            "Parte do total investido com rendimento do mês calculado",
+            br.pct(all_data["share_of_invested_pct"], 1),
+            PORTFOLIO,
+        ),
+        Fact(
+            "stocks_return",
+            "Rendimento no mês das ações",
+            br.pct(month["stocks"]["return_pct"], 2, signed=True),
+            ["ações"],
+        ),
+        Fact("stocks_pnl", "Ganho no mês das ações", br.brl(month["stocks"]["pnl"]), ["ações"]),
+        Fact(
+            "funds_return",
+            "Rendimento no mês dos fundos com cota pública",
+            br.pct(month["funds"]["return_pct"], 2, signed=True),
+            ["fundos"],
+        ),
+        Fact("funds_pnl", "Ganho no mês dos fundos com cota pública", br.brl(month["funds"]["pnl"]), ["fundos"]),
+    ]
 
-    bench = metrics["benchmarks"]
-    add("cdi", "CDI no mesmo período", br.pct(bench["cdi"]["return_pct"], 2), ["cdi"])
-    add("ibovespa", "Ibovespa no mesmo período", br.pct(bench["ibovespa"]["return_pct"], 2, signed=True), ["ibovespa"])
+
+def _benchmark_facts(metrics: dict) -> list[Fact]:
+    """CDI and Ibovespa for the same window; the IPCA is the latest published, from another month."""
+    bench, comparisons = metrics["benchmarks"], metrics["comparisons"]
     ipca = bench["ipca"]
     ipca_month = f"{MONTHS[int(ipca['month'][5:7]) - 1]} de {ipca['month'][:4]}"
-    add("ipca_month", f"IPCA de {ipca_month}, o último publicado na data da carta (é de outro mês: "
-        "não comparar com o rendimento do mês)", br.pct(ipca["month_pct"], 2), ["ipca", "inflação"])
-    add("ipca_12m", f"IPCA em 12 meses até {ipca_month}", br.pct(ipca["twelve_months_pct"], 2), ["ipca", "inflação"])
-
-    comparisons = metrics["comparisons"]
     above = comparisons["all_with_data_minus_cdi_pp"]
-    add("month_vs_cdi", f"Rendimento dos investimentos com dado público {'acima' if above >= 0 else 'abaixo'} do CDI",
-        f"{br.number(abs(above), 2)} pontos percentuais", ["cdi"])
     stocks_gap = comparisons["stocks_minus_ibovespa_pp"]
-    add("stocks_vs_ibovespa", f"Ações {'acima' if stocks_gap >= 0 else 'abaixo'} do Ibovespa",
-        f"{br.number(abs(stocks_gap), 2)} pontos percentuais", ["ibovespa"])
+    return [
+        Fact("cdi", "CDI no mesmo período", br.pct(bench["cdi"]["return_pct"], 2), ["cdi"]),
+        Fact(
+            "ibovespa",
+            "Ibovespa no mesmo período",
+            br.pct(bench["ibovespa"]["return_pct"], 2, signed=True),
+            ["ibovespa"],
+        ),
+        Fact(
+            "ipca_month",
+            f"IPCA de {ipca_month}, o último publicado na data da carta (é de outro mês: "
+            "não comparar com o rendimento do mês)",
+            br.pct(ipca["month_pct"], 2),
+            ["ipca", "inflação"],
+        ),
+        Fact(
+            "ipca_12m", f"IPCA em 12 meses até {ipca_month}", br.pct(ipca["twelve_months_pct"], 2), ["ipca", "inflação"]
+        ),
+        Fact(
+            "month_vs_cdi",
+            f"Rendimento dos investimentos com dado público {'acima' if above >= 0 else 'abaixo'} do CDI",
+            f"{br.number(abs(above), 2)} pontos percentuais",
+            ["cdi"],
+        ),
+        Fact(
+            "stocks_vs_ibovespa",
+            f"Ações {'acima' if stocks_gap >= 0 else 'abaixo'} do Ibovespa",
+            f"{br.number(abs(stocks_gap), 2)} pontos percentuais",
+            ["ibovespa"],
+        ),
+    ]
 
+
+def _allocation_facts(metrics: dict) -> list[Fact]:
+    """Each asset class and private credit, in % of equity."""
+    facts = []
     for row in metrics["allocation"]:
         label, anchors = CLASSES[row["asset_class"]]
-        add(f"class_{row['asset_class']}", f"{label.capitalize()}, em % do patrimônio",
-            br.pct(row["share_of_equity_pct"], 1), anchors)
-    add("private_credit_share", "Fundos de crédito privado, em % do patrimônio",
-        br.pct(metrics["concentration"]["private_credit_share_of_equity_pct"], 1), ["crédito privado"])
-
-    for p in metrics["positions"]:
-        if p.get("month_return_pct") is not None:
-            add(f"return_{p['name']}", f"{short_name(p['name'])}: rendimento no mês",
-                br.pct(p["month_return_pct"], 2, signed=True), anchors_for(p["name"], master.get(p["name"])))
-
-    for m in plan["moves"]:
-        name, anchors = short_name(m["asset"]), anchors_for(m["asset"], master.get(m["asset"]))
-        verb = "Reduzir" if m["action"] == "reduce" else "Aplicar em"
-        add(f"move_{m['candidate_id']}", f"{verb} {name}: valor sugerido", br.brl(m["amount_brl"]), anchors)
-        if m["share_pct"]:
-            add(f"share_{m['candidate_id']}", f"{name}: parte das aplicações sugeridas", f"{m['share_pct']}%", anchors)
-    plan_totals = plan["totals"]
-    if plan_totals["purchases_brl"]:
-        add("purchases_total", "Total das aplicações sugeridas", br.brl(plan_totals["purchases_brl"]),
-            ["aplica", "compra", "invest", "direcion", "aloc"])
-    if plan_totals["reductions_brl"]:
-        add("reductions_total", "Total das reduções sugeridas", br.brl(plan_totals["reductions_brl"]),
-            ["redu", "resgat", "retir"])
-    for name, row in plan["allocation_after"].items():
-        label, anchors = CLASSES[name]
-        add(f"after_{name}", f"{label.capitalize()} depois dos ajustes sugeridos, em % do patrimônio",
-            br.pct(row["after_pct"], 1), anchors)
-
-    if macro is not None:
-        add("report_date", "Data do relatório Macro Mensal da XP usado no cenário",
-            br.day(date.fromisoformat(macro.report_date)), [])
-        for t in macro.themes:  # the projections may be cited as the report writes them
-            add(f"scenario_{t.theme}", f"{t.theme}: {t.direction}. {t.summary}", t.evidence, THEMES[t.theme])
+        facts.append(
+            Fact(
+                f"class_{row['asset_class']}",
+                f"{label.capitalize()}, em % do patrimônio",
+                br.pct(row["share_of_equity_pct"], 1),
+                anchors,
+            )
+        )
+    facts.append(
+        Fact(
+            "private_credit_share",
+            "Fundos de crédito privado, em % do patrimônio",
+            br.pct(metrics["concentration"]["private_credit_share_of_equity_pct"], 1),
+            ["crédito privado"],
+        )
+    )
     return facts
 
 
+def _position_facts(metrics: dict, master: dict) -> list[Fact]:
+    """The month return of each asset that has one."""
+    return [
+        Fact(
+            f"return_{p['name']}",
+            f"{short_name(p['name'])}: rendimento no mês",
+            br.pct(p["month_return_pct"], 2, signed=True),
+            anchors_for(p["name"], master.get(p["name"])),
+        )
+        for p in metrics["positions"]
+        if p.get("month_return_pct") is not None
+    ]
+
+
+def _plan_facts(plan: dict, master: dict) -> list[Fact]:
+    """Each suggested amount (computed by code), the totals and the allocation after the plan."""
+    facts = []
+    for m in plan["moves"]:
+        name, anchors = short_name(m["asset"]), anchors_for(m["asset"], master.get(m["asset"]))
+        verb = "Reduzir" if m["action"] == "reduce" else "Aplicar em"
+        facts.append(
+            Fact(f"move_{m['candidate_id']}", f"{verb} {name}: valor sugerido", br.brl(m["amount_brl"]), anchors)
+        )
+        if m["share_pct"]:
+            facts.append(
+                Fact(
+                    f"share_{m['candidate_id']}",
+                    f"{name}: parte das aplicações sugeridas",
+                    f"{m['share_pct']}%",
+                    anchors,
+                )
+            )
+    totals = plan["totals"]
+    if totals["purchases_brl"]:
+        facts.append(
+            Fact(
+                "purchases_total",
+                "Total das aplicações sugeridas",
+                br.brl(totals["purchases_brl"]),
+                ["aplica", "compra", "invest", "direcion", "aloc"],
+            )
+        )
+    if totals["reductions_brl"]:
+        facts.append(
+            Fact(
+                "reductions_total",
+                "Total das reduções sugeridas",
+                br.brl(totals["reductions_brl"]),
+                ["redu", "resgat", "retir"],
+            )
+        )
+    for name, row in plan["allocation_after"].items():
+        label, anchors = CLASSES[name]
+        facts.append(
+            Fact(
+                f"after_{name}",
+                f"{label.capitalize()} depois dos ajustes sugeridos, em % do patrimônio",
+                br.pct(row["after_pct"], 1),
+                anchors,
+            )
+        )
+    return facts
+
+
+def _scenario_facts(macro: MacroView | None) -> list[Fact]:
+    """The report's date and, per theme, its quote: the projections may be cited as the report writes them."""
+    if macro is None:
+        return []
+    return [
+        Fact(
+            "report_date",
+            "Data do relatório Macro Mensal da XP usado no cenário",
+            br.day(date.fromisoformat(macro.report_date)),
+            [],
+        )
+    ] + [
+        Fact(f"scenario_{t.theme}", f"{t.theme}: {t.direction}. {t.summary}", t.evidence, THEMES[t.theme])
+        for t in macro.themes
+    ]
+
+
+def build_facts(metrics: dict, plan: dict, macro: MacroView | None, master: dict) -> list[Fact]:
+    """Every number the letter may use: from metrics.json, recommendations.json and the macro view."""
+    return (
+        _date_facts(metrics)
+        + _total_facts(metrics)
+        + _month_facts(metrics)
+        + _benchmark_facts(metrics)
+        + _allocation_facts(metrics)
+        + _position_facts(metrics, master)
+        + _plan_facts(plan, master)
+        + _scenario_facts(macro)
+    )
+
+
+# ---------- what must, or must not, be said ----------
+
+
 def _reason_codes(reason: str, suitability: dict, stock_rules: dict) -> list[str]:
+    """Split 'not_allowed_R1' into the part of R1 that failed: years listed, dividends, or both."""
     if reason != "not_allowed_R1":
         return [reason]
     codes = []
@@ -212,19 +351,35 @@ def talk_points(candidates: dict, metrics: dict, profile: dict) -> list[dict]:
         drop = br.pct(abs(returns.get(review["asset"]) or 0), 2)
         suitability = lenses.get(review["asset"], {}).get("suitability", {})
         codes = [c for r in review["reasons"] for c in _reason_codes(r, suitability, profile["stocks"])]
-        points.append({"asset": short_name(review["asset"]),
-                       "why": [REASONS_PT.get(c, "precisa de uma revisão").format(drop=drop) for c in codes]})
+        points.append(
+            {
+                "asset": short_name(review["asset"]),
+                "why": [REASONS_PT.get(c, "precisa de uma revisão").format(drop=drop) for c in codes],
+            }
+        )
     return points
 
 
 def hidden_assets(candidates: dict, master: dict) -> list[dict]:
     """Assets the letter must not mention yet: a matured bond the advisor must confirm first."""
-    return [{"asset": r["asset"], "anchors": anchors_for(r["asset"], master.get(r["asset"]))}
-            for r in candidates["reviews"] if r["action"] == "confirm_matured"]
+    return [
+        {"asset": r["asset"], "anchors": anchors_for(r["asset"], master.get(r["asset"]))}
+        for r in candidates["reviews"]
+        if r["action"] == "confirm_matured"
+    ]
 
 
-def build_context(portfolio: dict, metrics: dict, candidates: dict, plan: dict, macro, master: dict,
-                  universe: list[dict], legal_notice: str = "") -> LetterContext:
+def build_context(
+    portfolio: dict,
+    metrics: dict,
+    candidates: dict,
+    plan: dict,
+    macro: MacroView | None,
+    master: dict,
+    universe: list[dict],
+    legal_notice: str = "",
+) -> LetterContext:
+    """Everything the letter step needs from the earlier steps, for the brief and for the checks."""
     statement = portfolio["statement"]
     stocks = [p["name"] for p in metrics["positions"] if p["kind"] == "stock"]
     tickers = set(stocks) | {master[s]["current_ticker"] for s in stocks if master.get(s, {}).get("current_ticker")}
@@ -234,8 +389,10 @@ def build_context(portfolio: dict, metrics: dict, candidates: dict, plan: dict, 
         client_first_name=statement["client_name"].split()[0],
         advisor_name=statement["advisor_name"],
         facts=build_facts(metrics, plan, macro, master),
-        moves=[{"asset": short_name(m["asset"]), "anchors": anchors_for(m["asset"], master.get(m["asset"]))}
-               for m in plan["moves"]],
+        moves=[
+            {"asset": short_name(m["asset"]), "anchors": anchors_for(m["asset"], master.get(m["asset"]))}
+            for m in plan["moves"]
+        ],
         talk_points=[{"asset": short_name(a), "anchors": anchors_for(a, master.get(a))} for a in sorted(reviewed)],
         hidden=hidden_assets(candidates, master),
         known_tickers=tickers,

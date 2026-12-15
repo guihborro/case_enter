@@ -10,21 +10,21 @@ per month for every client and kept in output/_monthly/<YYYY-MM>/.
 """
 
 import argparse
-import json
 import sys
 from datetime import date
 from pathlib import Path
 
 from src import format_br as br
-from src.ingest.statement import StatementRejected, build_portfolio
-from src.letter.letter import LetterRejected, build_letter
+from src.files import read_json
+from src.ingest.statement import build_portfolio
+from src.letter.letter import build_letter
+from src.llm.checked_call import StepRejected
 from src.metrics.month import build_metrics
-from src.recommend.plan import PlanRejected, build_recommendations
+from src.paths import CLIENTS_DIR, MARKET_DIR, ROOT, client_output_dir, monthly_output_dir
+from src.recommend.plan import build_recommendations
 from src.research.macro_schema import MacroView
-from src.research.macro_view import MacroViewRejected, build_macro_view
+from src.research.macro_view import build_macro_view
 from src.rules.candidates import build_candidates_file
-
-ROOT = Path(__file__).resolve().parent
 
 # Who does each step: code where exactness matters, the LLM only where language matters.
 STEPS = [
@@ -36,20 +36,13 @@ STEPS = [
     ("letter", "letter.json", "LLM writes the letter; code checks every number"),
     ("render", "letter.pdf", "code renders the HTML template to PDF (max 2 pages)"),
 ]
-
-
 LLM_STEPS = ["statement", "macro_view", "recommend", "letter"]
 
 
-def parse_args(argv=None):
-    parser = argparse.ArgumentParser(
-        description="Generate the monthly investment letter for one client."
-    )
-    parser.add_argument(
-        "--client",
-        required=True,
-        help="client id: a folder under data/clients/ (e.g. albert)",
-    )
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Read the command line. args.refresh becomes {step: True/False} for every LLM step."""
+    parser = argparse.ArgumentParser(description="Generate the monthly investment letter for one client.")
+    parser.add_argument("--client", required=True, help="client id: a folder under data/clients/ (e.g. albert)")
     parser.add_argument(
         "--date",
         required=True,
@@ -62,7 +55,7 @@ def parse_args(argv=None):
         choices=LLM_STEPS,
         metavar="STEP",
         help="call the LLM again even if a cached answer exists: every LLM step, or only the ones "
-             f"named ({', '.join(LLM_STEPS)})",
+        f"named ({', '.join(LLM_STEPS)})",
     )
     args = parser.parse_args(argv)
     named = args.refresh
@@ -70,84 +63,117 @@ def parse_args(argv=None):
     return args
 
 
-def stop(step: str, rejected) -> None:
-    """An LLM answer failed its checks twice: show why and stop. No letter is better than a wrong one."""
-    print(f"  [stopped] {step}: {rejected}")
-    for check in rejected.failures:
-        print(f"    - {check.name}: {check.detail}")
-    print("    The answer is cached: rerun with --refresh to ask the model again.")
-    raise SystemExit(1)
-
-
-def main(argv=None):
-    sys.stdout.reconfigure(encoding="utf-8")  # alerts are in Portuguese; Windows consoles default to cp1252
-    args = parse_args(argv)
-
-    client_dir = ROOT / "data" / "clients" / args.client
+def input_files(client: str, reference: date) -> tuple[Path, Path]:
+    """The client's folder and the price file of the date; stops the run if either is missing."""
+    client_dir = CLIENTS_DIR / client
     if not client_dir.is_dir():
         raise SystemExit(f"Client folder not found: {client_dir} (see data/README.md)")
-    price_file = ROOT / "data" / "market" / f"stock_prices_{args.date}.csv"
+    price_file = MARKET_DIR / f"stock_prices_{reference}.csv"
     if not price_file.exists():
-        raise SystemExit(f"Price file not found for {args.date}: {price_file}")
+        raise SystemExit(f"Price file not found for {reference}: {price_file}")
+    return client_dir, price_file
 
-    out_dir = ROOT / "output" / args.client / args.date.strftime("%Y-%m")
+
+def run_pipeline(args: argparse.Namespace) -> None:
+    """Run every step in order, printing what each one produced."""
+    client_dir, price_file = input_files(args.client, args.date)
+    month = args.date.strftime("%Y-%m")
+    out_dir = client_output_dir(args.client, month)
     out_dir.mkdir(parents=True, exist_ok=True)
-    print(f"Client: {args.client} | reference date: {args.date} | output: {out_dir}")
+    print(f"Client: {args.client} | reference date: {args.date} | output: {out_dir.relative_to(ROOT)}")
 
-    try:
-        portfolio = build_portfolio(client_dir, out_dir, refresh=args.refresh["statement"])
-    except StatementRejected as rejected:
-        stop("statement", rejected)
-    print(f"  [done] statement   -> {portfolio.name}")
+    portfolio_file = build_portfolio(client_dir, out_dir, refresh=args.refresh["statement"])
+    print(f"  [done] statement   -> {portfolio_file.name}")
 
-    metrics_file = build_metrics(portfolio, args.date, price_file, out_dir)
-    alerts = json.loads(metrics_file.read_text(encoding="utf-8"))["alerts"]
-    print(f"  [done] metrics     -> {metrics_file.name} ({len(alerts)} alerts for the advisor)")
-    for alert in alerts:
-        print(f"    - [{alert['severity']}] {alert['message']}")
+    metrics_file = build_metrics(portfolio_file, args.date, price_file, out_dir)
+    report_metrics(read_json(metrics_file))
 
-    monthly_dir = ROOT / "output" / "_monthly" / args.date.strftime("%Y-%m")
-    try:
-        macro_file = build_macro_view(args.date, monthly_dir, refresh=args.refresh["macro_view"])
-    except MacroViewRejected as rejected:
-        stop("macro_view", rejected)
-    view = json.loads(macro_file.read_text(encoding="utf-8"))
-    age = (args.date - date.fromisoformat(view["report_date"])).days
-    print(f"  [done] macro_view  -> {macro_file.relative_to(ROOT)} "
-          f"(report of {view['report_date']}, {age} days before the letter)")
-    print("    - " + ", ".join(f"{t['theme']} {t['direction']}" for t in view["themes"]))
+    macro_file = build_macro_view(args.date, monthly_output_dir(month), refresh=args.refresh["macro_view"])
+    macro = MacroView.model_validate(read_json(macro_file))
+    report_macro_view(macro, macro_file, args.date)
 
     candidates_file = build_candidates_file(metrics_file, client_dir, out_dir, args.date, macro_file)
-    candidates = json.loads(candidates_file.read_text(encoding="utf-8"))
-    print(f"  [done] candidates  -> {candidates_file.name} (profile {candidates['profile']['label']}: "
-          f"{len(candidates['candidates'])} candidates, {len(candidates['reviews'])} items to review)")
-    if candidates["research"]["note"]:
-        print(f"    - {candidates['research']['note']}")
+    report_candidates(read_json(candidates_file))
 
-    try:
-        plan_file = build_recommendations(candidates_file, MacroView.model_validate(view), out_dir,
-                                          refresh=args.refresh["recommend"])
-    except PlanRejected as rejected:
-        stop("recommend", rejected)
-    plan = json.loads(plan_file.read_text(encoding="utf-8"))
-    totals = plan["totals"]
-    print(f"  [done] recommend   -> {plan_file.name} ({len(plan['moves'])} moves: purchases "
-          f"{br.brl(totals['purchases_brl'])}, reductions {br.brl(totals['reductions_brl'])})")
-    for move in plan["moves"]:
-        print(f"    - {move['candidate_id']} {move['action']} {move['asset']}: {br.brl(move['amount_brl'])}")
+    plan_file = build_recommendations(candidates_file, macro, out_dir, refresh=args.refresh["recommend"])
+    report_plan(read_json(plan_file))
 
-    try:
-        letter_file = build_letter(out_dir, MacroView.model_validate(view), refresh=args.refresh["letter"])
-    except LetterRejected as rejected:
-        stop("letter", rejected)
-    letter = json.loads(letter_file.read_text(encoding="utf-8"))
-    print(f"  [done] letter      -> {letter_file.name} ({letter['checks']['passed']} checks passed, "
-          f"{letter['words']['whole_letter']} words; text in letter.txt)")
-    for note in letter["advisor_notes"]:
-        print(f"    - check before sending: {note}")
+    letter_file = build_letter(out_dir, macro, refresh=args.refresh["letter"])
+    report_letter(read_json(letter_file))
 
     for name, output_file, description in STEPS[6:]:
         print(f"  [not implemented] {name:<11} -> {output_file:<21} {description}")
+
+
+# ---------- what each step prints ----------
+
+
+def report_metrics(metrics: dict) -> None:
+    """The data alerts: what the advisor must look at."""
+    alerts = metrics["alerts"]
+    print(f"  [done] metrics     -> metrics.json ({len(alerts)} alerts for the advisor)")
+    for alert in alerts:
+        print(f"    - [{alert['severity']}] {alert['message']}")
+
+
+def report_macro_view(macro: MacroView, macro_file: Path, reference: date) -> None:
+    """Which report was read, how old it is, and each theme's direction."""
+    age = (reference - date.fromisoformat(macro.report_date)).days
+    print(
+        f"  [done] macro_view  -> {macro_file.relative_to(ROOT)} "
+        f"(report of {macro.report_date}, {age} days before the letter)"
+    )
+    print("    - " + ", ".join(f"{t.theme} {t.direction}" for t in macro.themes))
+
+
+def report_candidates(candidates: dict) -> None:
+    """How many moves the profile allows, and how many items need a review."""
+    print(
+        f"  [done] candidates  -> candidates.json (profile {candidates['profile']['label']}: "
+        f"{len(candidates['candidates'])} candidates, {len(candidates['reviews'])} items to review)"
+    )
+    if candidates["research"]["note"]:
+        print(f"    - {candidates['research']['note']}")
+
+
+def report_plan(plan: dict) -> None:
+    """The moves of the plan, with the amounts computed by code."""
+    totals = plan["totals"]
+    print(
+        f"  [done] recommend   -> recommendations.json ({len(plan['moves'])} moves: purchases "
+        f"{br.brl(totals['purchases_brl'])}, reductions {br.brl(totals['reductions_brl'])})"
+    )
+    for move in plan["moves"]:
+        print(f"    - {move['candidate_id']} {move['action']} {move['asset']}: {br.brl(move['amount_brl'])}")
+
+
+def report_letter(letter: dict) -> None:
+    """The letter's checks and length, and what the advisor must confirm before sending."""
+    print(
+        f"  [done] letter      -> letter.json ({letter['checks']['passed']} checks passed, "
+        f"{letter['words']['whole_letter']} words; text in letter.txt)"
+    )
+    for note in letter["advisor_notes"]:
+        print(f"    - check before sending: {note}")
+
+
+def report_rejection(rejected: StepRejected) -> None:
+    """An LLM answer failed its checks twice: show why. No letter is better than a wrong one."""
+    print(f"  [stopped] {rejected.step}: {rejected}")
+    for check in rejected.failures:
+        print(f"    - {check.name}: {check.detail}")
+    print("    The answer is cached: rerun with --refresh to ask the model again.")
+
+
+def main(argv: list[str] | None = None) -> None:
+    """Entry point: run the pipeline; exit with code 1 if an LLM step was rejected."""
+    sys.stdout.reconfigure(encoding="utf-8")  # alerts are in Portuguese; Windows consoles default to cp1252
+    args = parse_args(argv)
+    try:
+        run_pipeline(args)
+    except StepRejected as rejected:
+        report_rejection(rejected)
+        raise SystemExit(1) from None
 
 
 if __name__ == "__main__":

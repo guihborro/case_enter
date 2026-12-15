@@ -11,5 +11,6 @@ jinja2>=3.1             # HTML letter template
 playwright>=1.48        # HTML -> PDF with headless Chromium
 pypdf>=5.0              # page count check (letter must fit in 2 pages)
 
-# Tests
+# Tests and code quality (settings in pyproject.toml)
 pytest>=8.3
+ruff>=0.15              # lint and format

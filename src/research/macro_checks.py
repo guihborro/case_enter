@@ -18,18 +18,11 @@ from pydantic import ValidationError
 
 from src.qa.check import Check
 from src.qa.numbers import numbers_in_text, numbers_not_in
+from src.qa.text import normalize
 from src.research.macro_schema import DIRECTIONS, MacroView
 
 MIN_EVIDENCE_WORDS = 6
 SIDE_LINE_MAX_WORDS = 3
-_TYPOGRAPHY = str.maketrans({"“": '"', "”": '"', "‘": "'", "’": "'",
-                             "–": "-", "—": "-", " ": " "})
-
-
-def normalize(text: str) -> str:
-    """Compare quotes the way a reader would: same words, any spacing, any case,
-    straight or curly quotes. Nothing else is forgiven."""
-    return " ".join(text.translate(_TYPOGRAPHY).split()).casefold()
 
 
 def without_side_lines(text: str) -> str:
@@ -50,15 +43,18 @@ def without_side_lines(text: str) -> str:
 
 
 def _quote_in_report(quote: str, report_versions: tuple[str, ...]) -> bool:
+    """Is the quote in the report text, as is or with the side-column lines left out?"""
     quote = normalize(quote).strip(" \"'.,;:")
     return any(quote in version for version in report_versions)
 
 
 def _short(text: str, size: int = 90) -> str:
+    """A long quote cut for a check's detail."""
     return text if len(text) <= size else text[:size] + "..."
 
 
 def schema_check(answer: dict) -> tuple[MacroView | None, Check]:
+    """Parse the answer; a schema error becomes a failed check the model can read."""
     try:
         return MacroView.model_validate(answer), Check("answer fits the schema", True, "")
     except ValidationError as error:
@@ -67,6 +63,7 @@ def schema_check(answer: dict) -> tuple[MacroView | None, Check]:
 
 
 def view_checks(view: MacroView, report_text: str, report_date: str) -> list[Check]:
+    """The report date, the six themes once each, and per theme its quote and numbers."""
     report = (normalize(report_text), normalize(without_side_lines(report_text)))
     report_numbers = numbers_in_text(report_text)
     themes = [t.theme for t in view.themes]
@@ -74,26 +71,42 @@ def view_checks(view: MacroView, report_text: str, report_date: str) -> list[Che
     repeated = sorted({t for t in themes if themes.count(t) > 1})
 
     checks = [
-        Check("report date is the date of the report file", view.report_date == report_date,
-              f"{view.report_date} vs {report_date}"),
-        Check("each theme appears exactly once", not missing and not repeated,
-              f"missing: {missing or 'none'}; repeated: {repeated or 'none'}"),
+        Check(
+            "report date is the date of the report file",
+            view.report_date == report_date,
+            f"{view.report_date} vs {report_date}",
+        ),
+        Check(
+            "each theme appears exactly once",
+            not missing and not repeated,
+            f"missing: {missing or 'none'}; repeated: {repeated or 'none'}",
+        ),
     ]
     for t in view.themes:
         words = len(t.evidence.split())
         missing_numbers = numbers_not_in(t.summary, report_numbers)
         checks += [
-            Check(f"{t.theme}: evidence is written in the report", _quote_in_report(t.evidence, report),
-                  f'"{_short(t.evidence)}"'),
-            Check(f"{t.theme}: evidence has at least {MIN_EVIDENCE_WORDS} words", words >= MIN_EVIDENCE_WORDS,
-                  f"{words} words"),
-            Check(f"{t.theme}: numbers in the summary are written in the report", not missing_numbers,
-                  f"not in the report: {missing_numbers}" if missing_numbers else ""),
+            Check(
+                f"{t.theme}: evidence is written in the report",
+                _quote_in_report(t.evidence, report),
+                f'"{_short(t.evidence)}"',
+            ),
+            Check(
+                f"{t.theme}: evidence has at least {MIN_EVIDENCE_WORDS} words",
+                words >= MIN_EVIDENCE_WORDS,
+                f"{words} words",
+            ),
+            Check(
+                f"{t.theme}: numbers in the summary are written in the report",
+                not missing_numbers,
+                f"not in the report: {missing_numbers}" if missing_numbers else "",
+            ),
         ]
     return checks
 
 
 def run_all_checks(answer: dict, report_text: str, report_date: str) -> tuple[MacroView | None, list[Check]]:
+    """Schema first; then every check on the view."""
     view, schema = schema_check(answer)
     if view is None:
         return None, [schema]

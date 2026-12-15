@@ -16,20 +16,20 @@ class Reduction(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     candidate_id: str = Field(pattern=r"^C\d+$", description="Id of a reduce candidate, e.g. C1.")
-    amount_brl: float = Field(description="Amount to reduce in BRL: a multiple of 100, between the "
-                                          "candidate's min_brl and max_brl.")
-    rationale: str = Field(description="One sentence in English, without numbers: why this move fits "
-                                       "this client now.")
+    amount_brl: float = Field(
+        description="Amount to reduce in BRL: a multiple of 100, between the candidate's min_brl and max_brl."
+    )
+    rationale: str = Field(description="One sentence in English, without numbers: why this move fits this client now.")
 
 
 class Purchase(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     candidate_id: str = Field(pattern=r"^C\d+$", description="Id of a buy candidate, e.g. C5.")
-    share_pct: int = Field(description="Share of the month's purchase budget, in whole percent. "
-                                       "The shares of all purchases add up to 100.")
-    rationale: str = Field(description="One sentence in English, without numbers: why this move fits "
-                                       "this client now.")
+    share_pct: int = Field(
+        description="Share of the month's purchase budget, in whole percent. The shares of all purchases add up to 100."
+    )
+    rationale: str = Field(description="One sentence in English, without numbers: why this move fits this client now.")
 
 
 class Plan(BaseModel):

@@ -28,6 +28,7 @@ def fake_llm(monkeypatch):
         def run_graph(graph, inputs, project_file=None):
             calls.append(inputs)
             return {"statement": answers[len(calls) - 1], "usage": {"total_tokens": 1}}
+
         monkeypatch.setattr(step.rivet, "run_graph", run_graph)
         return calls
 

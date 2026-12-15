@@ -12,10 +12,13 @@ class Letter(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     month: str = Field(description="How the portfolio did in the month. One paragraph.")
-    scenario: str = Field(description="What the research expects ahead and how it may affect this portfolio. "
-                                      "One paragraph.")
-    suggestions: str = Field(description="How to consider adjusting the portfolio, following the plan. "
-                                         "One paragraph; a table of the moves follows it.")
+    scenario: str = Field(
+        description="What the research expects ahead and how it may affect this portfolio. One paragraph."
+    )
+    suggestions: str = Field(
+        description="How to consider adjusting the portfolio, following the plan. "
+        "One paragraph; a table of the moves follows it."
+    )
     talk_points: str = Field(description="The holdings to talk about with the advisor, and why. One paragraph.")
     closing: str = Field(description="One or two sentences inviting the client to talk. No signature.")
 

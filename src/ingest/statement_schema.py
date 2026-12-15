@@ -22,6 +22,8 @@ IsoDate = Annotated[str, StringConstraints(pattern=r"^\d{4}-\d{2}-\d{2}$")]
 
 
 class _Strict(BaseModel):
+    """Base of every model here: a field the schema does not have is an error."""
+
     model_config = ConfigDict(extra="forbid")
 
 
@@ -80,7 +82,7 @@ class Statement(_Strict):
     funds: list[Fund] = Field(description="Every fund listed under 'Fundos de Investimentos'.")
     fixed_income: list[FixedIncome] = Field(description="Every bond listed under 'Renda Fixa'.")
 
-    def sections(self):
+    def sections(self) -> list[tuple[str, SectionTotal | None, list]]:
         """(section name, its total, its positions) for each kind of asset."""
         return [
             ("stocks", self.stocks_total, self.stocks),
@@ -89,7 +91,8 @@ class Statement(_Strict):
         ]
 
 
-def asset_name(position) -> str:
+def asset_name(position: Stock | Fund | FixedIncome) -> str:
+    """How an asset is named everywhere: a stock by its ticker, a fund or bond by its name."""
     return position.ticker if isinstance(position, Stock) else position.name
 
 

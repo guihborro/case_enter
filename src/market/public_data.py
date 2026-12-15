@@ -15,12 +15,11 @@ import io
 import json
 import zipfile
 from datetime import date, timedelta
-from pathlib import Path
 
 import requests
 
-ROOT = Path(__file__).resolve().parents[2]
-CACHE = ROOT / "data" / "external"
+from src.paths import EXTERNAL_CACHE_DIR as CACHE
+
 HEADERS = {"User-Agent": "monthly-letter-poc/1.0"}
 
 SGS_CDI_DAILY = 12
@@ -29,6 +28,7 @@ SGS_IPCA_12M = 13522
 
 
 def _download(url: str, timeout: int = 120) -> bytes:
+    """The body of a public URL; raises on an HTTP error."""
     response = requests.get(url, headers=HEADERS, timeout=timeout)
     response.raise_for_status()
     return response.content
@@ -38,8 +38,10 @@ def bcb_series(code: int, start: date, end: date) -> list[tuple[date, float]]:
     """(date, value) of a Banco Central SGS series between two dates, inclusive."""
     path = CACHE / "bcb" / f"sgs_{code}_{start}_{end}.json"
     if not path.exists():
-        url = (f"https://api.bcb.gov.br/dados/serie/bcdata.sgs.{code}/dados?formato=json"
-               f"&dataInicial={start:%d/%m/%Y}&dataFinal={end:%d/%m/%Y}")
+        url = (
+            f"https://api.bcb.gov.br/dados/serie/bcdata.sgs.{code}/dados?formato=json"
+            f"&dataInicial={start:%d/%m/%Y}&dataFinal={end:%d/%m/%Y}"
+        )
         data = json.loads(_download(url))
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data, indent=1), encoding="utf-8")

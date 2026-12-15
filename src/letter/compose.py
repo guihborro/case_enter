@@ -7,20 +7,11 @@ word the client will read, not only the LLM's part.
 """
 
 from datetime import date
-from pathlib import Path
-
-import yaml
 
 from src import format_br as br
-from src.letter.facts import short_name
 from src.letter.letter_schema import Letter
-
-LETTER_CONFIG = Path(__file__).resolve().parents[2] / "config/letter.yaml"
-
-
-def load_config(path: Path = LETTER_CONFIG) -> dict:
-    with open(path, encoding="utf-8") as f:
-        return yaml.safe_load(f)
+from src.letter.names import short_name
+from src.research.macro_schema import MacroView
 
 
 def move_rows(plan: dict) -> list[list[str]]:
@@ -33,25 +24,40 @@ def move_rows(plan: dict) -> list[list[str]]:
     return rows
 
 
-def data_notes(metrics: dict, macro, hidden: set[str]) -> str:
+def data_notes(metrics: dict, macro: MacroView | None, hidden: set[str]) -> str:
     """How the numbers were made, in one short paragraph."""
     window = metrics["window"]
     start, end = (br.day(date.fromisoformat(window[k])) for k in ("start", "end"))
-    missing = [short_name(x["name"]) for x in metrics["month"]["all_with_data"]["without_return"]
-               if x["name"] not in hidden]
-    text = (f"Como calculamos: o mês vai de {start} a {end}. Ações pelos preços do extrato; fundos pela cota "
-            "diária publicada na CVM; CDI e IPCA do Banco Central; Ibovespa pelo fechamento diário.")
+    missing = [
+        short_name(x["name"]) for x in metrics["month"]["all_with_data"]["without_return"] if x["name"] not in hidden
+    ]
+    text = (
+        f"Como calculamos: o mês vai de {start} a {end}. Ações pelos preços do extrato; fundos pela cota "
+        "diária publicada na CVM; CDI e IPCA do Banco Central; Ibovespa pelo fechamento diário."
+    )
     if missing:
         text += f" Sem cota pública, ficaram fora do rendimento do mês: {', '.join(missing)}."
     if macro is not None:
-        text += (" Cenário: relatório Brasil Macro Mensal da XP de "
-                 f"{br.day(date.fromisoformat(macro.report_date))}, "
-                 "o mais recente publicado até a data desta carta.")
+        text += (
+            " Cenário: relatório Brasil Macro Mensal da XP de "
+            f"{br.day(date.fromisoformat(macro.report_date))}, "
+            "o mais recente publicado até a data desta carta."
+        )
     return text
 
 
-def compose(letter: Letter, config: dict, first_name: str, advisor_name: str, reference_day: str,
-            plan: dict, metrics: dict, macro, hidden: set[str]) -> list[dict]:
+def compose(
+    letter: Letter,
+    config: dict,
+    first_name: str,
+    advisor_name: str,
+    reference_day: str,
+    plan: dict,
+    metrics: dict,
+    macro: MacroView | None,
+    hidden: set[str],
+) -> list[dict]:
+    """The letter as blocks, in reading order: code's fixed parts around the LLM's paragraphs."""
     headings = config["headings"]
     blocks = [
         {"type": "title", "text": config["title"]},
@@ -68,8 +74,10 @@ def compose(letter: Letter, config: dict, first_name: str, advisor_name: str, re
     if rows:
         blocks.append({"type": "table", "header": ["Sugestão", "Ativo", "Valor", ""], "rows": rows})
     if letter.talk_points.strip():
-        blocks += [{"type": "heading", "text": headings["talk_points"]},
-                   {"type": "paragraph", "text": letter.talk_points}]
+        blocks += [
+            {"type": "heading", "text": headings["talk_points"]},
+            {"type": "paragraph", "text": letter.talk_points},
+        ]
     blocks += [
         {"type": "paragraph", "text": letter.closing},
         {"type": "signoff", "lines": [line.format(advisor_name=advisor_name) for line in config["signoff"]]},
@@ -84,7 +92,9 @@ def plain_text(blocks: list[dict]) -> str:
     lines = []
     for block in blocks:
         if block["type"] == "table":
-            lines += [f"{a} {asset}: {value}" + (f" ({share})" if share else "") for a, asset, value, share in block["rows"]]
+            lines += [
+                f"{a} {asset}: {value}" + (f" ({share})" if share else "") for a, asset, value, share in block["rows"]
+            ]
         elif block["type"] == "signoff":
             lines += block["lines"]
         else:
