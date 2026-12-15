@@ -94,7 +94,7 @@ an issue above, and each choice of model was measured.
 - **The two stocks outside the profile** (MRFG3, HAPV3) become "let's talk",
     never "sell".
 - **Cost:** about US$ 0.06 per letter, plus US$ 0.03 a month for the research
-    view, shared by all clients. The project has 117 automated tests.
+    view, shared by all clients. The project has 119 automated tests.
 
 ## 3. Rollout and impact
 

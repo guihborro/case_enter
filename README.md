@@ -95,9 +95,10 @@ When the LLM answers are already cached, a run takes seconds and costs nothing.
 | `python run.py --client albert --date 2025-05-07` | Run the pipeline, reusing cached LLM answers |
 | `python run.py ... --refresh` | Ask the LLM again in every LLM step |
 | `python run.py ... --refresh letter recommend` | Ask again only in the steps named (`statement`, `macro_view`, `recommend`, `letter`) |
+| `python scripts/rivet_demo.py --client albert --date 2025-05-07` | Copy the Rivet project with the run's inputs, to run the graphs in the Rivet app (see below) |
 | `python scripts/build_report.py` | Print the short report (`docs/report.md`) to `docs/report.pdf`, failing past 2 pages |
 | `python scripts/eval_letter.py --models gpt-4.1 gpt-4.1-mini --runs 5` | Measure one LLM step across models (also `eval_extraction`, `eval_macro_view`, `eval_recommend`) |
-| `pytest` | Run the 117 tests (no network, no LLM) |
+| `pytest` | Run the 119 tests (no network, no LLM) |
 | `ruff check .` and `ruff format --check .` | Lint and check the formatting |
 
 ### What a run writes
@@ -116,6 +117,8 @@ In `output/<client>/<YYYY-MM>/`:
 | `letter.html` | The page Chromium printed (open it in a browser to see the layout) |
 | `render.json` | The PDF's pages and its 3 checks |
 | `*_extraction.json`, `*_llm.json` | The LLM cache: the answer and, for every attempt, its tokens and failed checks |
+| `graph_inputs/<graph>.json` | The exact inputs each Rivet graph received: what the model saw |
+| `rivet_demo.rivet-project` | Only after `scripts/rivet_demo.py`: the Rivet project with this run's inputs |
 | `*_rejected.json` | Only when a step was rejected: the answer and the checks it failed (and `letter_rejected.pdf` for a PDF) |
 
 The research view is the same for every client in a month. It goes to
@@ -179,6 +182,29 @@ only what is its own: the graph's inputs, the checks, and the advice for a
 second attempt. A cached answer is checked again on every run, so a check that
 becomes stricter also applies to answers saved before it.
 
+### Open the graphs in the Rivet app
+
+1. Install the Rivet desktop app from its
+   [GitHub releases](https://github.com/Ironclad/rivet/releases/latest)
+   (on Windows, `Rivet-Setup.exe`).
+2. **File > Open Project** and pick `rivet/monthly_letter.rivet-project`. The
+   four graphs are listed on the left: `extract_statement`, `read_macro_view`,
+   `recommend` and `write_letter`. Each one reads its inputs (Graph Input),
+   builds the prompt, calls the model with a JSON schema and returns the answer
+   and the token usage (Graph Output).
+3. To run a graph in the app, first set the OpenAI key in the app's
+   **Settings > OpenAI** (it stays in the app, never in the project). Then
+   open the copy made by `python scripts/rivet_demo.py --client albert --date 2025-05-07`
+   (`output/albert/2025-05/rivet_demo.rivet-project`), pick a graph and press
+   **Run**. In the app, Run gives each Graph Input its Default Value. The project
+   in `rivet/` has none, because Python passes the inputs, so the copy fills in
+   the inputs that run sent to each graph. The copy holds client data, so it
+   stays in `output/`, which git ignores.
+
+A change to a prompt in the app is saved in the project file. The next
+`run.py` then asks the model again for that step only, because a step's
+cache depends on its own graph.
+
 ## AI engineering practices
 
 | Practice | How it is applied | Where |
@@ -228,8 +254,8 @@ case_enter/
 │   ├── letter/             Step 6: letter_schema.py · facts.py · names.py · brief.py · compose.py
 │   │                               · letter_checks.py · letter.py
 │   └── render/             Step 7: charts.py (SVG) · html.py · pdf.py (print and check) · templates/
-├── scripts/                eval_*.py: measure each LLM step across models · build_report.py
-├── tests/                  117 tests; fixtures/ holds the hand-made golden files
+├── scripts/                eval_*.py: measure each LLM step across models · build_report.py · rivet_demo.py
+├── tests/                  119 tests; fixtures/ holds the hand-made golden files
 ├── docs/
 │   ├── pipeline.md          Each step in detail, with its measurements
 │   └── report.md            The case's short report (report.css, report.pdf)
@@ -319,7 +345,7 @@ details, and what reading the answers taught the checks, are in
 ## Tests and code quality
 
 ```powershell
-pytest                    # 117 tests, about 7 seconds
+pytest                    # 119 tests, a few seconds
 ruff check .              # lint: errors, likely bugs, imports, docstrings
 ruff format --check .     # formatting
 ```

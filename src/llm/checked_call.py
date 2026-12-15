@@ -12,6 +12,10 @@ The answer is cached in a JSON file, with every attempt's tokens and failed
 checks, and reused while the step's inputs and its own Rivet graph stay the
 same. Reruns are free and give the same result; --refresh forces a new call.
 
+The exact inputs of the first attempt are saved too, in graph_inputs/<graph>.json
+next to the cache: they show what the model saw, and scripts/rivet_demo.py uses
+them to run the same graph in the Rivet app.
+
 A step module (statement, macro view, plan, letter) only brings what is its
 own: the graph's inputs, the checks, and the advice for a second attempt.
 """
@@ -26,6 +30,7 @@ from src.llm import rivet
 from src.qa.check import Check, ChecksFailed, failed
 
 MAX_ATTEMPTS = 2
+GRAPH_INPUTS_DIR = "graph_inputs"
 
 CheckAnswer = Callable[[dict], tuple[object, list[Check]]]
 Feedback = Callable[[dict | None, list[Check]], str]
@@ -67,6 +72,11 @@ def _tokens(usage: dict | None) -> dict:
     return {k: usage.get(k) for k in ("prompt_tokens", "completion_tokens", "total_tokens")}
 
 
+def graph_inputs_file(folder: Path, graph: str) -> Path:
+    """Where a step saves the inputs its graph received on the first attempt."""
+    return folder / GRAPH_INPUTS_DIR / f"{graph}.json"
+
+
 def call_with_checks(
     graph: str,
     inputs: dict,
@@ -92,6 +102,9 @@ def call_with_checks(
     Returns:
         (record saved in the cache, parsed answer, checks of the last answer).
     """
+    inputs_file = graph_inputs_file(cache_file.parent, graph)
+    inputs_file.parent.mkdir(exist_ok=True)
+    write_json(inputs_file, {**inputs, "feedback": feedback(None, [])})
     key = {
         "inputs_sha256": sha256(json.dumps(inputs, sort_keys=True, ensure_ascii=False)),
         "rivet_graph_sha256": rivet.graph_sha256(graph, project_file),

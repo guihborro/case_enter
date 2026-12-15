@@ -157,3 +157,9 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
    `docs/report.pdf` por `scripts/build_report.py` (mesmo Chromium da carta; falha se passar de
    2 páginas). Cobre: problemas da v1, abordagem e porquê, rollout e métricas, o que faria com
    um mês. Falta: empacotar a entrega (carta em PDF + relatório + link do repositório).
+8. Conferência geral (15/12/2026): arquivos do case iguais aos do Drive (mesmos 10, mesmo
+   tamanho). No app do Rivet, Run usa o Default Value de cada Graph Input, e o projeto não tem
+   nenhum (o Python passa as entradas). Cada passo de LLM agora guarda as entradas em
+   `graph_inputs/<grafo>.json`, e `scripts/rivet_demo.py` gera em `output/` uma cópia do projeto
+   com elas, que roda no app (testado: a carta da cópia passou nas 19 conferências). 119 testes.
+   `.claude/settings.local.json` saiu do git (configuração local).

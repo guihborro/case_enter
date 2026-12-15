@@ -14,3 +14,6 @@ data/external/
 
 # Pipeline runs (contain case data). Final deliverables are added explicitly.
 output/
+
+# Local Claude Code settings (machine-specific)
+.claude/settings.local.json

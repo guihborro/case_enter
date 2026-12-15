@@ -58,6 +58,31 @@ def project_with_model(graph: str, model: str, folder: Path, project_file: Path 
     return path
 
 
+def project_with_inputs(
+    inputs_by_graph: dict[str, dict], path: Path, label: str, project_file: Path = PROJECT_FILE
+) -> Path:
+    """Copy of the project whose Graph Input nodes default to one run's inputs, so the Rivet app can run it.
+
+    In the app, Run gives each Graph Input node its Default Value. The project
+    itself has none, because Python passes the inputs; this copy fills them in.
+
+    Args:
+        inputs_by_graph: graph name -> the inputs it received (graph_inputs/<graph>.json).
+        path: where to write the copy.
+        label: added to the project title in the app, e.g. "albert, 2025-05".
+        project_file: the project to copy.
+    """
+    project = yaml.safe_load(project_file.read_text(encoding="utf-8"))
+    for graph, inputs in inputs_by_graph.items():
+        for name, node in project["data"]["graphs"][graph]["nodes"].items():
+            if "]:graphInput " in name:
+                node["data"]["defaultValue"] = inputs[node["data"]["id"]]
+    project["data"]["metadata"]["title"] += f" (demo: {label})"
+    project["data"]["metadata"]["id"] += "_demo"  # the app tells open projects apart by id
+    path.write_text(yaml.safe_dump(project, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    return path
+
+
 def run_graph(graph: str, inputs: dict, project_file: Path = PROJECT_FILE, timeout_seconds: int = 600) -> dict:
     """Run one graph and return its outputs as plain Python values.
 

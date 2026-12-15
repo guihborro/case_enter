@@ -8,7 +8,10 @@ Every LLM step (1, 3, 5, 6) follows the same pattern, in
 graph, check the answer in code, give the model one correction attempt with its
 previous answer and the failed checks, and stop the run if it fails again. Each
 step's module brings only what is its own: the graph's inputs, the checks, and
-the advice for the second attempt.
+the advice for the second attempt. The inputs each graph received are saved in
+`graph_inputs/<graph>.json`, next to the step's output: they show exactly what
+the model saw, and `scripts/rivet_demo.py` uses them to run the same graph in the
+Rivet app.
 
 Contents: [1. Statement](#step-1-statement-to-table) ·
 [2. Month calculation](#step-2-month-calculation) ·
