@@ -153,4 +153,7 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
    (rendimento × CDI/Ibovespa ao lado do mês; alocação hoje → após, sobre a faixa do perfil,
    abaixo da tabela). Rótulos dos gráficos = valores da folha de fatos. Chromium (Playwright)
    imprime; pypdf relê e confere. Albert: 2 páginas (a 2ª pela metade). 117 testes.
-7. Relatório curto: falta.
+7. Relatório curto: feito (15/12/2026). `docs/report.md` (inglês, como o enunciado) →
+   `docs/report.pdf` por `scripts/build_report.py` (mesmo Chromium da carta; falha se passar de
+   2 páginas). Cobre: problemas da v1, abordagem e porquê, rollout e métricas, o que faria com
+   um mês. Falta: empacotar a entrega (carta em PDF + relatório + link do repositório).

@@ -10,6 +10,9 @@ jinja2>=3.1             # HTML letter template
 playwright>=1.48        # HTML -> PDF with Chromium; then: python -m playwright install chromium
 pypdf>=5.0              # reads the PDF back: page count, text and numbers checks
 
+# The case's short report (scripts/build_report.py: docs/report.md -> docs/report.pdf)
+markdown>=3.7
+
 # Tests and code quality (settings in pyproject.toml)
 pytest>=8.3
 ruff>=0.15              # lint and format

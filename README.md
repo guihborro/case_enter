@@ -9,6 +9,8 @@
 python run.py --client albert --date 2025-05-07
 ```
 
+**The case's short report** (issues in v1, the approach, next steps): [docs/report.md](docs/report.md), also as [PDF](docs/report.pdf).
+
 **Contents:**
 [Why a v2](#why-a-v2) ·
 [Quick start](#quick-start) ·
@@ -93,6 +95,7 @@ When the LLM answers are already cached, a run takes seconds and costs nothing.
 | `python run.py --client albert --date 2025-05-07` | Run the pipeline, reusing cached LLM answers |
 | `python run.py ... --refresh` | Ask the LLM again in every LLM step |
 | `python run.py ... --refresh letter recommend` | Ask again only in the steps named (`statement`, `macro_view`, `recommend`, `letter`) |
+| `python scripts/build_report.py` | Print the short report (`docs/report.md`) to `docs/report.pdf`, failing past 2 pages |
 | `python scripts/eval_letter.py --models gpt-4.1 gpt-4.1-mini --runs 5` | Measure one LLM step across models (also `eval_extraction`, `eval_macro_view`, `eval_recommend`) |
 | `pytest` | Run the 117 tests (no network, no LLM) |
 | `ruff check .` and `ruff format --check .` | Lint and check the formatting |
@@ -225,9 +228,11 @@ case_enter/
 │   ├── letter/             Step 6: letter_schema.py · facts.py · names.py · brief.py · compose.py
 │   │                               · letter_checks.py · letter.py
 │   └── render/             Step 7: charts.py (SVG) · html.py · pdf.py (print and check) · templates/
-├── scripts/                eval_*.py: measure each LLM step across models
+├── scripts/                eval_*.py: measure each LLM step across models · build_report.py
 ├── tests/                  117 tests; fixtures/ holds the hand-made golden files
-├── docs/pipeline.md        Each step in detail, with its measurements
+├── docs/
+│   ├── pipeline.md          Each step in detail, with its measurements
+│   └── report.md            The case's short report (report.css, report.pdf)
 ├── data/                   Case inputs (see data/README.md); data/external/ is a download cache
 └── output/                 What each run writes (not versioned)
 ```
@@ -355,4 +360,4 @@ Lint and test settings are in `pyproject.toml`.
 |---|---|
 | 1-6: statement, metrics, research view, profile rules, plan, letter | Done, measured and tested |
 | 7: PDF (HTML template, SVG charts, Chromium, at most 2 pages) | Done and tested |
-| Short report (1-2 pages) | Next |
+| Short report (2 pages) | Done: [docs/report.md](docs/report.md) |
