@@ -15,8 +15,11 @@ import sys
 from datetime import date
 from pathlib import Path
 
+from src import format_br as br
 from src.ingest.statement import StatementRejected, build_portfolio
 from src.metrics.month import build_metrics
+from src.recommend.plan import PlanRejected, build_recommendations
+from src.research.macro_schema import MacroView
 from src.research.macro_view import MacroViewRejected, build_macro_view
 from src.rules.candidates import build_candidates_file
 
@@ -52,7 +55,7 @@ def parse_args(argv=None):
     parser.add_argument(
         "--refresh",
         action="store_true",
-        help="call the LLM again (statement and macro view) even if a cached answer exists",
+        help="call the LLM again (every LLM step) even if a cached answer exists",
     )
     return parser.parse_args(argv)
 
@@ -110,7 +113,23 @@ def main(argv=None):
     if candidates["research"]["note"]:
         print(f"    - {candidates['research']['note']}")
 
-    for name, output_file, description in STEPS[4:]:
+    try:
+        plan_file = build_recommendations(candidates_file, MacroView.model_validate(view), out_dir,
+                                          refresh=args.refresh)
+    except PlanRejected as rejected:
+        print(f"  [stopped] recommend: {rejected}")
+        for check in rejected.failures:
+            print(f"    - {check.name}: {check.detail}")
+        print("    The answer is cached: rerun with --refresh to ask the model again.")
+        raise SystemExit(1)
+    plan = json.loads(plan_file.read_text(encoding="utf-8"))
+    totals = plan["totals"]
+    print(f"  [done] recommend   -> {plan_file.name} ({len(plan['moves'])} moves: purchases "
+          f"{br.brl(totals['purchases_brl'])}, reductions {br.brl(totals['reductions_brl'])})")
+    for move in plan["moves"]:
+        print(f"    - {move['candidate_id']} {move['action']} {move['asset']}: {br.brl(move['amount_brl'])}")
+
+    for name, output_file, description in STEPS[5:]:
         print(f"  [not implemented] {name:<11} -> {output_file:<21} {description}")
 
 

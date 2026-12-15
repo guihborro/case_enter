@@ -15,10 +15,10 @@ If any check fails, the pipeline stops: no letter is better than a wrong letter.
 
 import re
 from collections import Counter, defaultdict
-from dataclasses import asdict, dataclass
 from datetime import date
 
 from src.ingest.statement_schema import Statement, asset_name
+from src.qa.check import Check
 from src.qa.numbers import key, number_counts
 
 MONEY_TOLERANCE = 0.01       # one cent
@@ -35,16 +35,6 @@ REQUIRED_FIELDS = {
 NUMERIC_FIELDS = ["position_value", "allocation_pct", "reported_return_pct", "quantity",
                   "avg_price", "last_price", "invested_value", "net_value"]
 DATE_FIELDS = ["investment_date", "quote_date", "application_date", "maturity_date"]
-
-
-@dataclass
-class Check:
-    name: str
-    passed: bool
-    detail: str
-
-    def as_dict(self) -> dict:
-        return asdict(self)
 
 
 def _equal(name: str, actual: float, expected: float, tolerance: float) -> Check:

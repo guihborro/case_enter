@@ -62,6 +62,13 @@ em grafos do Rivet (inglês, com Graph Input/Output), chamados pelo Python via
   cargos, "Contato"), nunca palavras do texto. Sem isso, 3 citações fiéis eram rejeitadas.
 - A carta sugere ("vale considerar"); o assessor não gere a carteira (item 6 do aviso
   legal do relatório da XP).
+- Sugestões: o LLM escolhe o plano dentro dos candidatos; reduções em R$ e compras em %
+  do orçamento do mês. O código calcula orçamento (caixa acima da faixa + reduções, até o
+  limite mensal) e valores: com valores em R$ o gpt-4.1 errou a soma em 5 de 5.
+- Toda redução que o código pede entra no plano (o LLM escolhe quanto, não se). Compras
+  usam todo o orçamento: caixa acima da faixa é dinheiro parado.
+- CDB de banco grande não conta no teto de crédito privado (crédito bancário dentro do FGC).
+- Todo passo de LLM segue `src/llm/checked_call.py`: chama, confere, uma correção, para.
 
 ## Fatos verificados dos dados
 - Patrimônio R$ 386.858,82 = investido R$ 312.186,20 + saldo R$ 74.672,62.
@@ -114,5 +121,8 @@ em grafos do Rivet (inglês, com Graph Input/Output), chamados pelo Python via
    ao gabarito; o mini teve 4/5 (leu "mantivemos as projeções" de câmbio como real
    estável). ≈13 mil tokens/mês. O prompt diz que a direção é a esperada, não a passada
    (antes disso o gpt-4.1 marcou commodities "stable" citando a "visão baixista").
-   O cache de cada passo agora depende só do próprio grafo. Faltam `recommend` e `write_letter`.
+   O cache de cada passo agora depende só do próprio grafo.
+   `recommend` feito (14/12/2026): gpt-4.1 5/5 aceitos na 1ª (4 planos iguais); mini 0/5.
+   Albert: reduz Riza e Brave R$ 11 mil cada; R$ 77.300 em CDB 40%, IPCA+ 40%, Ibiuna 20%;
+   caixa 19,3% → 5,0%. Falta `write_letter`.
 5. Validador · 6. PDF · 7. Relatório curto e README.

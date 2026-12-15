@@ -16,7 +16,7 @@ is kept next to each theme so the advisor can read it.
 
 from pydantic import ValidationError
 
-from src.ingest.statement_checks import Check
+from src.qa.check import Check
 from src.qa.numbers import numbers_in_text, numbers_not_in
 from src.research.macro_schema import DIRECTIONS, MacroView
 

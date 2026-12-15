@@ -10,9 +10,9 @@ choosing among allowed suggestions and explaining them, writing the letter).
 Calculations, profile rules, validation and PDF rendering are code. Every number
 in the letter is checked against the computed numbers before the advisor sees it.
 
-> Status: work in progress. Setup, statement to table, month calculation,
-> research view and profile rules are done; the other steps are being
-> implemented one by one.
+> Status: work in progress. Steps 1 to 5 (statement, month calculation,
+> research view, profile rules, suggestions) are done; the letter and the PDF
+> are next.
 
 ## How it works
 
@@ -29,6 +29,12 @@ in the letter is checked against the computed numbers before the advisor sees it
 Python runs the pipeline. The LLM steps live in a Rivet project
 (`rivet/monthly_letter.rivet-project`), one graph per step, called from Python
 through `@ironclad/rivet-node` (`rivet/run_graph.mjs`, `src/llm/rivet.py`).
+
+Every LLM step follows the same pattern (`src/llm/checked_call.py`): run the
+graph, check the answer in code, give the model one correction attempt with its
+previous answer and the failed checks, and stop the run if it fails again. No
+letter is better than a wrong letter. Answers are cached while the step's inputs
+and its own graph stay the same, so reruns are free; `--refresh` asks again.
 
 ### Step 1: statement to table
 
@@ -161,7 +167,7 @@ or band, reduce the excess; otherwise hold. Purchases go to classes with room
 under their ceiling, from the universe. Every candidate carries a minimum and a
 maximum in BRL; purchases together are limited to 20% of equity per month (R4).
 
-Albert: R$ 55,329.68 of cash above the band can go to Tesouro Selic, Tesouro
+Albert: R$ 55,329.68 of cash above its band can go to Tesouro Selic, Tesouro
 IPCA+ or a large bank's CDB; the matured CDB must be confirmed; MRFG3 (-16.4%,
 dividends in 3 of 5 years) and HAPV3 (7 years listed, dividends in 2 of 5
 years) are outside R1 and go to review, with no sale suggested; Riza is above
@@ -169,6 +175,46 @@ the private credit and single position caps, so part of it may be moved. With
 the research view, Brave I (credit grade not confirmed, and private credit
 unfavorable while activity slows) moves from review to a possible reduction:
 14 candidates and 3 items to review.
+
+### Step 5: suggestions
+
+Code has already decided what is allowed (the candidates, each with a minimum
+and a maximum in BRL). The LLM (graph `recommend`, gpt-4.1, temperature 0)
+chooses the plan: how much to reduce, how to split the month's purchases, and
+one sentence per move. It sees only the allocation against the bands, the limits,
+the macro view and the candidates: no name, no statement, no item under review.
+
+- **Code does the math.** The LLM gives reductions in BRL and purchases as
+  shares of the month's budget. Code computes the budget (cash above its band
+  plus reductions, up to the monthly limit, rounded down to R$ 100) and each
+  amount, so purchases always add up to it. When the LLM gave amounts in BRL,
+  gpt-4.1 missed the total by R$ 10,000 in 5 of 5 runs, even after the
+  correction showed the right number.
+- **Checks** (`src/recommend/plan_checks.py`): 1 to 5 moves; each one a
+  candidate of the right kind, chosen once, within its minimum and maximum;
+  every reduction code asked for is in the plan (a profile limit the portfolio
+  breaks: the LLM chooses how much, not whether); purchase shares add up to
+  100%; no asset class ends further from its band; no numbers in the text, so
+  every number in the letter comes from code.
+- The items to review (MRFG3, HAPV3, the matured CDB) are not the LLM's: they
+  go to the advisor exactly as code wrote them.
+
+Measured with `scripts/eval_recommend.py` (5 runs each, 14/12/2026; there is no
+golden plan, choosing is judgment):
+
+| Model | Passed on 1st try | Accepted (≤ 2 tries) | Distinct plans |
+|---|---|---|---|
+| gpt-4.1 | 5/5 | 5/5 | 2 |
+| gpt-4.1-mini | 0/5 | 0/5 | - |
+
+gpt-4.1-mini put more into stocks than the equity class has room for, and wrote
+numbers in the text. gpt-4.1 uses about 3,600 tokens (US$ 0.01) per client.
+
+Albert's plan: reduce Riza and Brave by R$ 11,000 each (what can be reinvested
+this month: more would only add to idle cash), and put R$ 77,300 into a large
+bank's CDB (40%), Tesouro IPCA+ (40%) and Ibiuna (20%). Cash goes from 19.3% to
+5.0% of equity, fixed income from 54.2% to 64.5% and multimarket from 3.0% to
+7.0%, all inside their bands.
 
 ## Setup
 
@@ -188,6 +234,7 @@ Put the case files in `data/` as described in [data/README.md](data/README.md).
 python run.py --client albert --date 2025-05-07            # add --refresh to ignore the cache
 python scripts/eval_extraction.py --models gpt-4.1 --runs 5  # measure the extraction
 python scripts/eval_macro_view.py --models gpt-4.1 --runs 5   # measure the research reading
+python scripts/eval_recommend.py --models gpt-4.1 --runs 5     # measure the plan (after run.py)
 ```
 
 Outputs go to `output/<client>/<YYYY-MM>/`; the macro view, shared by every
@@ -204,6 +251,7 @@ passes, that the mistakes the model really made are caught, the retry and cache
 flow with canned answers, the month calculation with fixed market data
 against the numbers verified by hand, both CVM file formats (before and after
 CVM Resolution 175), the macro view checks (quotes and numbers against the
-report, the side column, the latest report before the letter), and the profile
+report, the side column, the latest report before the letter), the profile
 rules on Albert's portfolio (the agreed outcomes, limits, and a large drop that
-never turns into a sale).
+never turns into a sale), and the plan (amounts computed by code, every limit,
+reductions that must be present, no numbers in the text).

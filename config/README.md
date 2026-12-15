@@ -68,9 +68,12 @@ Classification choices to review:
 
 What may be bought: the eight stocks of the case price file that the client
 does not hold (each still has to pass R1), Tesouro Selic, Tesouro IPCA+ and a
-generic CDB from a large bank. Same columns as the asset master. An existing
-holding is offered as a purchase only when the universe has nothing for its
-class (today: multimarket).
+generic CDB from a large bank. Columns as in the asset master, without the
+statement-only ones (CNPJ, ticker change) and without `private_credit`: nothing
+in the universe is private credit. A large bank's CDB is bank credit within the
+FGC guarantee, so it does not count toward the private credit cap (a HYPOTHESIS,
+like the cap). An existing holding is offered as a purchase only when the
+universe has nothing for its class (today: multimarket).
 
 ## research_mapping.yaml
 

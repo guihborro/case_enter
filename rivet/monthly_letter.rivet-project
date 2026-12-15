@@ -244,6 +244,132 @@ data:
             dataType: object
             id: usage
           visualData: 1580/450/300/8//
+    recommend:
+      metadata:
+        description: >-
+          Chooses the month's plan for one client within the candidates that code
+          already allowed (each with a minimum and a maximum in BRL): how much to
+          reduce, how to split the month's purchase budget in percent, with one
+          sentence each. Python computes the budget and every amount, and checks
+          the limits and that no asset class ends further from its band. On a
+          second attempt, 'feedback' lists the checks the first answer failed.
+        id: recommend
+        name: recommend
+      nodes:
+        '[in_plan_feedback]:graphInput "Graph Input"':
+          data:
+            dataType: string
+            id: feedback
+            useDefaultValueInput: false
+          outgoingConnections:
+            - data->"Plan prompt" prompt_plan/feedback
+          visualData: 0/0/330/9//
+        '[in_brief]:graphInput "Graph Input"':
+          data:
+            dataType: string
+            id: brief
+            useDefaultValueInput: false
+          outgoingConnections:
+            - data->"Plan prompt" prompt_plan/brief
+          visualData: 0/250/330/1//
+        '[in_plan_schema]:graphInput "Graph Input"':
+          data:
+            dataType: object
+            id: response_schema
+            useDefaultValueInput: false
+          outgoingConnections:
+            - data->"Choose plan" chat_plan/responseSchema
+          visualData: 0/500/330/2//
+        '[system_plan]:text "Plan rules"':
+          data:
+            text: |-
+              You help an investment advisor at XP Investimentos (Brazil) prepare the monthly letter for one client.
+              Code has already applied the client's risk profile and listed every move allowed this month: the candidates, each with a minimum and a maximum amount in BRL. You choose the plan: which candidates to suggest, how much to reduce, how to split the purchases, and why.
+
+              Rules:
+              - Choose only from the candidates, by id: reduce candidates go in reductions, buy candidates in purchases. At most 5 moves in total, the most important first. Fewer, larger moves are easier for the client to follow than many small ones.
+              - Include every reduce candidate: each one is a profile limit the portfolio breaks, or an asset the profile does not confirm while the research is unfavorable. You choose amount_brl: a multiple of 100, between min_brl and max_brl. Reductions above limits.reductions_reinvestable_this_month_brl in total would only add to idle cash this month; the rest can wait for the next letters.
+              - Purchases are shares of the month's budget, in whole percent adding up to 100. Code computes the budget, min(limits.monthly_purchase_limit_brl, limits.cash_above_band_brl + your reductions) rounded down to 100, and each amount. Cash above its band is idle money; the monthly limit keeps the change gradual, as the profile asks to avoid abrupt moves.
+              - Each purchase's amount must stay between its min_brl and max_brl: its share must not exceed max_brl divided by the budget.
+              - No asset class may end further from its band than it is now (see allocation). Money taken from a class that is below its band must go back to the same class. Several purchases in one class share that class's room_to_ceiling_brl.
+              - Prefer candidates whose research is favorable. When the macro view supports more than one product in a class, splitting between them is reasonable.
+              - The plan suggests; it does not order. The client decides with the advisor.
+              - rationale: one sentence in English, without numbers, on why this move fits this client now, based on the candidate's reasons and the macro view. summary: one sentence in English, without numbers, with the idea of the whole plan. Numbers go only in amount_brl and share_pct.
+
+              Reason codes in the candidates:
+              - class_below_band: the asset class is below its target band.
+              - class_has_room: the asset class is inside its band, with room below its ceiling.
+              - no_universe_product_for_class: the buy list has no product for this class, so an asset the client already holds is offered.
+              - private_credit_above_limit: private credit is above the profile's cap.
+              - single_position_above_limit: this holding is above the cap for a single position.
+              - class_band_above_limit: the asset class is above its band.
+              - unconfirmed_R2: the credit grade the profile requires (BB+ or better, national scale) is not confirmed for this asset.
+              - research_unfavorable: the macro view is unfavorable to this asset's segment.
+              Research values: favorable, unfavorable, mixed (favorable and unfavorable themes at once), neutral, unknown.
+          outgoingConnections:
+            - output->"Choose plan" chat_plan/systemPrompt
+          visualData: 420/-150/380/3//
+        '[prompt_plan]:prompt "Plan prompt"':
+          data:
+            enableFunctionCall: false
+            promptText: |-
+              Choose the plan for this client.
+              {{feedback}}
+              <brief>
+              {{brief}}
+              </brief>
+            type: user
+            useTypeInput: false
+          outgoingConnections:
+            - output->"Choose plan" chat_plan/prompt
+          visualData: 420/250/330/4//
+        '[chat_plan]:chat "Choose plan"':
+          data:
+            additionalParameters: []
+            cache: false
+            enableFunctionUse: false
+            maxTokens: 2000
+            model: gpt-4.1
+            outputUsage: true
+            overrideModel: ""
+            parallelFunctionCalling: false
+            responseFormat: json_schema
+            responseSchemaName: plan
+            stop: ""
+            temperature: 0
+            top_p: 1
+            useAdditionalParametersInput: false
+            useAsGraphPartialOutput: false
+            useFrequencyPenaltyInput: false
+            useMaxTokensInput: false
+            useModelInput: false
+            usePresencePenaltyInput: false
+            useStop: false
+            useStopInput: false
+            useTemperatureInput: false
+            useTopP: false
+            useTopPInput: false
+            useUseTopPInput: false
+            useUserInput: false
+          outgoingConnections:
+            - response->"Parse JSON" json_plan/input
+            - usage->"Graph Output" out_plan_usage/value
+          visualData: 860/250/280/5//
+        '[json_plan]:extractJson "Parse JSON"':
+          data: {}
+          outgoingConnections:
+            - output->"Graph Output" out_plan/value
+          visualData: 1220/200/280/6//
+        '[out_plan]:graphOutput "Graph Output"':
+          data:
+            dataType: object
+            id: plan
+          visualData: 1580/200/300/7//
+        '[out_plan_usage]:graphOutput "Graph Output"':
+          data:
+            dataType: object
+            id: usage
+          visualData: 1580/450/300/8//
   metadata:
     description: >-
       Monthly investment letter for XP middle-market clients (Enter case, v2).
