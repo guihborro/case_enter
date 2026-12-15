@@ -1,0 +1,40 @@
+# How the house macro view translates into favorable or unfavorable segments.
+#
+# The XP research report is macro only: it never recommends an asset class or a
+# stock. This translation is ours, kept here so a person can review it, instead
+# of letting the LLM invent it in every letter. The LLM only reads the report
+# into themes and directions (src/research/macro_schema.py); the code applies
+# these rules.
+#
+# Segments are tagged on each asset in config/asset_master.csv and
+# config/universe.csv (column "segments").
+
+rules:
+  - id: M1
+    when: {theme: selic, direction: rising}
+    effects: {postfixed: favorable}
+    why: A higher Selic raises what CDI-linked bonds pay.
+  - id: M2
+    when: {theme: inflation, direction: above_target}
+    effects: {inflation_linked: favorable}
+    why: IPCA-linked bonds protect purchasing power while inflation is high.
+  - id: M3
+    when: {theme: activity, direction: slowing}
+    effects: {retail: unfavorable, private_credit: unfavorable}
+    why: A slower economy weighs on retail sales and raises default risk.
+  - id: M4
+    when: {theme: commodity_prices, direction: falling}
+    effects: {commodities: unfavorable}
+    why: Lower commodity prices reduce the revenue of commodity producers.
+  - id: M5
+    when: {theme: brl, direction: weakening}
+    effects: {exporters: favorable}
+    why: A weaker real raises the value in reais of what exporters sell abroad.
+  - id: M6
+    when: {theme: selic, direction: falling}
+    effects: {postfixed: unfavorable}
+    why: A lower Selic reduces what CDI-linked bonds pay.
+  - id: M7
+    when: {theme: activity, direction: accelerating}
+    effects: {retail: favorable}
+    why: A faster economy supports retail sales.

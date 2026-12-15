@@ -2,6 +2,32 @@
 
 Facts and rules written once and reviewed by a person. The LLM never edits them.
 
+| File | What it holds |
+|---|---|
+| `profiles/moderado.yaml` | Rules of the moderate risk profile (R1 to R5), applied by code to every moderate client |
+| `asset_master.csv` | Every asset that appears in a statement: class, segments, credit quality, CNPJ |
+| `universe.csv` | What may be suggested as a new purchase |
+| `research_mapping.yaml` | How the house macro view turns into favorable or unfavorable segments |
+
+## profiles/moderado.yaml
+
+Written from the profile text (`data/clients/albert/risk_profile.txt`). The
+client's profile is read from the line "Classificação do Perfil de
+Investimento" and selects the file.
+
+- **R1, stocks:** "consolidated companies that historically pay dividends"
+  becomes: at least 10 years of trading, and dividends or JCP in at least 4 of
+  the 5 calendar years before the reference date (data: Yahoo Finance).
+- **R2, fixed income:** "BB+ or better" is read on the Brazilian national
+  scale. On the global scale Brazil itself is BB, which would exclude the
+  government bonds the profile names as examples.
+- **Funds:** the profile names only stocks and fixed income. Our decision:
+  multimarket and equity funds are allowed inside their bands; a private credit
+  fund must meet R2.
+- **R3, bands; caps; R4, monthly limit:** hypotheses, marked in the file, to be
+  replaced by XP's own suitability policy.
+- **R5:** a monthly drop of 15% or more asks for a review, never a sale.
+
 ## asset_master.csv
 
 One row per asset that appears in a statement, keyed by the name exactly as the
@@ -11,11 +37,14 @@ statement writes it.
 |---|---|
 | `statement_name` | Ticker or name as written in the statement |
 | `kind` | `stock`, `fund` or `bond` |
-| `asset_class` | Economic exposure used for allocation: `fixed_income`, `multimarket`, `equity` (cash is added by the code) |
+| `asset_class` | Band the asset counts in: `fixed_income` (fixed income and credit), `multimarket`, `equity`; cash is added by the code |
 | `sub_class` | Finer label: `postfixed`, `inflation`, `credit`, `macro`, `long_biased`, `equity_fund`, `stock` |
-| `private_credit` | `yes` if the fund is a private credit fund (CP) |
-| `cnpj` | Fund CNPJ in the CVM registry, used to read the daily quotas. Empty when not confirmed |
+| `segments` | What the macro view can affect, separated by `;` (see `research_mapping.yaml`) |
+| `private_credit` | `yes` for private credit funds (CP) |
+| `credit_grade` | `sovereign`, `investment_grade` or empty when not confirmed (R2) |
+| `cnpj` | Fund CNPJ in the CVM registry, used to read the daily quotas; empty when not confirmed |
 | `current_ticker` | Ticker the stock trades under today, when it changed |
+| `yahoo_symbol` | Symbol used for prices and dividends on Yahoo Finance |
 | `note` | Why a value is what it is |
 
 How the fund CNPJs were found (14/12/2026): search by name in the CVM registry
@@ -26,7 +55,28 @@ by name and are left without CNPJ: their monthly return is not computed and the
 advisor gets an alert. A guessed CNPJ would put a wrong number in the letter.
 
 Classification choices to review:
-- Truxt Long Bias is legally a multimarket fund but is counted as equity,
-  because it holds mostly stocks.
-- Brave I is a private credit multimarket fund: counted as multimarket, and in
-  the private credit share.
+- Brave I is a private credit fund, legally multimarket (FIM CP): it counts in
+  the fixed income and credit band and in the private credit cap. Its credit
+  quality is not confirmed, so R2 is "unconfirmed".
+- Truxt Long Bias is legally a multimarket fund but counts as equity, because
+  it holds mostly stocks.
+- Riza Lotus Plus is `investment_grade` because its ANBIMA class is "Renda Fixa
+  Duração Livre Grau de Investimento". Trend Investback is an RF Simples fund,
+  which by rule holds at least 95% in government or low-risk bonds.
+
+## universe.csv
+
+What may be bought: the eight stocks of the case price file that the client
+does not hold (each still has to pass R1), Tesouro Selic, Tesouro IPCA+ and a
+generic CDB from a large bank. Same columns as the asset master. An existing
+holding is offered as a purchase only when the universe has nothing for its
+class (today: multimarket).
+
+## research_mapping.yaml
+
+The XP research report is macro only and never recommends an asset class. The
+LLM reads it into themes with a closed set of directions (for example "selic:
+rising"), each with a quote from the report; this file says what each direction
+means for each segment (for example "selic rising: post-fixed bonds
+favorable"). Keeping it here makes the translation reviewable and the same for
+every client.

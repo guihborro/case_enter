@@ -10,8 +10,8 @@ choosing among allowed suggestions and explaining them, writing the letter).
 Calculations, profile rules, validation and PDF rendering are code. Every number
 in the letter is checked against the computed numbers before the advisor sees it.
 
-> Status: work in progress. Steps 0 (setup), 1 (statement to table) and 2 (month
-> calculation) are done; the other pipeline steps are being implemented one by one.
+> Status: work in progress. Setup, statement to table, month calculation and
+> profile rules are done; the other steps are being implemented one by one.
 
 ## How it works
 
@@ -92,6 +92,39 @@ downloaded once and cached in `data/external/` (`src/market/public_data.py`).
 Albert, 07/04 to 07/05/2025: assets with data (64% of the invested amount)
 +3.02%, against CDI +1.00% and Ibovespa +6.22%; stocks +3.30% (R$ 1,925.97);
 idle cash is 19.3% of equity and missed about R$ 749; 6 alerts.
+
+### Profile rules
+
+Code only (`src/rules/candidates.py`), writing `candidates.json`. The profile
+text becomes rules written once in `config/profiles/moderado.yaml` (see
+`config/README.md`), so the LLM never reinterprets the profile: suitability is
+compliance and must be the same for every moderate client.
+
+Four questions for each holding and each item of the buy universe:
+
+1. **Suitability.** R1: a stock needs 10 years of trading and dividends in 4 of
+   the 5 years before the letter (Yahoo Finance data, nothing after the
+   reference date). R2: fixed income and private credit need an accepted credit
+   grade (national scale).
+2. **Weight.** The class against its band (fixed income and credit 55-70%,
+   multimarket 5-15%, equity 15-25%, cash up to 5%), private credit cap (30%),
+   single position cap (20%).
+3. **Research.** The macro view's themes (e.g. "selic: rising") mapped to
+   segments by `config/research_mapping.yaml` (e.g. post-fixed favorable).
+4. **Facts.** Matured bond, a drop of 15% or more in the month, data alerts.
+
+The decision for a holding is the first rule that applies: matured, confirm
+with the client; a large drop, review and never sell (R5); outside the profile,
+reduce only if the scenario is also unfavorable, otherwise review; above a cap
+or band, reduce the excess; otherwise hold. Purchases go to classes with room
+under their ceiling, from the universe. Every candidate carries a minimum and a
+maximum in BRL; purchases together are limited to 20% of equity per month (R4).
+
+Albert: R$ 55,329.68 of cash above the band can go to Tesouro Selic, Tesouro
+IPCA+ or a large bank's CDB; the matured CDB must be confirmed; MRFG3 (-16.4%,
+dividends in 3 of 5 years) and HAPV3 (7 years listed, dividends in 2 of 5
+years) are outside R1 and go to review, with no sale suggested; Riza is above
+the private credit and single position caps, so part of it may be moved.
 
 ## Setup
 

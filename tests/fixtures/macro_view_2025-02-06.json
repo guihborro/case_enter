@@ -1,0 +1,23 @@
+{
+  "report_date": "2025-02-06",
+  "themes": [
+    {"theme": "selic", "direction": "rising",
+     "summary": "Selic expected to reach a terminal rate of 15.50%, with hikes of 1.00, 0.75 and 0.50 p.p.",
+     "evidence": "Vemos a taxa Selic terminal em 15,50%, com altas de 1,00-0,75-0,50 p.p. nas próximas três reuniões de política monetária."},
+    {"theme": "inflation", "direction": "above_target",
+     "summary": "IPCA projected at 6.1% in 2025, pressured and widespread.",
+     "evidence": "Nosso cenário indica inflação pressionada e disseminada este ano."},
+    {"theme": "activity", "direction": "slowing",
+     "summary": "GDP growth projected to slow to 2.0% in 2025.",
+     "evidence": "No Brasil, a economia mostra sinais mais claros de desaceleração."},
+    {"theme": "brl", "direction": "weakening",
+     "summary": "Exchange rate projected at R$ 6.20 per dollar at the end of 2025 and R$ 6.40 at the end of 2026.",
+     "evidence": "projetamos a taxa de câmbio em 6,20 reais por dólar no final de 2025 e 6,40 reais por dólar no final de 2026"},
+    {"theme": "commodity_prices", "direction": "falling",
+     "summary": "Bearish view on international commodity prices.",
+     "evidence": "mantemos a visão baixista para os preços internacionais das commodities."},
+    {"theme": "fiscal_risk", "direction": "rising",
+     "summary": "Fiscal and parafiscal uncertainty expected to grow as the 2026 election nears.",
+     "evidence": "As incertezas em torno da política fiscal e parafiscal persistem e tendem a se intensificar à medida que o ano eleitoral se aproxima."}
+  ]
+}

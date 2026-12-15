@@ -47,6 +47,12 @@ em grafos do Rivet (inglês, com Graph Input/Output), chamados pelo Python via
   Ibovespa só para a parte em ações.
 - Perfil vira regras escritas uma vez (YAML). O LLM não reinterpreta o perfil.
 - "Caiu muito" não é "vender": queda gera alerta de revisão.
+- R1 com dado: 10 anos de bolsa e proventos em 4 dos 5 anos antes da carta (Yahoo). MRFG3
+  (3/5) e HAPV3 (7 anos, 2/5) ficam fora do perfil → revisão, sem venda.
+- R2 na escala nacional: na escala global o Brasil é BB, o que excluiria o Tesouro que o
+  próprio perfil cita.
+- Brave I (FIM CP) conta como renda fixa e crédito. Faixas, tetos e limite mensal são
+  hipóteses marcadas no YAML.
 - O relatório da XP é só macro, não recomenda ativos. A tradução tema → classe é nossa,
   em config, revisável.
 - A carta sugere ("vale considerar"); o assessor não gere a carteira (item 6 do aviso
@@ -84,5 +90,7 @@ em grafos do Rivet (inglês, com Graph Input/Output), chamados pelo Python via
    (1000x menor); guardamos só tokens.
 2. Cálculo do mês: feito (14/12/2026). Fundos pela cota diária da CVM (CNPJ em
    `config/asset_master.csv`); IPCA só o já publicado na data da carta.
-3. Regras do perfil · 4. Grafos Rivet ·
-5. Validador · 6. PDF · 7. Relatório curto e README.
+3. Regras do perfil: feito (14/12/2026). `config/profiles/moderado.yaml` + universo +
+   mapeamento do research; 4 lentes por ativo geram `candidates.json`. Sem `macro_view.json`
+   a lente do research fica "unknown" até o grafo do passo 4 existir.
+4. Grafos Rivet · 5. Validador · 6. PDF · 7. Relatório curto e README.

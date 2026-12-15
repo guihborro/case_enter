@@ -86,3 +86,27 @@ def cvm_quotas(cnpjs: set[str], months: set[str]) -> dict[str, dict[date, float]
                         if cnpj in quotas and not row.get("ID_SUBCLASSE"):
                             quotas[cnpj][date.fromisoformat(row["DT_COMPTC"])] = float(row["VL_QUOTA"])
     return quotas
+
+
+def yahoo_stock_facts(symbol: str) -> dict:
+    """First trading day on Yahoo and the date of every dividend or JCP payment.
+
+    The cache holds the full history as downloaded; callers must ignore anything
+    after their reference date.
+    """
+    path = CACHE / "yahoo" / f"facts_{symbol}.json"
+    if not path.exists():
+        import yfinance as yf
+
+        ticker = yf.Ticker(symbol)
+        history = ticker.history(period="max", auto_adjust=False)
+        if history.empty:
+            raise RuntimeError(f"Yahoo Finance returned no history for {symbol}")
+        facts = {
+            "symbol": symbol,
+            "first_trade": history.index[0].date().isoformat(),
+            "dividend_dates": [ts.date().isoformat() for ts in ticker.dividends.index],
+        }
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(facts, indent=1), encoding="utf-8")
+    return json.loads(path.read_text(encoding="utf-8"))

@@ -1,0 +1,54 @@
+# Rules of the moderate risk profile ("Moderado"), written once from the profile
+# text (data/clients/albert/risk_profile.txt) and applied by code to every
+# moderate client. The LLM never reinterprets the profile: suitability is
+# compliance, so it must be the same for everyone and auditable.
+#
+# Values marked HYPOTHESIS are ours: the profile text gives no number. They
+# should be replaced by XP's own suitability policy and model portfolios.
+
+profile: moderado
+label: Moderado
+
+# R1. "Ações de empresas consolidadas ... que historicamente pagam dividendos anuais."
+stocks:
+  min_years_listed: 10            # "consolidated": at least 10 years of trading on B3
+  dividend_years_window: 5        # the 5 calendar years before the reference year
+  dividend_years_required: 4      # "historically pays dividends": dividends or JCP in 4 of those 5 years
+
+# R2. "Renda fixa com classificação BB+ ou superior", listing government bonds and
+# bank CDBs as examples. Read on the Brazilian national rating scale: on the
+# global scale Brazil itself is BB, which would exclude the government bonds the
+# profile names. sovereign = Tesouro Nacional; investment_grade = national
+# rating BB+ or better, or a fund whose ANBIMA class says "Grau de Investimento".
+fixed_income:
+  accepted_credit_grades: [sovereign, investment_grade]
+
+# Funds: the profile text names only stocks and fixed income. Our decision:
+# multimarket and equity funds are allowed inside their allocation bands
+# (diversification, which the profile asks for); a private credit fund must
+# meet R2 like any bond.
+funds:
+  multimarket: allowed
+  equity: allowed
+  private_credit_needs_grade: [investment_grade]
+
+# R3. Target bands, in % of total equity (cash included). HYPOTHESIS.
+bands:
+  fixed_income: [55, 70]   # fixed income and credit
+  multimarket: [5, 15]
+  equity: [15, 25]
+  cash: [0, 5]
+
+# Concentration caps, in % of total equity. HYPOTHESIS.
+caps:
+  private_credit_max_pct: 30     # private credit funds together
+  single_position_max_pct: 20    # one fund or one stock; sovereign bonds are exempt
+
+# R4. "Resistir à tentação de realizar movimentos bruscos": move gradually.
+movement:
+  monthly_turnover_max_pct: 20   # total suggested purchases in one letter, in % of equity. HYPOTHESIS
+  min_ticket_brl: 1000           # below this a suggestion is not worth the client's attention
+
+# R5. A big monthly drop asks for a review, never for an automatic sale.
+alerts:
+  monthly_drop_review_pct: 15

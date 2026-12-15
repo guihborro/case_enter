@@ -5,7 +5,8 @@ Usage:
 
 One run = one client + one reference date = one letter. Every step writes its
 result to output/<client>/<YYYY-MM>/, so any number in the letter can be traced
-back to the file (and the input) that produced it.
+back to the file (and the input) that produced it. The macro view is read once
+per month for every client and kept in output/_monthly/<YYYY-MM>/.
 """
 
 import argparse
@@ -16,6 +17,7 @@ from pathlib import Path
 
 from src.ingest.statement import StatementRejected, build_portfolio
 from src.metrics.month import build_metrics
+from src.rules.candidates import build_candidates_file
 
 ROOT = Path(__file__).resolve().parent
 
@@ -84,7 +86,17 @@ def main(argv=None):
     for alert in alerts:
         print(f"    - [{alert['severity']}] {alert['message']}")
 
-    for name, output_file, description in STEPS[2:]:
+    macro_file = ROOT / "output" / "_monthly" / args.date.strftime("%Y-%m") / "macro_view.json"
+    print(f"  [not implemented] macro_view  -> {macro_file.name:<21} {STEPS[2][2]}")
+
+    candidates_file = build_candidates_file(metrics_file, client_dir, out_dir, args.date, macro_file)
+    candidates = json.loads(candidates_file.read_text(encoding="utf-8"))
+    print(f"  [done] candidates  -> {candidates_file.name} (profile {candidates['profile']['label']}: "
+          f"{len(candidates['candidates'])} candidates, {len(candidates['reviews'])} items to review)")
+    if candidates["research"]["note"]:
+        print(f"    - {candidates['research']['note']}")
+
+    for name, output_file, description in STEPS[4:]:
         print(f"  [not implemented] {name:<11} -> {output_file:<21} {description}")
 
 

@@ -85,7 +85,8 @@ def test_allocation_adds_up_to_total_equity(metrics):
     assert sum(a["value"] for a in metrics["allocation"]) == pytest.approx(STATEMENT.total_equity, abs=0.01)
     assert sum(a["share_of_equity_pct"] for a in metrics["allocation"]) == pytest.approx(100, abs=0.01)
     shares = {a["asset_class"]: round(a["share_of_equity_pct"], 1) for a in metrics["allocation"]}
-    assert shares == {"fixed_income": 35.4, "multimarket": 21.8, "equity": 23.5, "cash": 19.3}
+    # Brave I (private credit) counts as fixed income and credit; see config/README.md.
+    assert shares == {"fixed_income": 54.2, "multimarket": 3.0, "equity": 23.5, "cash": 19.3}
     assert round(metrics["concentration"]["private_credit_share_of_equity_pct"], 1) == 43.6
 
 
