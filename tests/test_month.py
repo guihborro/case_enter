@@ -9,7 +9,7 @@ import pytest
 from src import format_br as br
 from src.ingest.statement_schema import Statement
 from src.metrics.month import (MarketData, Window, cdi_return, compute_metrics, latest_published_ipca,
-                               load_asset_master, load_price_file, month_window)
+                               load_asset_master, load_price_file, month_window, quota_months)
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = date(2025, 5, 7)
@@ -50,6 +50,12 @@ def test_month_window_goes_back_one_month():
     assert month_window(date(2025, 5, 7)) == Window(date(2025, 4, 7), date(2025, 5, 7))
     assert month_window(date(2025, 3, 31)).start == date(2025, 2, 28)
     assert month_window(date(2025, 1, 15)).start == date(2024, 12, 15)
+
+
+def test_quota_files_cover_a_holiday_right_after_the_month_turn():
+    # 1 May is a holiday: the start quota is from 30 April, in April's file.
+    assert quota_months(Window(date(2025, 5, 1), date(2025, 6, 1))) == {"202504", "202505", "202506"}
+    assert quota_months(Window(date(2025, 4, 7), date(2025, 5, 7))) == {"202504", "202505"}
 
 
 def test_ipca_uses_only_what_was_published_on_the_reference_date():

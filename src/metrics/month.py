@@ -74,9 +74,18 @@ def load_price_file(path: Path) -> dict[str, tuple[float, float]]:
                 for row in csv.DictReader(f) if row["Asset class"] == "Stocks"}
 
 
+def quota_months(window: Window) -> set[str]:
+    """CVM monthly files (YYYYMM) needed for the quotas at both window edges.
+
+    A window edge on a holiday right after a month turn needs the previous month's file.
+    """
+    return {f"{day - timedelta(days=back):%Y%m}" for day in (window.start, window.end)
+            for back in (0, MAX_QUOTE_GAP_DAYS)}
+
+
 def load_market_data(window: Window, master: dict[str, dict], price_file: Path) -> MarketData:
     cnpjs = {row["cnpj"] for row in master.values() if row["cnpj"]}
-    months = {f"{window.start:%Y%m}", f"{window.end:%Y%m}"}
+    months = quota_months(window)
     lookback = window.start - timedelta(days=10)  # room for holidays at the window edges
     ipca_from = date(window.end.year - 1, window.end.month, 1)
     return MarketData(
@@ -127,6 +136,8 @@ def cdi_return(rates: list[tuple[date, float]], window: Window) -> dict:
 
 def ibovespa_return(closes: dict[date, float], window: Window) -> dict:
     start, end = _on_or_before(closes, window.start), _on_or_before(closes, window.end)
+    if start is None or end is None:
+        raise ValueError(f"Ibovespa close missing near {window.start} or {window.end}")
     return {"return_pct": _pp(end[1] / start[1] - 1),
             "start": {"date": start[0].isoformat(), "close": start[1]},
             "end": {"date": end[0].isoformat(), "close": end[1]},

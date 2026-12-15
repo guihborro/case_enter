@@ -93,7 +93,7 @@ Albert, 07/04 to 07/05/2025: assets with data (64% of the invested amount)
 +3.02%, against CDI +1.00% and Ibovespa +6.22%; stocks +3.30% (R$ 1,925.97);
 idle cash is 19.3% of equity and missed about R$ 749; 6 alerts.
 
-### Profile rules
+### Step 4: profile rules
 
 Code only (`src/rules/candidates.py`), writing `candidates.json`. The profile
 text becomes rules written once in `config/profiles/moderado.yaml` (see
@@ -155,5 +155,7 @@ pytest
 
 The tests use no network and no LLM: they check that the golden extraction
 passes, that the mistakes the model really made are caught, the retry and cache
-flow with canned answers, and the month calculation with fixed market data
-against the numbers verified by hand.
+flow with canned answers, the month calculation with fixed market data
+against the numbers verified by hand, both CVM file formats (before and after
+CVM Resolution 175), and the profile rules on Albert's portfolio (the agreed
+outcomes, limits, and a large drop that never turns into a sale).

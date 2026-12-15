@@ -81,7 +81,8 @@ def cvm_quotas(cnpjs: set[str], months: set[str]) -> dict[str, dict[date, float]
             for name in archive.namelist():
                 with archive.open(name) as raw:
                     for row in csv.DictReader(io.TextIOWrapper(raw, encoding="latin-1"), delimiter=";"):
-                        cnpj = row["CNPJ_FUNDO_CLASSE"]
+                        # Files before CVM Resolution 175 name the column CNPJ_FUNDO.
+                        cnpj = row.get("CNPJ_FUNDO_CLASSE") or row.get("CNPJ_FUNDO")
                         # A fund with sub-classes reports one row per sub-class; we use the class row.
                         if cnpj in quotas and not row.get("ID_SUBCLASSE"):
                             quotas[cnpj][date.fromisoformat(row["DT_COMPTC"])] = float(row["VL_QUOTA"])

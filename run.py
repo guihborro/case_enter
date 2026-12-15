@@ -77,6 +77,7 @@ def main(argv=None):
         print(f"  [stopped] statement: {rejected}")
         for check in rejected.failures:
             print(f"    - {check.name}: {check.detail}")
+        print("    The answer is cached: rerun with --refresh to ask the model again.")
         raise SystemExit(1)
     print(f"  [done] statement   -> {portfolio.name}")
 

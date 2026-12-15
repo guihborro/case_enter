@@ -68,6 +68,15 @@ em grafos do Rivet (inglês, com Graph Input/Output), chamados pelo Python via
   dos fundos é de 04–05/04/2024.
 - HAPV3 no CSV mistura anos: 2,25 = fechamento real de 07/05/2025; 3,97 = 05/04/2024.
   Mês real (07/04→07/05/2025): 2,06 → 2,25. MRFG3 a 12,27 não bate com nenhuma data.
+  A HAPV3 responde por 46% do ganho do mês: sem ela, ações −1,34% (não +3,30%) e
+  ativos com dado +1,67% (não +3,02%). O Yahoo ajusta preços pelo grupamento (07/05/2025
+  aparece como 33,75 = 2,25 × 15).
+- "Rentabilidade" dos fundos no extrato = valor / aplicado − 1 (confere em todos). Não
+  bate com a cota da CVM no mesmo período (ex.: STK −14,51% no extrato, +10,21% na cota),
+  e Riza e Brave têm aplicação em 22/04/2021, antes de a classe Advisory da Riza ter cota.
+  Por isso o rendimento do mês vem da cota, não do extrato.
+- R1 conferido fora do Yahoo: Marfrig sem proventos em 2012–2020, pagou em 2021, 2022 e
+  2024; Hapvida pagou JCP até 2021 e nada em 2022.
 - CDB C6 IPCA+5,45% venceu em 05/09/2024. ARZZ3 virou AZZA3 (2024). No Yahoo, o
   histórico da MRFG3 está em MBRF3.SA. Hapvida grupou 15:1 em 06/06/2025.
 - Copom: meta Selic 14,25% → 14,75% (decisão 07/05/2025, vigência 08/05). CDI de
@@ -84,6 +93,7 @@ em grafos do Rivet (inglês, com Graph Input/Output), chamados pelo Python via
   (tabela 80,3/83,9; texto 79,9/83,6). Visão baixista para preço de commodities.
 
 ## Status do essencial
+(Numeração das entregas do plano; os passos do pipeline são os de "Arquitetura".)
 0. Setup: feito.
 1. Extrato em tabela: feito (14/12/2026). gpt-4.1 escolhido por medição (10/10 aceitos
    e iguais ao gabarito; o mini teve 8/10). O custo que o Rivet informa vem errado
@@ -92,5 +102,7 @@ em grafos do Rivet (inglês, com Graph Input/Output), chamados pelo Python via
    `config/asset_master.csv`); IPCA só o já publicado na data da carta.
 3. Regras do perfil: feito (14/12/2026). `config/profiles/moderado.yaml` + universo +
    mapeamento do research; 4 lentes por ativo geram `candidates.json`. Sem `macro_view.json`
-   a lente do research fica "unknown" até o grafo do passo 4 existir.
+   a lente do research fica "unknown" até o grafo `macro_view` (entrega 4) existir.
+   Revisão de qualidade (14/12/2026): pipeline do zero igual ao anterior; leitura de
+   arquivos antigos da CVM e feriado na virada do mês corrigidos.
 4. Grafos Rivet · 5. Validador · 6. PDF · 7. Relatório curto e README.
