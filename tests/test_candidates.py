@@ -65,7 +65,8 @@ def test_r1_needs_ten_years_listed_and_dividends_in_four_of_five_years():
 
 
 def test_r1_ignores_dividends_after_the_reference_date():
-    late = lambda _: facts("2000-01-03", [2021, 2022, 2023, 2025])  # noqa: E731: 2025 is after 07/05/2025
+    # 2025 is after the letter date (07/05/2025), so it must not count.
+    late = lambda _: facts("2000-01-03", [2021, 2022, 2023, 2025])  # noqa: E731
     assert stock_suitability("X.SA", PROFILE, date(2025, 5, 7), late)["result"] == "not_allowed"
 
 

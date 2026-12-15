@@ -83,6 +83,9 @@ an issue above, and each choice of model was measured.
         with a JSON schema.
     - Python handles data, rules, checks and the PDF.
     - Answers are cached by inputs and graph, so a rerun costs nothing.
+      Even at temperature 0 the model can vary: a fresh run split the same
+      R$ 77,300 as 50/30/20 instead of 40/40/20. Each variant must pass the
+      same checks, and the advisor gets one letter, not a moving target.
 
 **Result for Albert.**
 

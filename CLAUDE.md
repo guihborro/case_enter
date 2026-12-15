@@ -163,3 +163,7 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
    `graph_inputs/<grafo>.json`, e `scripts/rivet_demo.py` gera em `output/` uma cópia do projeto
    com elas, que roda no app (testado: a carta da cópia passou nas 19 conferências). 119 testes.
    `.claude/settings.local.json` saiu do git (configuração local).
+   Teste do zero num clone, seguindo o README: 119 testes e pipeline completo em ≈50 s (sem cache).
+   Extrato, métricas e direções iguais; o plano variou (CDB 50%, IPCA+ 30%, Ibiuna 20%, contra
+   40/40/20 no cache) e passou em tudo. A carta dessa execução disse que a Selic alta beneficia o
+   Riza e depois sugeriu reduzi-lo: as conferências não pegam coerência entre cenário e sugestões.
