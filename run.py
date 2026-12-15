@@ -17,6 +17,7 @@ from pathlib import Path
 
 from src.ingest.statement import StatementRejected, build_portfolio
 from src.metrics.month import build_metrics
+from src.research.macro_view import MacroViewRejected, build_macro_view
 from src.rules.candidates import build_candidates_file
 
 ROOT = Path(__file__).resolve().parent
@@ -51,7 +52,7 @@ def parse_args(argv=None):
     parser.add_argument(
         "--refresh",
         action="store_true",
-        help="call the LLM again even if a cached answer exists for the same inputs",
+        help="call the LLM again (statement and macro view) even if a cached answer exists",
     )
     return parser.parse_args(argv)
 
@@ -87,8 +88,20 @@ def main(argv=None):
     for alert in alerts:
         print(f"    - [{alert['severity']}] {alert['message']}")
 
-    macro_file = ROOT / "output" / "_monthly" / args.date.strftime("%Y-%m") / "macro_view.json"
-    print(f"  [not implemented] macro_view  -> {macro_file.name:<21} {STEPS[2][2]}")
+    monthly_dir = ROOT / "output" / "_monthly" / args.date.strftime("%Y-%m")
+    try:
+        macro_file = build_macro_view(args.date, monthly_dir, refresh=args.refresh)
+    except MacroViewRejected as rejected:
+        print(f"  [stopped] macro_view: {rejected}")
+        for check in rejected.failures:
+            print(f"    - {check.name}: {check.detail}")
+        print("    The answer is cached: rerun with --refresh to ask the model again.")
+        raise SystemExit(1)
+    view = json.loads(macro_file.read_text(encoding="utf-8"))
+    age = (args.date - date.fromisoformat(view["report_date"])).days
+    print(f"  [done] macro_view  -> {macro_file.relative_to(ROOT)} "
+          f"(report of {view['report_date']}, {age} days before the letter)")
+    print("    - " + ", ".join(f"{t['theme']} {t['direction']}" for t in view["themes"]))
 
     candidates_file = build_candidates_file(metrics_file, client_dir, out_dir, args.date, macro_file)
     candidates = json.loads(candidates_file.read_text(encoding="utf-8"))

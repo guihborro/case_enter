@@ -57,3 +57,9 @@ def numbers_in_text(text: str) -> set[float]:
 def appears_in(value: float, numbers: set[float]) -> bool:
     """True if the value (ignoring its sign) is written in the text."""
     return key(value) in numbers
+
+
+def numbers_not_in(text: str, numbers: set[float]) -> list[str]:
+    """Numbers written in `text` that are not in `numbers` (none of their readings is)."""
+    return [token for token in _NUMBER_TOKEN.findall(text)
+            if not any(appears_in(value, numbers) for value in readings(token))]

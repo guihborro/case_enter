@@ -10,8 +10,9 @@ choosing among allowed suggestions and explaining them, writing the letter).
 Calculations, profile rules, validation and PDF rendering are code. Every number
 in the letter is checked against the computed numbers before the advisor sees it.
 
-> Status: work in progress. Setup, statement to table, month calculation and
-> profile rules are done; the other steps are being implemented one by one.
+> Status: work in progress. Setup, statement to table, month calculation,
+> research view and profile rules are done; the other steps are being
+> implemented one by one.
 
 ## How it works
 
@@ -48,8 +49,8 @@ trust what it read:
   answer and the failed checks, and must re-read only those values. If it fails
   again, the run stops and saves `portfolio_rejected.json`. No letter is better
   than a wrong letter.
-- **Cache.** The answer is reused while the statement, the Rivet project and
-  the schema stay the same; `--refresh` calls the model again.
+- **Cache.** The answer is reused while the statement, this step's Rivet graph
+  and the schema stay the same; `--refresh` calls the model again.
 
 Model choice, measured with `scripts/eval_extraction.py` (10 runs each,
 14/12/2026, against the hand-made golden file `tests/fixtures/albert_statement.json`):
@@ -93,6 +94,46 @@ Albert, 07/04 to 07/05/2025: assets with data (64% of the invested amount)
 +3.02%, against CDI +1.00% and Ibovespa +6.22%; stocks +3.30% (R$ 1,925.97);
 idle cash is 19.3% of equity and missed about R$ 749; 6 alerts.
 
+### Step 3: research view
+
+The XP macro report is read once per month for every client (graph
+`read_macro_view`, gpt-4.1, temperature 0) and saved in
+`output/_monthly/<YYYY-MM>/macro_view.json`. The report used is the latest one
+published on or before the letter's date: for 07/05/2025 that is the report of
+06/02/2025, 90 days earlier, the only one in the case.
+
+The LLM only reads. For six fixed themes (Selic, inflation, activity, the real,
+commodity prices, fiscal risk) it picks a direction from a closed list, writes
+one sentence with the report's numbers and copies a quote as evidence. Code
+does the rest:
+
+- **Checks** (`src/research/macro_checks.py`): the answer fits the schema (a
+  direction must belong to its theme), the date is the report's, each theme
+  appears once, each quote is written in the report (at least 6 words), and
+  each number in a summary is written in the report.
+- **Side column.** The report's first page has a side column (economists'
+  names and titles) that the PDF text mixes into sentences: "Projetamos avanço
+  de 2,0% para / Rodolfo Margato / o PIB de 2025". A quote may leave out
+  stand-alone lines of up to 3 words, never words of the main text.
+- **From themes to assets** is code, in step 4 (`config/research_mapping.yaml`).
+- One correction attempt, then the run stops (`macro_view_rejected.json`);
+  cached like step 1.
+
+Code cannot check whether a quote supports its direction. That is measured
+against the hand-made golden file `tests/fixtures/macro_view_2025-02-06.json`
+with `scripts/eval_macro_view.py` (5 runs each, 14/12/2026):
+
+| Model | Passed on 1st try | Accepted (≤ 2 tries) | Same view as golden |
+|---|---|---|---|
+| gpt-4.1 | 5/5 | 5/5 | 5/5 |
+| gpt-4.1-mini | 5/5 | 5/5 | 4/5 |
+
+gpt-4.1-mini once read "mantivemos nossas projeções em 6,20 ... e 6,40" (the
+forecast did not change) as a stable real, while the forecast itself says the
+real weakens. The view for May 2025: Selic rising, inflation above target,
+activity slowing, real weakening, commodity prices falling, fiscal risk rising.
+About 13 thousand tokens (US$ 0.03) per month for all clients.
+
 ### Step 4: profile rules
 
 Code only (`src/rules/candidates.py`), writing `candidates.json`. The profile
@@ -124,7 +165,10 @@ Albert: R$ 55,329.68 of cash above the band can go to Tesouro Selic, Tesouro
 IPCA+ or a large bank's CDB; the matured CDB must be confirmed; MRFG3 (-16.4%,
 dividends in 3 of 5 years) and HAPV3 (7 years listed, dividends in 2 of 5
 years) are outside R1 and go to review, with no sale suggested; Riza is above
-the private credit and single position caps, so part of it may be moved.
+the private credit and single position caps, so part of it may be moved. With
+the research view, Brave I (credit grade not confirmed, and private credit
+unfavorable while activity slows) moves from review to a possible reduction:
+14 candidates and 3 items to review.
 
 ## Setup
 
@@ -143,9 +187,11 @@ Put the case files in `data/` as described in [data/README.md](data/README.md).
 ```
 python run.py --client albert --date 2025-05-07            # add --refresh to ignore the cache
 python scripts/eval_extraction.py --models gpt-4.1 --runs 5  # measure the extraction
+python scripts/eval_macro_view.py --models gpt-4.1 --runs 5   # measure the research reading
 ```
 
-Outputs go to `output/<client>/<YYYY-MM>/`.
+Outputs go to `output/<client>/<YYYY-MM>/`; the macro view, shared by every
+client, to `output/_monthly/<YYYY-MM>/`.
 
 ## Tests
 
@@ -157,5 +203,7 @@ The tests use no network and no LLM: they check that the golden extraction
 passes, that the mistakes the model really made are caught, the retry and cache
 flow with canned answers, the month calculation with fixed market data
 against the numbers verified by hand, both CVM file formats (before and after
-CVM Resolution 175), and the profile rules on Albert's portfolio (the agreed
-outcomes, limits, and a large drop that never turns into a sale).
+CVM Resolution 175), the macro view checks (quotes and numbers against the
+report, the side column, the latest report before the letter), and the profile
+rules on Albert's portfolio (the agreed outcomes, limits, and a large drop that
+never turns into a sale).

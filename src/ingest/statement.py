@@ -6,8 +6,9 @@ we trust it. If a check fails, the model gets one more attempt with the list of
 failed checks; if it fails again, the run stops and the failures are saved.
 
 The LLM answer is cached in statement_extraction.json and reused while the
-statement, the Rivet project and the schema stay the same. Reruns are free and
-give the same result; --refresh forces a new call.
+statement, its Rivet graph and the schema stay the same. Reruns are free and
+give the same result; --refresh forces a new call. Only this step's graph
+counts: editing another graph of the Rivet project keeps this cache.
 """
 
 import hashlib
@@ -37,7 +38,7 @@ def _sha256(data: bytes) -> str:
 def _cache_key(statement_text: str, project_file: Path) -> dict:
     return {
         "statement_sha256": _sha256(statement_text.encode("utf-8")),
-        "rivet_project_sha256": _sha256(project_file.read_bytes()),
+        "rivet_graph_sha256": rivet.graph_sha256(GRAPH, project_file),
         "schema_sha256": _sha256(json.dumps(response_schema(), sort_keys=True).encode("utf-8")),
     }
 

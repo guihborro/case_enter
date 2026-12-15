@@ -16,7 +16,6 @@ The project file is copied with only the model changed; prompts stay the same.
 
 import argparse
 import json
-import re
 import sys
 import tempfile
 import time
@@ -33,15 +32,6 @@ from src.qa.compare import differences  # noqa: E402
 
 GOLDEN = json.loads((ROOT / "tests/fixtures/albert_statement.json").read_text(encoding="utf-8"))
 TEXT = (ROOT / "data/clients/albert/statement.txt").read_text(encoding="utf-8")
-
-
-def project_with_model(model: str, folder: Path) -> Path:
-    text = rivet.PROJECT_FILE.read_text(encoding="utf-8")
-    text, replaced = re.subn(r"overrideModel: .*", f"overrideModel: {model}", text)
-    assert replaced == 1, "expected exactly one Chat node with overrideModel"
-    path = folder / f"{model}.rivet-project"
-    path.write_text(text, encoding="utf-8")
-    return path
 
 
 def one_run(model: str, project: Path, cache_file: Path) -> dict:
@@ -67,7 +57,7 @@ def main():
 
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
-        jobs = [(m, project_with_model(m, folder), folder / f"{m}_{i}.json")
+        jobs = [(m, rivet.project_with_model("extract_statement", m, folder), folder / f"{m}_{i}.json")
                 for m in args.models for i in range(args.runs)]
         with ThreadPoolExecutor(max_workers=5) as pool:
             results = list(pool.map(lambda job: one_run(*job), jobs))

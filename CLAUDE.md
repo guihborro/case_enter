@@ -30,7 +30,8 @@ Restrições: carta de até 2 páginas, PT-BR, formato carta; data de referênci
 1. Extrato → `portfolio.json`: LLM extrai; código confere as somas, a coerência de cada
    linha e se cada valor está escrito no extrato. Uma correção; se falhar de novo, para.
 2. Cálculo do mês → `metrics.json`: código.
-3. Research → `macro_view.json`: LLM, uma vez por mês para todos os clientes, com trecho de evidência.
+3. Research → `output/_monthly/<AAAA-MM>/macro_view.json`: LLM, uma vez por mês para todos
+   os clientes; direção de lista fechada por tema + citação; código confere citações e números.
 4. Regras do perfil → `candidates.json`: código (`config/`).
 5. Sugestões → `recommendations.json`: LLM escolhe dentro dos candidatos; código valida.
 6. Carta → `letter.json`: LLM escreve; código confere cada número.
@@ -54,7 +55,11 @@ em grafos do Rivet (inglês, com Graph Input/Output), chamados pelo Python via
 - Brave I (FIM CP) conta como renda fixa e crédito. Faixas, tetos e limite mensal são
   hipóteses marcadas no YAML.
 - O relatório da XP é só macro, não recomenda ativos. A tradução tema → classe é nossa,
-  em config, revisável.
+  em config, revisável. O LLM só lê (6 temas, direção de lista fechada, citação literal).
+- Research: o último relatório publicado até a data da carta. Para 07/05/2025 é o de
+  06/02/2025 (90 dias antes), o único do case.
+- A citação pode pular a coluna lateral do PDF (linhas soltas de até 3 palavras: nomes,
+  cargos, "Contato"), nunca palavras do texto. Sem isso, 3 citações fiéis eram rejeitadas.
 - A carta sugere ("vale considerar"); o assessor não gere a carteira (item 6 do aviso
   legal do relatório da XP).
 
@@ -101,8 +106,13 @@ em grafos do Rivet (inglês, com Graph Input/Output), chamados pelo Python via
 2. Cálculo do mês: feito (14/12/2026). Fundos pela cota diária da CVM (CNPJ em
    `config/asset_master.csv`); IPCA só o já publicado na data da carta.
 3. Regras do perfil: feito (14/12/2026). `config/profiles/moderado.yaml` + universo +
-   mapeamento do research; 4 lentes por ativo geram `candidates.json`. Sem `macro_view.json`
-   a lente do research fica "unknown" até o grafo `macro_view` (entrega 4) existir.
+   mapeamento do research; 4 lentes por ativo geram `candidates.json`. Com o research,
+   o Brave passa de "revisar" a "reduzir": 14 candidatos e 3 revisões.
    Revisão de qualidade (14/12/2026): pipeline do zero igual ao anterior; leitura de
    arquivos antigos da CVM e feriado na virada do mês corrigidos.
-4. Grafos Rivet · 5. Validador · 6. PDF · 7. Relatório curto e README.
+4. Grafos Rivet: `read_macro_view` feito (14/12/2026). gpt-4.1: 5/5 aceitos na 1ª e iguais
+   ao gabarito; o mini teve 4/5 (leu "mantivemos as projeções" de câmbio como real
+   estável). ≈13 mil tokens/mês. O prompt diz que a direção é a esperada, não a passada
+   (antes disso o gpt-4.1 marcou commodities "stable" citando a "visão baixista").
+   O cache de cada passo agora depende só do próprio grafo. Faltam `recommend` e `write_letter`.
+5. Validador · 6. PDF · 7. Relatório curto e README.

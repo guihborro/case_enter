@@ -122,6 +122,128 @@ data:
             dataType: object
             id: usage
           visualData: 1580/450/300/8//
+    read_macro_view:
+      metadata:
+        description: >-
+          Reads the monthly macro research report (XP, in Portuguese) and returns
+          the house view on six fixed themes: one direction from a closed list per
+          theme, a one-sentence summary and a quote copied from the report as
+          evidence. Python checks every quote and every number against the report
+          and maps the themes to asset segments with config/research_mapping.yaml.
+          On a second attempt, 'feedback' lists the checks the first answer failed.
+        id: read_macro_view
+        name: read_macro_view
+      nodes:
+        '[in_macro_feedback]:graphInput "Graph Input"':
+          data:
+            dataType: string
+            id: feedback
+            useDefaultValueInput: false
+          outgoingConnections:
+            - data->"Report prompt" prompt_macro/feedback
+          visualData: 0/0/330/9//
+        '[in_report_text]:graphInput "Graph Input"':
+          data:
+            dataType: string
+            id: report_text
+            useDefaultValueInput: false
+          outgoingConnections:
+            - data->"Report prompt" prompt_macro/report_text
+          visualData: 0/250/330/1//
+        '[in_macro_schema]:graphInput "Graph Input"':
+          data:
+            dataType: object
+            id: response_schema
+            useDefaultValueInput: false
+          outgoingConnections:
+            - data->"Read macro view" chat_macro/responseSchema
+          visualData: 0/500/330/2//
+        '[system_macro]:text "Reading rules"':
+          data:
+            text: |-
+              You read a monthly macro research report by XP Investimentos (Brazil, written in Portuguese) and record the house view on a fixed list of themes.
+
+              How the text looks:
+              - It was extracted from a PDF with a narrow side column. Names, job titles and chart labels from that column can appear in the middle of a sentence of the main text.
+              - Tables and charts lose their layout.
+
+              Return exactly one entry for each of the six themes below, with the direction the report expects over the next 12 months. Choose the direction only from the list given for that theme. The direction is what the report expects ahead, not what already happened: a recent move in the other direction does not change it.
+              - selic (Brazil's policy rate): rising, stable or falling, by the path the report expects for the Selic rate from its current level.
+              - inflation (IPCA against the official 3% target, tolerance up to 4.5%): above_target, within_target or below_target, by the report's IPCA projection for the current year.
+              - activity (Brazil's GDP growth): accelerating, stable or slowing, by the report's GDP growth projection for the current year compared with the previous year.
+              - brl (the Brazilian real against the US dollar): strengthening, stable or weakening, by the report's exchange rate projection. More reais per dollar means the real is weakening.
+              - commodity_prices (international commodity prices): rising, stable or falling, by the report's view for these prices. A bearish view ("visão baixista") means falling; a bullish view means rising.
+              - fiscal_risk (concern about Brazil's public debt and fiscal policy): rising, stable or falling.
+
+              Rules:
+              - Use only what the report says. Never use your own knowledge of the economy or of later events.
+              - evidence: copy the one sentence, or part of a sentence, of the report that best supports the direction: at least 6 words, word for word. Leave out any side-column text that interrupts it. Never translate, fix or shorten the words you keep.
+              - summary: one sentence in English with the report's own projections. Every number in it must be written in the report (write 15.50% for the report's 15,50%).
+              - report_date: the publication date at the top of the report, as YYYY-MM-DD.
+          outgoingConnections:
+            - output->"Read macro view" chat_macro/systemPrompt
+          visualData: 420/-150/380/3//
+        '[prompt_macro]:prompt "Report prompt"':
+          data:
+            enableFunctionCall: false
+            promptText: |-
+              Record the house view of the research report below.
+              {{feedback}}
+              <report>
+              {{report_text}}
+              </report>
+            type: user
+            useTypeInput: false
+          outgoingConnections:
+            - output->"Read macro view" chat_macro/prompt
+          visualData: 420/250/330/4//
+        '[chat_macro]:chat "Read macro view"':
+          data:
+            additionalParameters: []
+            cache: false
+            enableFunctionUse: false
+            maxTokens: 3000
+            model: gpt-4.1
+            outputUsage: true
+            overrideModel: ""
+            parallelFunctionCalling: false
+            responseFormat: json_schema
+            responseSchemaName: macro_view
+            stop: ""
+            temperature: 0
+            top_p: 1
+            useAdditionalParametersInput: false
+            useAsGraphPartialOutput: false
+            useFrequencyPenaltyInput: false
+            useMaxTokensInput: false
+            useModelInput: false
+            usePresencePenaltyInput: false
+            useStop: false
+            useStopInput: false
+            useTemperatureInput: false
+            useTopP: false
+            useTopPInput: false
+            useUseTopPInput: false
+            useUserInput: false
+          outgoingConnections:
+            - response->"Parse JSON" json_macro/input
+            - usage->"Graph Output" out_macro_usage/value
+          visualData: 860/250/280/5//
+        '[json_macro]:extractJson "Parse JSON"':
+          data: {}
+          outgoingConnections:
+            - output->"Graph Output" out_macro_view/value
+          visualData: 1220/200/280/6//
+        '[out_macro_view]:graphOutput "Graph Output"':
+          data:
+            dataType: object
+            id: macro_view
+          visualData: 1580/200/300/7//
+        '[out_macro_usage]:graphOutput "Graph Output"':
+          data:
+            dataType: object
+            id: usage
+          visualData: 1580/450/300/8//
   metadata:
     description: >-
       Monthly investment letter for XP middle-market clients (Enter case, v2).
