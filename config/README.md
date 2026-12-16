@@ -46,18 +46,29 @@ statement writes it.
 | `cnpj` | Fund CNPJ in the CVM registry, used to read the daily quotas; empty when not confirmed |
 | `current_ticker` | Ticker the stock trades under today, when it changed |
 | `yahoo_symbol` | Symbol used for prices and dividends on Yahoo Finance |
+| `advisor_note` | In Portuguese, added to the advisor's alert when the month return cannot be computed |
 | `note` | Why a value is what it is |
 
 How the fund CNPJs were found (14/12/2026): search by name in the CVM registry
 (`registro_fundo_classe.zip` and the legacy `cad_fi.csv`, dados.cvm.gov.br),
 choosing the "Advisory" class when the statement says Advisory, and checking
-that the class has daily quotas for April and May 2025. Two funds were not found
-by name and are left without CNPJ: their monthly return is not computed and the
-advisor gets an alert. A guessed CNPJ would put a wrong number in the letter.
+that the class has daily quotas for April and May 2025. A guessed CNPJ would put
+a wrong number in the letter, so a fund whose month cannot be computed gets an
+alert for the advisor instead.
+
+Two funds needed a second search (16/12/2026):
+- **Trend Investback** is registered as TREND INB FIC RF Simples (37.910.132/0001-60):
+  INB stands for Investback, XP's card cashback, which is invested in this fund.
+  It has daily quotas, so its month is computed.
+- **Brave I FIC FIM CP** (35.726.300/0001-37) became BRAVE 90 FIC FIDC, with the
+  same CNPJ, on 05/11/2024. A FIDC reports no daily quota, so its month is not
+  computed and the advisor is told why. The statement still calls it by its old
+  name, one more sign that it is older than the letter date.
 
 Classification choices to review:
-- Brave I is a private credit fund, legally multimarket (FIM CP): it counts in
-  the fixed income and credit band and in the private credit cap. Its credit
+- Brave I is a private credit fund (FIM CP in the statement, FIDC since
+  11/2024): it counts in the fixed income and credit band and in the private
+  credit cap. Its credit
   quality is not confirmed, so R2 is "unconfirmed".
 - Truxt Long Bias is legally a multimarket fund but counts as equity, because
   it holds mostly stocks.
@@ -69,7 +80,10 @@ Classification choices to review:
 
 What may be bought: the eight stocks of the case price file that the client
 does not hold (each still has to pass R1), Tesouro Selic, Tesouro IPCA+ and a
-generic CDB from a large bank. Columns as in the asset master, without the
+generic CDB from a large bank. `tesouro_type` names the Tesouro Direto title:
+the rules pick the bond of that type on sale on the letter's date that matures
+closest to the profile's horizon (`products.bond_horizon_years` in the profile,
+5 years, a HYPOTHESIS), with its rate of the day. Columns as in the asset master, without the
 statement-only ones (CNPJ, ticker change) and without `private_credit`: nothing
 in the universe is private credit. A large bank's CDB is bank credit within the
 FGC guarantee, so it does not count toward the private credit cap (a HYPOTHESIS,
@@ -88,7 +102,8 @@ every client.
 ## letter.yaml
 
 The parts of the letter that are the same for every client, in Portuguese:
-title, greeting, headings, signature and legal notice. Code puts them around
+title, greeting, headings, signature and legal notice, and the subject and
+body of the email that carries the PDF. Code puts them around
 what the LLM writes, so compliance reviews them once. They hold no numbers:
 every number in the letter comes from the fact sheet. The greeting is neutral
 ("Olá, Albert,") because the statement does not say the client's gender.

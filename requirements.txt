@@ -9,6 +9,7 @@ yfinance>=1.0           # Ibovespa and B3 closes for benchmarks and data checks
 jinja2>=3.1             # HTML letter template
 playwright>=1.48        # HTML -> PDF with Chromium; then: python -m playwright install chromium
 pypdf>=5.0              # reads the PDF back: page count, text and numbers checks
+fonttools>=4.50         # measures chart labels in the letter's own font (src/render/fonts.py)
 
 # The case's short report (scripts/build_report.py: docs/report.md -> docs/report.pdf)
 markdown>=3.7

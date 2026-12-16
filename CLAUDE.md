@@ -113,9 +113,14 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
   08/04 a 07/05/2025: +1,003%. Ibovespa 07/04→07/05/2025: +6,22%.
 - Fundos na CVM (classe Advisory quando o extrato diz Advisory): Riza 43.917.493/0001-31,
   Truxt 30.830.162/0001-18, STK 12.282.747/0001-69, Constellation 34.462.109/0001-62,
-  Ibiuna 30.493.349/0001-73. Brave I e Trend Investback não foram achados pelo nome: ficam
-  sem rendimento do mês e com alerta. Mês (cotas CVM): Riza +1,15%; Truxt +9,16%;
-  STK +8,80%; Constellation +11,91%; Ibiuna +0,63%. Ativos com dado (64% do investido): +3,02%.
+  Ibiuna 30.493.349/0001-73, Trend Investback 37.910.132/0001-60 (registrado como TREND INB
+  FIC RF Simples; achado em 16/12/2026). Brave I = 35.726.300/0001-37, que virou BRAVE 90
+  FIC FIDC em 05/11/2024: FIDC não publica cota diária, então fica sem rendimento do mês e
+  o alerta pede ao assessor que confirme com a gestora. Mês (cotas CVM): Riza +1,15%;
+  Truxt +9,16%; STK +8,80%; Constellation +11,91%; Ibiuna +0,63%. Ativos com dado (63,8%
+  do investido): +3,02%, ganho de R$ 5.833,70; HAPV3 responde por 45,6% dele.
+- Tesouro Direto em 07/05/2025 (Tesouro Transparente): IPCA+ 2029 a IPCA + 7,47%;
+  IPCA+ 2035 a 7,34%; Selic 2029 e 2031.
 - IPCA público em 07/05/2025: março, 0,56% no mês e 5,48% em 12 meses (abril saiu em 09/05).
 - Caixa parado: 19,3% do patrimônio; deixou de render ≈ R$ 749 a 100% do CDI no mês.
 - Relatório macro (06/02/2025): PIB 2,0% (2025); IPCA 6,1%; Selic terminal 15,50%;
@@ -167,3 +172,14 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
    Extrato, métricas e direções iguais; o plano variou (CDB 50%, IPCA+ 30%, Ibiuna 20%, contra
    40/40/20 no cache) e passou em tudo. A carta dessa execução disse que a Selic alta beneficia o
    Riza e depois sugeriu reduzi-lo: as conferências não pegam coerência entre cenário e sugestões.
+9. As 3 melhorias sugeridas pelo case (16/12/2026):
+   - Rentabilidade: "de onde veio o resultado" (ganho em R$ e participação de cada ativo,
+     gráfico de barras azul/vermelho na carta); Trend achado na CVM; Brave explicado.
+   - Compra e venda: Tesouro concreto, o título à venda na data mais perto do horizonte do perfil
+     (`products.bond_horizon_years: 5`, hipótese) com a taxa do dia; só na sugestão, a carteira
+     do extrato não muda. CDB segue genérico (não há lista pública de ofertas).
+   - Formatação: fonte aberta dentro da página (DejaVu Sans, 9,5pt; o PDF sai igual em
+     qualquer computador); rótulos dos gráficos medidos com a mesma fonte; "R$" não se separa
+     do valor; e-mail `email.eml` com o PDF anexado e sem destinatário (código, sem LLM).
+   - Coerência: o resumo separa os ativos que o plano reduz, e uma conferência reprova cenário
+     que elogia o que o plano reduz (20 conferências na carta). 132 testes; relatório em 2 páginas.

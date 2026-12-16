@@ -45,13 +45,17 @@ SELL_WORDS = ["vend", "reduz", "zerar", "resgat", "sair d", "desfaz", "se desfaz
 # A sign that doubles or contradicts the word before it. "caiu -16,38%" reads as a
 # double negative (a rise?), "subiu -2%" contradicts itself. "subiu +6,22%" is only
 # redundant, so it passes.
-FALL_WORDS = r"caiu|cai|queda de|recuou|recuo de|perdeu|desvalorizou"
+# The same for an amount: "perda de -R$ 3.023,04".
+FALL_WORDS = r"caiu|cai|queda de|recuou|recuo de|perdeu|perda de|desvalorizou"
 RISE_WORDS = r"subiu|sobe|alta de|avançou|avanço de|valorizou|valorização de|ganho de"
 CONFUSING_SIGN = re.compile(
-    rf"\b(?:(?:{FALL_WORDS})\s+(?:de\s+)?[+\-\u2212]|(?:{RISE_WORDS})\s+(?:de\s+)?[\-\u2212])\s?\d", re.I
+    rf"\b(?:(?:{FALL_WORDS})\s+(?:de\s+)?[+\-\u2212]|(?:{RISE_WORDS})\s+(?:de\s+)?[\-\u2212])\s?(?:R\$\s?)?\d",
+    re.I,
 )
 QUOTE = re.compile(r"[\"“]([^\"“”]{12,}?)[\"”]")
 ELLIPSIS = re.compile(r"\.\.\.|…|\[\.\.\.\]")
+# Words that say a scenario is good for an asset; the scenario must not say them of one the plan reduces.
+FAVOR_WORDS = ["favorec", "favoravel", "benefici", "impulsion", "vantag", "positivo para", "bom para", "ganhar com"]
 MARKUP = re.compile(r"\||\*\*|^#|^\s*[-*•]\s|\n", re.M)
 ENGLISH = {"the", "and", "with", "which", "this", "that", "will", "should", "portfolio's"}
 
@@ -167,6 +171,32 @@ def style_checks(written_sections: dict[str, str], ctx: LetterContext) -> list[C
     ]
 
 
+def coherence_checks(written_sections: dict[str, str], ctx: LetterContext) -> list[Check]:
+    """The scenario does not cheer an asset that the suggestions then ask to reduce.
+
+    A fund can be both CDI-linked (a higher Selic helps it) and private credit
+    (reduced for the profile's cap). Saying the first and then reducing it, with
+    no word on why, reads as a contradiction.
+    """
+    reduced = [m for m in ctx.moves if m.get("action") == "reduce"]
+    cheered = []
+    for sentence in sentences(written_sections.get("scenario", "")):
+        lowered = plain(sentence)
+        if any(w in lowered for w in FAVOR_WORDS):
+            cheered += [
+                f'{m["asset"]}: "{sentence.strip()[:120]}"'
+                for m in reduced
+                if any(plain(a) in lowered for a in m["anchors"])
+            ]
+    return [
+        Check(
+            "the scenario does not favor an asset the plan suggests reducing",
+            not cheered,
+            "; ".join(cheered) or "none",
+        )
+    ]
+
+
 # A comparison fact says its direction in its label ("... acima do CDI"); the
 # sentence that uses its number must not say the opposite.
 OPPOSITE = {
@@ -264,5 +294,5 @@ def check_text(full_text: str, written: str | dict[str, str], ctx: LetterContext
         + people_checks(full_text, ctx)
         + compliance_checks(full_text, ctx)
         + content_checks(written_text, ctx)
-        + (style_checks(sections, ctx) if sections else [])
+        + (style_checks(sections, ctx) + coherence_checks(sections, ctx) if sections else [])
     )

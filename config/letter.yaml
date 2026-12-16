@@ -23,3 +23,16 @@ legal_notice: >-
   garantia de rentabilidade futura. Ações, fundos de investimento e títulos
   públicos não contam com a garantia do FGC. Investimentos têm riscos, inclusive
   de perda do valor aplicado.
+
+# The email that carries the letter (src/render/email_draft.py). No numbers:
+# they are all in the checked PDF. No recipient: the advisor adds it and sends.
+email:
+  subject: "Sua carta mensal de investimentos: {month}"
+  body: |-
+    {greeting}
+
+    Segue em anexo a sua carta mensal de investimentos, com o resultado da sua carteira de {start} a {end}, o que o cenário econômico pode significar para ela e alguns ajustes que vale considerar.
+
+    Se quiser, podemos marcar uma conversa para passar pelos pontos da carta.
+
+    {signoff}

@@ -14,8 +14,8 @@
 }
 
 html {
-  font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  font-size: 10pt;
+  font-family: "Letter Sans", sans-serif;  /* inside the page: src/render/fonts.py */
+  font-size: 9.5pt;  /* DejaVu Sans looks larger than most fonts at the same size */
   line-height: 1.5;
   color: var(--ink);
 }

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 {#- The letter as printed. It lays out letter.json's blocks in their order and
-    with their exact text; it adds no words of its own, only the two charts. -#}
+    with their exact text; it adds no words of its own, only the charts. -#}
 {%- macro figure(fig, layout) %}
   <figure class="{{ layout }}">
     <figcaption>{{ fig.caption }}</figcaption>
@@ -27,8 +27,9 @@
   {%- elif block.type == "heading" %}
   <h2>{{ block.text }}</h2>
   {%- elif block.type == "paragraph" %}
-  {%- if block.figure %}{{ figure(block.figure, "side") }}{% endif %}
-  <p>{{ block.text }}</p>
+  {%- for fig in block.side_figures or [] %}{{ figure(fig, "side") }}{% endfor %}
+  <p>{{ block.text | amounts_whole }}</p>
+  {%- for fig in block.wide_figures or [] %}{{ figure(fig, "wide") }}{% endfor %}
   {%- elif block.type == "table" %}
   <table class="moves">
     <thead>
@@ -40,7 +41,7 @@
       {%- endfor %}
     </tbody>
   </table>
-  {%- if block.figure %}{{ figure(block.figure, "wide") }}{% endif %}
+  {%- for fig in block.wide_figures or [] %}{{ figure(fig, "wide") }}{% endfor %}
   {%- elif block.type == "signoff" %}
   <div class="signoff">
     {%- for line in block.lines %}

@@ -10,7 +10,7 @@ from datetime import date
 
 from src import format_br as br
 from src.letter.letter_schema import Letter
-from src.letter.names import short_name
+from src.letter.names import bond_rate, short_name
 from src.research.macro_schema import MacroView
 
 
@@ -20,11 +20,14 @@ def move_rows(plan: dict) -> list[list[str]]:
     for m in plan["moves"]:
         action = "Reduzir" if m["action"] == "reduce" else "Aplicar"
         share = f"{m['share_pct']}% das aplicações" if m["share_pct"] else ""
-        rows.append([action, short_name(m["asset"]), br.brl(m["amount_brl"]), share])
+        asset = short_name(m["asset"])
+        if m.get("product"):  # a specific bond: its rate on the letter's date, as in the facts
+            asset += f" ({bond_rate(m['product'])})"
+        rows.append([action, asset, br.brl(m["amount_brl"]), share])
     return rows
 
 
-def data_notes(metrics: dict, macro: MacroView | None, hidden: set[str]) -> str:
+def data_notes(metrics: dict, macro: MacroView | None, hidden: set[str], plan: dict | None = None) -> str:
     """How the numbers were made, in one short paragraph."""
     window = metrics["window"]
     start, end = (br.day(date.fromisoformat(window[k])) for k in ("start", "end"))
@@ -37,6 +40,10 @@ def data_notes(metrics: dict, macro: MacroView | None, hidden: set[str]) -> str:
     )
     if missing:
         text += f" Sem cota pública, ficaram fora do rendimento do mês: {', '.join(missing)}."
+    bonds = [m["product"] for m in (plan or {}).get("moves", []) if m.get("product")]
+    if bonds:
+        rate_day = br.day(date.fromisoformat(bonds[0]["rate_date"]))
+        text += f" Taxas dos títulos públicos: Tesouro Direto em {rate_day}, e podem mudar até a aplicação."
     if macro is not None:
         text += (
             " Cenário: relatório Brasil Macro Mensal da XP de "
@@ -81,7 +88,7 @@ def compose(
     blocks += [
         {"type": "paragraph", "text": letter.closing},
         {"type": "signoff", "lines": [line.format(advisor_name=advisor_name) for line in config["signoff"]]},
-        {"type": "notes", "text": data_notes(metrics, macro, hidden)},
+        {"type": "notes", "text": data_notes(metrics, macro, hidden, plan)},
         {"type": "legal", "text": " ".join(config["legal_notice"].split())},
     ]
     return blocks

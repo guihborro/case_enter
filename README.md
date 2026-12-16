@@ -76,16 +76,17 @@ python run.py --client albert --date 2025-05-07
 ```
 Client: albert | reference date: 2025-05-07 | output: output\albert\2025-05
   [done] statement   -> portfolio.json
-  [done] metrics     -> metrics.json (6 alerts for the advisor)
+  [done] metrics     -> metrics.json (5 alerts for the advisor)
     - [review] HAPV3 +76,4% no mês pelo arquivo de preços (de R$ 2,25 para R$ 3,97). Confirmar o preço antes de enviar.
     ...
   [done] macro_view  -> output\_monthly\2025-05\macro_view.json (report of 2025-02-06, 90 days before the letter)
     - selic rising, inflation above_target, activity slowing, brl weakening, commodity_prices falling, fiscal_risk rising
   [done] candidates  -> candidates.json (profile Moderado: 14 candidates, 3 items to review)
   [done] recommend   -> recommendations.json (5 moves: purchases R$ 77.300,00, reductions R$ 22.000,00)
-  [done] letter      -> letter.json (19 checks passed, 732 words; text in letter.txt)
+  [done] letter      -> letter.json (20 checks passed, 801 words; text in letter.txt)
     - check before sending: CDB BANCO C6 CONSIGNADO S.A. - SET/2024 venceu em 05/09/2024 ...
   [done] render      -> letter.pdf (2 pages, 3 checks passed; the page itself in letter.html)
+  [done] email       -> email.eml (PDF attached; the advisor adds the client's address and sends)
 ```
 
 When the LLM answers are already cached, a run takes seconds and costs nothing.
@@ -98,7 +99,7 @@ When the LLM answers are already cached, a run takes seconds and costs nothing.
 | `python scripts/rivet_demo.py --client albert --date 2025-05-07` | Copy the Rivet project with the run's inputs, to run the graphs in the Rivet app (see below) |
 | `python scripts/build_report.py` | Print the short report (`docs/report.md`) to `docs/report.pdf`, failing past 2 pages |
 | `python scripts/eval_letter.py --models gpt-4.1 gpt-4.1-mini --runs 5` | Measure one LLM step across models (also `eval_extraction`, `eval_macro_view`, `eval_recommend`) |
-| `pytest` | Run the 119 tests (no network, no LLM) |
+| `pytest` | Run the 131 tests (no network, no LLM) |
 | `ruff check .` and `ruff format --check .` | Lint and check the formatting |
 
 ### What a run writes
@@ -111,9 +112,10 @@ In `output/<client>/<YYYY-MM>/`:
 | `metrics.json` | Month returns, benchmarks (CDI, IPCA, Ibovespa), allocation, and alerts for the advisor |
 | `candidates.json` | What the profile allows: each possible move with a minimum and maximum in BRL, and the items to review |
 | `recommendations.json` | The plan: moves, amounts, allocation after the moves, and 22 checks |
-| `letter.json` | The letter as blocks, the fact sheet it was written from, its 19 checks, and the advisor's notes |
+| `letter.json` | The letter as blocks, the fact sheet it was written from, its 20 checks, and the advisor's notes |
 | `letter.txt` | The letter as plain text |
-| **`letter.pdf`** | **The letter for the client: A4, at most 2 pages, with two charts** |
+| **`letter.pdf`** | **The letter for the client: A4, at most 2 pages, with three charts** |
+| `email.eml` | The email that carries the letter, PDF attached and no recipient: the advisor opens it (Outlook opens it as a draft), adds the client's address and sends |
 | `letter.html` | The page Chromium printed (open it in a browser to see the layout) |
 | `render.json` | The PDF's pages and its 3 checks |
 | `*_extraction.json`, `*_llm.json` | The LLM cache: the answer and, for every attempt, its tokens and failed checks |
@@ -130,7 +132,7 @@ The research view is the same for every client in a month. It goes to
 flowchart LR
     statement[/"Account statement"/] --> s1
     prices[/"Price file"/] --> s2
-    public[/"Banco Central · CVM · Yahoo"/] --> s2
+    public[/"Banco Central · CVM · Yahoo · Tesouro Direto"/] --> s2
     report[/"XP macro report"/] --> s3
     profile[/"Risk profile rules"/] --> s4
 
@@ -139,7 +141,7 @@ flowchart LR
     s3["3 · Research view<br/>LLM + checks<br/>once a month"] -- macro_view.json --> s4
     s4 -- candidates.json --> s5["5 · Plan<br/>LLM + checks"]
     s5 -- recommendations.json --> s6["6 · Letter<br/>LLM + checks"]
-    s6 -- letter.json --> s7["7 · PDF<br/>code"]
+    s6 -- letter.json --> s7["7 · PDF + email<br/>code"]
 
     classDef llm fill:#fef3c7,stroke:#b45309,color:#000
     classDef code fill:#dbeafe,stroke:#1d4ed8,color:#000
@@ -155,7 +157,7 @@ flowchart LR
 | 4 | Profile rules | Code (suitability is compliance) | — |
 | 5 | Plan | The LLM chooses among the candidates | Choose outside the candidates, or do sums: code computes every amount |
 | 6 | Letter | The LLM writes | Use a number that is not in the fact sheet, or see the client's name and account |
-| 7 | PDF | Code: HTML template, SVG charts, Chromium; then it reads the PDF back and checks it | — |
+| 7 | PDF | Code: HTML template, SVG charts, Chromium; then it reads the PDF back and checks it, and drafts the email | — |
 
 Python runs the pipeline. The four LLM steps are graphs in one Rivet project
 (`rivet/monthly_letter.rivet-project`). Python calls them through
@@ -234,7 +236,7 @@ case_enter/
 │   ├── universe.csv             What may be suggested to buy
 │   ├── research_mapping.yaml    Macro theme + direction -> favorable / unfavorable segments
 │   ├── asset_master.csv         Each holding's class, CNPJ and ticker history
-│   └── letter.yaml              The letter's fixed texts: headings, greeting, signature, legal notice
+│   └── letter.yaml              The letter's fixed texts (headings, greeting, signature, legal notice) and the email's
 ├── rivet/
 │   ├── monthly_letter.rivet-project   The 4 LLM graphs: prompts, model, output schema
 │   └── run_graph.mjs                  Runs one graph with @ironclad/rivet-node
@@ -245,7 +247,7 @@ case_enter/
 │   ├── format_br.py        Numbers, money and dates written the Brazilian way
 │   ├── llm/                rivet.py (bridge to Node) · checked_call.py (call, check, correct, stop) · evaluation.py
 │   ├── qa/                 check.py (Check) · numbers.py (numbers in a text) · text.py (normalize) · compare.py (vs golden)
-│   ├── market/             public_data.py: Banco Central, CVM and Yahoo, cached in data/external/
+│   ├── market/             public_data.py: Banco Central, CVM, Yahoo and Tesouro Direto, cached in data/external/
 │   ├── ingest/             Step 1: statement_schema.py · statement_checks.py · statement.py
 │   ├── metrics/            Step 2: window.py · market_data.py · month.py
 │   ├── research/           Step 3: macro_schema.py · macro_checks.py · macro_view.py
@@ -253,9 +255,10 @@ case_enter/
 │   ├── recommend/          Step 5: plan_schema.py · plan_checks.py · plan.py
 │   ├── letter/             Step 6: letter_schema.py · facts.py · names.py · brief.py · compose.py
 │   │                               · letter_checks.py · letter.py
-│   └── render/             Step 7: charts.py (SVG) · html.py · pdf.py (print and check) · templates/
+│   └── render/             Step 7: charts.py (SVG) · fonts.py (the letter's own font) · html.py
+│                                   · pdf.py (print and check) · email_draft.py · templates/
 ├── scripts/                eval_*.py: measure each LLM step across models · build_report.py · rivet_demo.py
-├── tests/                  119 tests; fixtures/ holds the hand-made golden files
+├── tests/                  131 tests; fixtures/ holds the hand-made golden files
 ├── docs/
 │   ├── pipeline.md          Each step in detail, with its measurements
 │   └── report.md            The case's short report (report.css, report.pdf)
@@ -345,7 +348,7 @@ details, and what reading the answers taught the checks, are in
 ## Tests and code quality
 
 ```powershell
-pytest                    # 119 tests, a few seconds
+pytest                    # 131 tests, a few seconds
 ruff check .              # lint: errors, likely bugs, imports, docstrings
 ruff format --check .     # formatting
 ```
@@ -377,7 +380,7 @@ Lint and test settings are in `pyproject.toml`.
   the advisor and are never fixed silently. The checks found that the
   statement's prices are really from April 2024, and that the price file mixes
   years for HAPV3.
-- **Public data** (Banco Central, CVM, Yahoo Finance) is downloaded once and
+- **Public data** (Banco Central, CVM, Yahoo Finance, Tesouro Direto rates) is downloaded once and
   cached in `data/external/`, which is not versioned.
 
 ## Status
@@ -387,3 +390,4 @@ Lint and test settings are in `pyproject.toml`.
 | 1-6: statement, metrics, research view, profile rules, plan, letter | Done, measured and tested |
 | 7: PDF (HTML template, SVG charts, Chromium, at most 2 pages) | Done and tested |
 | Short report (2 pages) | Done: [docs/report.md](docs/report.md) |
+| The case's three suggested improvements | Done: where the month's result came from (a chart per asset), Tesouro bonds named with the day's rate, the scenario never praising what the plan reduces, the letter's own font, and the email draft |

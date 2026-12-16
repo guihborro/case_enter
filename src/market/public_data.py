@@ -5,6 +5,8 @@ Sources (all official or the usual public source):
     and IPCA over 12 months (13522).
   - Yahoo Finance (yfinance): Ibovespa daily closes (^BVSP).
   - CVM open data: daily quota of every fund (inf_diario_fi_YYYYMM.zip).
+  - Tesouro Transparente: the buy rate of each Tesouro Direto bond, every day
+    (PrecoTaxaTesouroDireto.csv).
 
 The cache makes reruns fast, works offline and keeps the numbers of a letter
 stable: delete data/external/ to download again.
@@ -25,6 +27,10 @@ HEADERS = {"User-Agent": "monthly-letter-poc/1.0"}
 SGS_CDI_DAILY = 12
 SGS_IPCA_MONTH = 433
 SGS_IPCA_12M = 13522
+TESOURO_RATES_URL = (
+    "https://www.tesourotransparente.gov.br/ckan/dataset/df56aa42-484a-4a59-8184-7676580c81e3/"
+    "resource/796d2059-14e9-44e3-80c9-2d9e30b405c1/download/PrecoTaxaTesouroDireto.csv"
+)
 
 
 def _download(url: str, timeout: int = 120) -> bytes:
@@ -112,4 +118,31 @@ def yahoo_stock_facts(symbol: str) -> dict:
         }
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(facts, indent=1), encoding="utf-8")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def tesouro_offers(day: date) -> list[dict]:
+    """Every Tesouro Direto bond on sale on a day, with its maturity and buy rate (% a year).
+
+    The official file holds the whole history (every bond, every day); only the
+    day asked for is kept in the cache. A bond with no buy rate that day was not
+    on sale, so it is left out.
+    """
+    path = CACHE / "tesouro" / f"offers_{day}.json"
+    if not path.exists():
+        text = _download(TESOURO_RATES_URL, timeout=300).decode("latin-1")
+        wanted = f"{day:%d/%m/%Y}"
+        offers = [
+            {
+                "type": row["Tipo Titulo"],
+                "maturity": "-".join(reversed(row["Data Vencimento"].split("/"))),  # dd/mm/yyyy -> ISO
+                "buy_rate_pct": float(row["Taxa Compra Manha"].replace(",", ".")),
+            }
+            for row in csv.DictReader(io.StringIO(text), delimiter=";")
+            if row["Data Base"] == wanted and float(row["Taxa Compra Manha"].replace(",", ".") or 0) > 0
+        ]
+        if not offers:
+            raise RuntimeError(f"Tesouro Transparente has no bond on sale on {wanted}")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(offers, indent=1), encoding="utf-8")
     return json.loads(path.read_text(encoding="utf-8"))

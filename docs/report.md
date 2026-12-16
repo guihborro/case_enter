@@ -1,11 +1,11 @@
 # Monthly investment letter, v2: short report
 
-<p class="subtitle">Enter AI Deployment case · XP middle-market clients · letter date 07/05/2025 · prepared by Guilherme, December 2026</p>
+<p class="subtitle">Enter AI Deployment case · XP middle-market clients · letter date 07/05/2025 · Guilherme, December 2026</p>
 
 **In one line.** v1 asked an LLM to write the whole letter from summaries of the
 inputs, so nothing in it could be trusted. v2 gives the LLM only the work that
 needs language, computes every number in code, and checks every answer before
-the advisor sees it. Albert's v2 letter passes 22 checks: 19 on its text and 3 on
+the advisor sees it. Albert's v2 letter passes 23 checks: 20 on its text and 3 on
 its PDF. v1's letter fails the text checks.
 
 ## 1. Issues found in v1
@@ -55,12 +55,12 @@ an issue above, and each choice of model was measured.
 | Step | Who does it | Why this split |
 |---|---|---|
 | 1 · Statement to table | LLM reads; code reconciles (50 checks) | The PDF text lost its layout, so reading it is language. The sums are not. |
-| 2 · Month metrics | Code, with public data (CVM, Banco Central, Yahoo) | Returns, CDI, IPCA and Ibovespa must be exact and sourced |
+| 2 · Month metrics | Code, with public data (CVM, Banco Central, Yahoo) | Returns, CDI, IPCA, Ibovespa and each asset's share of the result must be exact and sourced |
 | 3 · Research view | LLM, once a month: closed list of directions + literal quote | Code checks every quote and number against the report |
-| 4 · Profile rules | Code, with rules written once in YAML | Suitability is compliance: the same answer for every moderate client |
+| 4 · Profile rules | Code, with rules written once in YAML; Tesouro bonds at the day's rate | Suitability is compliance: the same answer for every moderate client |
 | 5 · Plan | LLM chooses among the candidates code allows (22 checks) | Judgment goes to the LLM; limits and amounts go to code |
-| 6 · Letter | LLM writes from a fact sheet (19 checks) | Each number is formatted by code and must sit next to a word that names it |
-| 7 · PDF | Code: HTML template, two SVG charts, Chromium (3 checks) | Professional layout, at most two pages, read back and checked |
+| 6 · Letter | LLM writes from a fact sheet (20 checks) | Each number is formatted by code and must sit next to a word that names it |
+| 7 · PDF | Code: HTML, its own font, 3 SVG charts, Chromium (3 checks) | At most two pages on any computer, read back and checked; an email draft carries it |
 
 - **Check, retry once, fail closed.** Every LLM step follows the same pattern:
     call, check in code, one retry showing the failed checks, then stop. No
@@ -75,6 +75,9 @@ an issue above, and each choice of model was measured.
     statement's prices are from April 2024, and that the price file mixes years
     for HAPV3, which explains 46% of the month's gain. The letter uses the case
     data, and the advisor is asked to confirm before sending.
+- **Reading letters teaches the checks.** A letter said a higher Selic helps
+    Riza, then suggested reducing it (over the private-credit cap). A check now
+    rejects a scenario that praises what the plan reduces.
 - **Models chosen by measurement**, against hand-made golden files with 5–10
     runs each. gpt-4.1 won all four steps. gpt-4.1-mini failed the plan in 5 of
     5 runs, and in 4 of 5 letters it did not compare the month with the CDI.
@@ -82,22 +85,23 @@ an issue above, and each choice of model was measured.
     - Prompts live in Rivet graphs: versioned, in English, at temperature 0,
         with a JSON schema.
     - Python handles data, rules, checks and the PDF.
-    - Answers are cached by inputs and graph, so a rerun costs nothing.
-      Even at temperature 0 the model can vary: a fresh run split the same
-      R$ 77,300 as 50/30/20 instead of 40/40/20. Each variant must pass the
-      same checks, and the advisor gets one letter, not a moving target.
+    - Answers are cached by inputs and graph: a rerun costs nothing, and as the
+        model varies even at temperature 0 (R$ 77,300 split 40/40/20 in one run,
+        50/30/20 in another), the advisor gets one checked letter.
 
 **Result for Albert.**
 
 - **The month:** +3.02% on the assets with public data, against the CDI's
-    1.00%; stocks +3.30% against the Ibovespa's +6.22%.
+    1.00%; stocks +3.30% against the Ibovespa's +6.22%. HAPV3 brought 45.6% of
+    the gain and MRFG3 lost R$ 3,023, shown in a chart of every asset.
 - **The plan:** reduce Riza and Brave by R$ 11,000 each, and invest R$ 77,300
-    (CDB 40%, Tesouro IPCA+ 40%, Ibiuna 20%). Idle cash goes from 19.3% to 5.0%,
-    the top of its band, and the other asset classes end inside theirs.
+    (CDB 40%, Tesouro IPCA+ 2029 at IPCA + 7.47% 30%, Ibiuna 30%). Idle cash
+    goes from 19.3% to 5.0%, the top of its band, and the other asset classes
+    end inside theirs.
 - **The two stocks outside the profile** (MRFG3, HAPV3) become "let's talk",
     never "sell".
 - **Cost:** about US$ 0.06 per letter, plus US$ 0.03 a month for the research
-    view, shared by all clients. The project has 119 automated tests.
+    view, shared by all clients. The project has 132 automated tests.
 
 ## 3. Rollout and impact
 
@@ -123,16 +127,14 @@ an issue above, and each choice of model was measured.
 - **Real data.** Use XP positions and official monthly returns through an API
     instead of a PDF statement, a complete fund register and corporate actions.
     This removes most of today's alerts.
-- **Real recommendations.** Use XP research's actual product lists and model
-    portfolios, and add the other profiles (conservative, aggressive) as YAML
-    files reviewed by compliance.
+- **Real recommendations.** Tesouro bonds are already named with the day's
+    rate; CDBs and funds need XP's product shelf and model portfolios. Add the
+    other profiles (conservative, aggressive) as YAML reviewed by compliance.
 - **Advisor screen.** Show the letter and its alerts, with approve, edit and
     send buttons. The advisors' edits feed the evaluation.
-- **Evaluation at scale.**
-    - A golden set of 30–50 clients covering edge cases (a negative month, no
-        stocks, nothing to adjust), run on every prompt or model change.
-    - Blind ratings by advisors, and an LLM judge for tone calibrated against
-        those ratings.
+- **Evaluation at scale.** A golden set of 30–50 clients with edge cases (a
+    negative month, no stocks, nothing to adjust) on every prompt or model
+    change; blind ratings by advisors, and an LLM judge for tone tuned to them.
 - **Operations.** A batch runner with retries and rate limits, an audit log for
     every letter, an LGPD review of what leaves XP, and a cheaper model wherever
     it measures equal.

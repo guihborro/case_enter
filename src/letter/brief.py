@@ -12,8 +12,13 @@ from src.letter.names import short_name
 from src.research.macro_schema import MacroView
 
 
-def scenario(candidates: dict, macro: MacroView | None, hidden: set[str]) -> list[dict]:
-    """Each theme of the macro view, with what it means for this portfolio (config/research_mapping.yaml)."""
+def scenario(candidates: dict, macro: MacroView | None, hidden: set[str], reduced: set[str]) -> list[dict]:
+    """Each theme of the macro view, with what it means for this portfolio (config/research_mapping.yaml).
+
+    The holdings the plan reduces are listed apart: a theme may favor one of them
+    (Riza is CDI-linked) while the plan reduces it for another reason (the private
+    credit cap), and the letter must not say the first without the second.
+    """
     if macro is None:
         return []
     rules = {r["id"]: r for r in candidates["research"].get("active_rules", [])}
@@ -22,11 +27,16 @@ def scenario(candidates: dict, macro: MacroView | None, hidden: set[str]) -> lis
         if h["asset"] in hidden:
             continue
         for rule_id in h["lenses"]["research"].get("rules", []):
-            affected.setdefault(rule_id, []).append(short_name(h["asset"]))
+            affected.setdefault(rule_id, []).append(h["asset"])
     themes = []
     for t in macro.themes:
         effects = [
-            {"why": r["why"], "effect": r["effects"], "holdings": affected.get(r["id"], [])}
+            {
+                "why": r["why"],
+                "effect": r["effects"],
+                "holdings": [short_name(a) for a in affected.get(r["id"], []) if a not in reduced],
+                "holdings_the_plan_reduces": [short_name(a) for a in affected.get(r["id"], []) if a in reduced],
+            }
             for r in rules.values()
             if r["when"]["theme"] == t.theme
         ]
@@ -75,7 +85,9 @@ def brief(
                 "why": "não encontramos a cota diária pública destes fundos",
             },
         },
-        "scenario": scenario(candidates, macro, hidden),
+        "scenario": scenario(
+            candidates, macro, hidden, reduced={m["asset"] for m in plan["moves"] if m["action"] == "reduce"}
+        ),
         "plan": {
             "summary": plan["summary"],
             "moves": [

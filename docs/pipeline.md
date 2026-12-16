@@ -71,6 +71,13 @@ cached in `data/external/` (`src/market/public_data.py`).
   figure for funds). Funds are found by CNPJ in `config/asset_master.csv`, written
   once and reviewed (see `config/README.md`). A fund without a confirmed CNPJ
   gets no return and an alert: a guessed CNPJ would put a wrong number in the letter.
+  A second search (16/12/2026) found Trend Investback (registered as TREND INB).
+  Brave I's CNPJ became a FIDC in 11/2024, and a FIDC publishes no daily quota,
+  so its alert tells the advisor to ask the manager (`advisor_note` in the
+  asset master).
+- **Where the result came from:** each asset's gain or loss in reais, and its
+  share of the month's gain (`contribution_pct`). It feeds the letter's chart
+  of every asset and the sentence on the largest contributors.
 - **Benchmarks:** CDI for the same window (Banco Central), Ibovespa for the same
   window (Yahoo Finance), and the latest IPCA **already published** on the
   reference date. The Banco Central series is indexed by reference month, so on
@@ -83,9 +90,10 @@ cached in `data/external/` (`src/market/public_data.py`).
   a stock moving 30% or more in a month, a price that differs between statement
   and price file, a fund without CNPJ or quota, a ticker that changed.
 
-Albert, 07/04 to 07/05/2025: assets with data (64% of the invested amount)
+Albert, 07/04 to 07/05/2025: assets with data (63.8% of the invested amount)
 +3.02%, against CDI +1.00% and Ibovespa +6.22%; stocks +3.30% (R$ 1,925.97);
-idle cash is 19.3% of equity and missed about R$ 749; 6 alerts.
+HAPV3 brought 45.6% of the gain (R$ 2,660.84) and MRFG3 took R$ 3,023.04;
+idle cash is 19.3% of equity and missed about R$ 749; 5 alerts.
 
 ## Step 3: research view
 
@@ -163,6 +171,16 @@ the research view, Brave I (credit grade not confirmed, and private credit
 unfavorable while activity slows) moves from review to a possible reduction:
 14 candidates and 3 items to review.
 
+**Named bonds.** A Tesouro candidate is the actual bond on sale on the letter's
+date (the daily rates file of Tesouro Transparente), the one maturing closest
+to the profile's horizon (`products.bond_horizon_years`, 5, a HYPOTHESIS: a
+shorter bond moves less in price, which suits "prefere uma certa
+estabilidade"). For 07/05/2025: Tesouro IPCA+ 2029 at IPCA + 7.47% a year and
+Tesouro Selic 2031. The bond, its maturity and its rate go to the plan and to
+the letter as facts. Only the suggestions name a product: the client's
+holdings stay as the statement says. The CDB stays generic, since there is no
+public list of CDB offers.
+
 ## Step 5: suggestions
 
 Code has already decided what is allowed (the candidates, each with a minimum
@@ -199,9 +217,10 @@ numbers in the text. gpt-4.1 uses about 3,600 tokens (US$ 0.01) per client.
 
 Albert's plan: reduce Riza and Brave by R$ 11,000 each (what can be reinvested
 this month: more would only add to idle cash), and put R$ 77,300 into a large
-bank's CDB (40%), Tesouro IPCA+ (40%) and Ibiuna (20%). Cash goes from 19.3% to
-5.0% of equity, fixed income from 54.2% to 64.5% and multimarket from 3.0% to
-7.0%, all inside their bands.
+bank's CDB (40%), Tesouro IPCA+ 2029 (30%) and Ibiuna (30%). Cash goes from
+19.3% to 5.0% of equity, fixed income from 54.2% to 62.5% and multimarket from
+3.0% to 9.0%, all inside their bands. The split varies between runs (40/40/20
+before the bonds were named); every variant passes the same checks.
 
 ## Step 6: the letter
 
@@ -214,7 +233,9 @@ The LLM writes; code decides what may be said and checks every word.
 - **What the LLM sees** (graph `write_letter`, gpt-4.1, temperature 0): the fact
   sheet, the macro view with what each theme means for this portfolio, the
   plan, and the holdings to talk about with their reason in Portuguese
-  (`src/letter/brief.py`). It does not see the client's name, account or
+  (`src/letter/brief.py`). In each theme, the holdings the plan reduces are
+  listed apart (`holdings_the_plan_reduces`): a higher Selic helps Riza, which
+  is CDI-linked, but the plan reduces it for the private credit cap. It does not see the client's name, account or
   statement, nor the matured CDB, which the advisor must confirm before any
   letter mentions it.
 - **What it writes**: five short paragraphs, the three parts the case asks for
@@ -231,8 +252,9 @@ The LLM writes; code decides what may be said and checks every word.
   else; the legal notice; no promise of returns; no sale suggested for a holding
   to talk about (a fall asks for a talk, never a sale); no word about the
   matured CDB; only known tickers; every move and talk point present; quotes
-  copied exactly from the report; plain paragraphs; Portuguese; at most 550
-  words written by the LLM.
+  copied exactly from the report; plain paragraphs; no sign that doubles a fall
+  ("perda de -R$"); the scenario does not say a theme favors a holding the
+  plan reduces; Portuguese; at most 550 words written by the LLM.
 - **The v1 letter fails** these checks: numbers that are not in the data (3,5%,
   17,4%, Selic at 9%), "Prezado João" for a client called Albert, no legal
   notice, the matured C6 CDB, and none of the moves the profile asks for.
@@ -256,23 +278,37 @@ letter. Before the eval, reading letters found what the checks then learned:
 for the funds without quota, a markdown table inside a paragraph, and
 "MRFG3 is not a consolidated company" (it has 18 years on B3: what fails is the
 regularity of its dividends, so the reason now says which part of R1 failed).
+A clean-clone run (15/12/2026) found the last one: "a Selic alta favorece o
+Riza", and then a suggestion to reduce Riza. Both are true (it is CDI-linked,
+and above the private credit cap), but together they read as a contradiction,
+so the brief and a check now keep them apart.
 
 ## Step 7: the PDF
 
-Code only (`src/render/`), writing `letter.pdf`, `letter.html` and
-`render.json`. It reads `letter.json`, the letter that passed step 6, and adds
+Code only (`src/render/`), writing `letter.pdf`, `letter.html`,
+`render.json` and `email.eml`. It reads `letter.json`, the letter that passed step 6, and adds
 no words of its own.
 
 - **Template** (`templates/letter.html.j2`, `letter.css`): it lays out the
   blocks of `letter.json` in their order and with their exact text, on A4
   with the margins in the stylesheet (`@page`). The text is escaped, so
-  nothing in a letter can become markup.
-- **Two charts** (`charts.py`), drawn as SVG by our own code: no chart
+  nothing in a letter can become markup, and an amount never breaks between
+  "R$" and its number.
+- **Its own font** (`fonts.py`): DejaVu Sans, a free font, goes inside the
+  page. A letter printed with a font the computer lacks gets other widths, and
+  one that fits in two pages on Windows could need three on a Mac. The charts
+  measure their labels with the same font file, so no label runs past a
+  chart's edge (a test checks every label).
+- **Three charts** (`charts.py`), drawn as SVG by our own code: no chart
   library, and the labels stay real text in the letter's font.
   - *Rendimento do mês*, beside "Como foi o mês": the client's investments
     against the CDI and the client's stocks against the Ibovespa. The client's
     bars are blue and the benchmarks gray, with the value at the tip of each
     bar. The IPCA is left out: the published IPCA is from another month.
+  - *De onde veio o resultado do mês*, under "Como foi o mês": one bar per
+    asset with its gain or loss in reais, largest gain on top; gains in blue
+    to the right, losses in red to the left (a diverging pair that passed the
+    palette validator).
   - *Alocação*, under the table of moves: each asset class today (light
     blue) and after the moves (dark blue), with an arrow for the direction,
     over the profile's band (gray).
@@ -295,5 +331,11 @@ no words of its own.
   `render_rejected.json`, and the run stops. The tests print a letter that is
   too long, on purpose, and expect exactly this.
 
-Albert's letter: 2 pages (the second about half full, which leaves room for a
-longer month), 3 checks passed.
+- **The email** (`email_draft.py`), once the PDF passed: the subject and the
+  body are fixed texts in `config/letter.yaml` with the letter's greeting and
+  signature and the month's dates, and the PDF is attached. No number in the
+  body, so nothing escapes the checks, and no recipient: the advisor adds the
+  client's address and sends.
+
+Albert's letter: 2 pages (about a fifth of the second is free), 3 checks
+passed; the suggestions table shows "Tesouro IPCA+ 2029 (IPCA + 7,47% ao ano)".

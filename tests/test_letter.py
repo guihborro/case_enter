@@ -69,7 +69,7 @@ def good_letter() -> dict:
         "month": (
             f"Neste mês, os investimentos da sua carteira com dados públicos renderam {V['month_return']}, "
             f"um ganho de {V['month_pnl']}. Esse cálculo cobre {V['month_coverage']} do total investido: "
-            "não encontramos a cota diária pública de Brave I e Trend Investback. "
+            "não encontramos a cota diária pública de Brave I. "
             f"A diferença para o CDI, que rendeu {V['cdi']}, foi de {V['month_vs_cdi']}. "
             f"As ações renderam {V['stocks_return']}, contra {V['ibovespa']} do Ibovespa. "
             f"MRFG3 caiu {V['return_MRFG3'].lstrip('-')}. O saldo parado em conta é de {V['cash']}, "
@@ -82,8 +82,8 @@ def good_letter() -> dict:
         ),
         "suggestions": (
             f"Vale considerar reduzir Riza Lotus Plus em {amount('Riza')} e Brave I em {amount('Brave')}. "
-            f"Sugerimos avaliar aplicar {amount('Tesouro Selic')} em Tesouro Selic, "
-            f"{amount('Tesouro IPCA+')} em Tesouro IPCA+ e {amount('Ibiuna')} em Ibiuna Hedge ST. "
+            f"Sugerimos avaliar aplicar {amount('Tesouro Selic')} em Tesouro Selic 2031, "
+            f"{amount('Tesouro IPCA+')} em Tesouro IPCA+ 2029 e {amount('Ibiuna')} em Ibiuna Hedge ST. "
             f"Assim, o saldo em conta passaria a {V['after_cash']} do patrimônio."
         ),
         "talk_points": (
@@ -147,6 +147,20 @@ def test_talk_points_say_which_part_of_the_stock_rule_failed():
     assert points["MRFG3"][0] == "caiu 16,38% no mês"
     assert any("dividendos" in w for w in points["MRFG3"]) and not any("bolsa há menos" in w for w in points["MRFG3"])
     assert any("bolsa há menos" in w for w in points["HAPV3"]) and any("dividendos" in w for w in points["HAPV3"])
+
+
+def test_the_brief_lists_apart_the_holdings_the_plan_reduces():
+    themes = brief(CTX, METRICS, CANDIDATES, PLAN, MACRO, PROFILE)["scenario"]
+    selic = next(e for t in themes if t["theme"] == "selic" for e in t["for_this_portfolio"])
+    assert "Riza Lotus Plus" in selic["holdings_the_plan_reduces"] and "Riza Lotus Plus" not in selic["holdings"]
+
+
+def test_a_scenario_that_favors_an_asset_the_plan_reduces_is_caught():
+    answer = good_letter()
+    answer["scenario"] += " Isso favorece fundos atrelados ao CDI, como Riza Lotus Plus."
+    assert failed(answer) == ["the scenario does not favor an asset the plan suggests reducing"]
+    answer["scenario"] = answer["scenario"].replace("Isso favorece", "Os juros altos pesam sobre")
+    assert failed(answer) == []
 
 
 def test_brief_has_no_client_data_and_no_matured_bond():
@@ -265,6 +279,10 @@ def test_a_sign_that_doubles_a_fall_is_caught_and_a_redundant_rise_passes():
         "no sign that doubles or contradicts a fall or rise ('caiu -16,38%')"
     ]
     assert failed(added("month", f"O Ibovespa subiu {V['ibovespa']}.")) == []
+    assert failed(added("month", f"MRFG3 teve perda de {V['pnl_MRFG3']}.")) == [
+        "no sign that doubles or contradicts a fall or rise ('caiu -16,38%')"
+    ]
+    assert failed(added("month", f"MRFG3 teve perda de {V['pnl_MRFG3'].lstrip('-')}.")) == []
 
 
 def test_quotes_must_be_the_reports_words():

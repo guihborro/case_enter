@@ -6,7 +6,7 @@
 }
 
 html {
-  font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  font-family: "Letter Sans", sans-serif;  /* the letter's own font, inside the page (src/render/fonts.py) */
   font-size: 8.9pt;
   line-height: 1.38;
   color: #191919;

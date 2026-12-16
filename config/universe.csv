@@ -1,12 +1,12 @@
-name,kind,asset_class,sub_class,segments,credit_grade,yahoo_symbol,description
-Tesouro Selic,bond,fixed_income,postfixed,postfixed,sovereign,,Federal government bond that pays the Selic rate; daily liquidity
-Tesouro IPCA+,bond,fixed_income,inflation,inflation_linked,sovereign,,Federal government bond that pays IPCA plus a fixed rate
-CDB de banco grande,bond,fixed_income,postfixed,postfixed,investment_grade,,CDB paying a % of the CDI from a large bank (national rating AAA); within the FGC limit
-GGBR4,stock,equity,stock,commodities;exporters,,GGBR4.SA,Gerdau (steel)
-ABEV3,stock,equity,stock,consumer_staples,,ABEV3.SA,Ambev (beverages)
-PETR4,stock,equity,stock,commodities;exporters,,PETR4.SA,Petrobras (oil and gas)
-VALE3,stock,equity,stock,commodities;exporters,,VALE3.SA,Vale (mining)
-ITUB4,stock,equity,stock,banks,,ITUB4.SA,Itaú Unibanco (bank)
-WEGE3,stock,equity,stock,exporters,,WEGE3.SA,WEG (electrical equipment; about half of revenue abroad)
-B3SA3,stock,equity,stock,financial_services,,B3SA3.SA,B3 (stock exchange)
-BBAS3,stock,equity,stock,banks,,BBAS3.SA,Banco do Brasil (bank)
+name,kind,asset_class,sub_class,segments,credit_grade,yahoo_symbol,tesouro_type,description
+Tesouro Selic,bond,fixed_income,postfixed,postfixed,sovereign,,Tesouro Selic,Federal government bond that pays the Selic rate; daily liquidity
+Tesouro IPCA+,bond,fixed_income,inflation,inflation_linked,sovereign,,Tesouro IPCA+,Federal government bond that pays IPCA plus a fixed rate
+CDB de banco grande,bond,fixed_income,postfixed,postfixed,investment_grade,,,CDB paying a % of the CDI from a large bank (national rating AAA); within the FGC limit
+GGBR4,stock,equity,stock,commodities;exporters,,GGBR4.SA,,Gerdau (steel)
+ABEV3,stock,equity,stock,consumer_staples,,ABEV3.SA,,Ambev (beverages)
+PETR4,stock,equity,stock,commodities;exporters,,PETR4.SA,,Petrobras (oil and gas)
+VALE3,stock,equity,stock,commodities;exporters,,VALE3.SA,,Vale (mining)
+ITUB4,stock,equity,stock,banks,,ITUB4.SA,,Itaú Unibanco (bank)
+WEGE3,stock,equity,stock,exporters,,WEGE3.SA,,WEG (electrical equipment; about half of revenue abroad)
+B3SA3,stock,equity,stock,financial_services,,B3SA3.SA,,B3 (stock exchange)
+BBAS3,stock,equity,stock,banks,,BBAS3.SA,,Banco do Brasil (bank)

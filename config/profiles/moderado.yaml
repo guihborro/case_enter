@@ -54,6 +54,13 @@ movement:
   monthly_turnover_max_pct: 20   # total suggested purchases in one letter, in % of equity. HYPOTHESIS
   min_ticket_brl: 1000           # below this a suggestion is not worth the client's attention
 
+# Which government bond to suggest. "Manter um horizonte de investimento de médio a longo
+# prazo": read as about 5 years (HYPOTHESIS). Among the bonds of the suggested type on sale
+# on the letter's date, the one maturing closest to it; a shorter bond also moves less in
+# price before it matures, which suits a client who "prefere uma certa estabilidade".
+products:
+  bond_horizon_years: 5
+
 # R5. A big monthly drop asks for a review, never for an automatic sale.
 alerts:
   monthly_drop_review_pct: 15

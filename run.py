@@ -23,6 +23,7 @@ from src.metrics.month import build_metrics
 from src.paths import CLIENTS_DIR, MARKET_DIR, ROOT, client_output_dir, monthly_output_dir
 from src.qa.check import ChecksFailed
 from src.recommend.plan import build_recommendations
+from src.render.email_draft import build_email
 from src.render.pdf import build_pdf
 from src.research.macro_schema import MacroView
 from src.research.macro_view import build_macro_view
@@ -36,7 +37,7 @@ STEPS = [
     ("candidates", "candidates.json", "code applies the risk profile rules"),
     ("recommend", "recommendations.json", "LLM picks within the candidates; code validates"),
     ("letter", "letter.json", "LLM writes the letter; code checks every number"),
-    ("render", "letter.pdf", "code renders the HTML template to PDF (max 2 pages)"),
+    ("render", "letter.pdf", "code renders the HTML template to PDF (max 2 pages) and drafts the email"),
 ]
 LLM_STEPS = ["statement", "macro_view", "recommend", "letter"]
 
@@ -105,6 +106,9 @@ def run_pipeline(args: argparse.Namespace) -> None:
 
     render_file = build_pdf(out_dir)
     report_render(read_json(render_file))
+
+    email_file = build_email(out_dir)
+    print(f"  [done] email       -> {email_file.name} (PDF attached; the advisor adds the client's address and sends)")
 
 
 # ---------- what each step prints ----------

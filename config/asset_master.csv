@@ -1,13 +1,13 @@
-statement_name,kind,asset_class,sub_class,segments,private_credit,credit_grade,cnpj,current_ticker,yahoo_symbol,note
-LREN3,stock,equity,stock,retail,no,,,LREN3,LREN3.SA,Lojas Renner
-MRFG3,stock,equity,stock,exporters,no,,,MRFG3,MBRF3.SA,Marfrig; Yahoo keeps its price history under MBRF3.SA
-ARZZ3,stock,equity,stock,retail,no,,,AZZA3,AZZA3.SA,Arezzo&Co merged with Grupo Soma in 2024 and now trades as AZZA3
-HAPV3,stock,equity,stock,healthcare,no,,,HAPV3,HAPV3.SA,Hapvida; 15:1 reverse split on 2025-06-06 (after the reference date)
-Riza Lotus Plus Advisory FIC FIRF REF DI CP,fund,fixed_income,postfixed,postfixed;private_credit,yes,investment_grade,43.917.493/0001-31,,,CVM: RIZA LOTUS PLUS ADVISORY FI FINANCEIRO EM COTAS DE FUNDOS DE INVESTIMENTO RENDA FIXA; ANBIMA class Renda Fixa Duração Livre Grau de Investimento
-Brave I FIC FIM CP,fund,fixed_income,credit,private_credit,yes,,,,,Private credit fund (legally multimarket CP); not found by name in the CVM registry (current or legacy): CNPJ and credit quality to be confirmed by the advisor
-Trend Investback FIC FIRF Simples,fund,fixed_income,postfixed,postfixed,no,investment_grade,,,,"RF Simples: by rule at least 95% in government or low-risk bonds; not found by name in the CVM registry, may have been renamed (TREND INB?) but not confirmed"
-Truxt Long Bias Advisory FIC FIM,fund,equity,long_biased,equities,no,,30.830.162/0001-18,,,Legally a multimarket fund; long-biased equity in practice
-STK Long Biased FIC FIA,fund,equity,long_biased,equities,no,,12.282.747/0001-69,,,
-Constellation Institucional Advisory FIC FIA,fund,equity,equity_fund,equities,no,,34.462.109/0001-62,,,
-Ibiuna Hedge ST Advisory FIC FIM,fund,multimarket,macro,multimarket,no,,30.493.349/0001-73,,,
-CDB BANCO C6 CONSIGNADO S.A. - SET/2024,bond,fixed_income,inflation,inflation_linked,no,,,,,Bank CDB (FGC coverage); IPCA + 5.45%; issuer rating not checked
+statement_name,kind,asset_class,sub_class,segments,private_credit,credit_grade,cnpj,current_ticker,yahoo_symbol,advisor_note,note
+LREN3,stock,equity,stock,retail,no,,,LREN3,LREN3.SA,,Lojas Renner
+MRFG3,stock,equity,stock,exporters,no,,,MRFG3,MBRF3.SA,,Marfrig; Yahoo keeps its price history under MBRF3.SA
+ARZZ3,stock,equity,stock,retail,no,,,AZZA3,AZZA3.SA,,Arezzo&Co merged with Grupo Soma in 2024 and now trades as AZZA3
+HAPV3,stock,equity,stock,healthcare,no,,,HAPV3,HAPV3.SA,,Hapvida; 15:1 reverse split on 2025-06-06 (after the reference date)
+Riza Lotus Plus Advisory FIC FIRF REF DI CP,fund,fixed_income,postfixed,postfixed;private_credit,yes,investment_grade,43.917.493/0001-31,,,,CVM: RIZA LOTUS PLUS ADVISORY FI FINANCEIRO EM COTAS DE FUNDOS DE INVESTIMENTO RENDA FIXA; ANBIMA class Renda Fixa Duração Livre Grau de Investimento
+Brave I FIC FIM CP,fund,fixed_income,credit,private_credit,yes,,35.726.300/0001-37,,,"Desde 05/11/2024 esse CNPJ é do Brave 90 FIC FIDC, e FIDC não publica cota diária na CVM. Confirmar com a gestora o rendimento do mês e o que o cliente tem hoje.","CVM registry: the FI 'Brave I FIC FIM CP' (CNPJ 35.726.300/0001-37, BTG administrator) was converted on 2024-11-05 into BRAVE 90 FIC FIDC with the same CNPJ. FIDCs report no daily quota, so the month return cannot be computed. Credit quality not confirmed"
+Trend Investback FIC FIRF Simples,fund,fixed_income,postfixed,postfixed,no,investment_grade,37.910.132/0001-60,,,,"CVM: TREND INB FIC RENDA FIXA SIMPLES RL (XP administrator). INB stands for Investback, XP's card cashback that is invested in this fund; the Rico version is TREND INB RICO (45.088.717/0001-75). RF Simples: by rule at least 95% in government or low-risk bonds"
+Truxt Long Bias Advisory FIC FIM,fund,equity,long_biased,equities,no,,30.830.162/0001-18,,,,Legally a multimarket fund; long-biased equity in practice
+STK Long Biased FIC FIA,fund,equity,long_biased,equities,no,,12.282.747/0001-69,,,,
+Constellation Institucional Advisory FIC FIA,fund,equity,equity_fund,equities,no,,34.462.109/0001-62,,,,
+Ibiuna Hedge ST Advisory FIC FIM,fund,multimarket,macro,multimarket,no,,30.493.349/0001-73,,,,
+CDB BANCO C6 CONSIGNADO S.A. - SET/2024,bond,fixed_income,inflation,inflation_linked,no,,,,,,Bank CDB (FGC coverage); IPCA + 5.45%; issuer rating not checked

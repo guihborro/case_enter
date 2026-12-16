@@ -31,9 +31,12 @@ def business_days(start: date, end: date) -> list[date]:
     return days
 
 
+BRAVE_CNPJ = "35.726.300/0001-37"  # a FIDC since 11/2024: no daily quota at the CVM, as in the real data
+
+
 def fake_market(fund_growth: float = 1.01) -> MarketData:
     days = business_days(date(2025, 3, 28), REFERENCE)
-    cnpjs = {row["cnpj"] for row in MASTER.values() if row["cnpj"]}
+    cnpjs = {row["cnpj"] for row in MASTER.values() if row["cnpj"]} - {BRAVE_CNPJ}
     return MarketData(
         stock_prices=PRICES,
         fund_quotas={cnpj: {date(2025, 4, 7): 100.0, REFERENCE: 100.0 * fund_growth} for cnpj in cnpjs},
@@ -107,26 +110,36 @@ def test_idle_cash_cost_uses_the_cdi_of_the_window(metrics):
 def test_data_problems_become_alerts_not_fixes(metrics):
     codes = sorted(a["code"] for a in metrics["alerts"])
     assert codes == [
-        "fund_without_cnpj",
-        "fund_without_cnpj",
+        "fund_quota_missing",
         "large_monthly_move",
         "matured_bond",
         "stale_statement_quote",
         "ticker_changed",
     ]
     without = {p["name"] for p in metrics["month"]["all_with_data"]["without_return"]}
-    assert without == {
-        "Brave I FIC FIM CP",
-        "Trend Investback FIC FIRF Simples",
-        "CDB BANCO C6 CONSIGNADO S.A. - SET/2024",
-    }
+    assert without == {"Brave I FIC FIM CP", "CDB BANCO C6 CONSIGNADO S.A. - SET/2024"}
+
+
+def test_a_fund_without_daily_quota_tells_the_advisor_why(metrics):
+    brave = next(a for a in metrics["alerts"] if a["code"] == "fund_quota_missing")
+    assert brave["assets"] == ["Brave I FIC FIM CP"] and "FIDC" in brave["message"]
+
+
+def test_contributions_split_the_month_gain(metrics):
+    shares = [p["contribution_pct"] for p in metrics["positions"] if "contribution_pct" in p]
+    assert len(shares) == metrics["month"]["all_with_data"]["assets"]
+    assert sum(shares) == pytest.approx(100, abs=0.01)
+    hapv3 = next(p for p in metrics["positions"] if p["name"] == "HAPV3")
+    assert hapv3["contribution_pct"] == pytest.approx(
+        100 * hapv3["month_pnl"] / metrics["month"]["all_with_data"]["pnl"], abs=0.001
+    )
 
 
 def test_missing_quota_is_an_alert():
     market = fake_market()
     market.fund_quotas = {cnpj: {} for cnpj in market.fund_quotas}
     metrics = compute_metrics(STATEMENT, MASTER, market, REFERENCE)
-    assert sum(a["code"] == "fund_quota_missing" for a in metrics["alerts"]) == 5
+    assert sum(a["code"] == "fund_quota_missing" for a in metrics["alerts"]) == 7
 
 
 def test_brazilian_formats():

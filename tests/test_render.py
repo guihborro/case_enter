@@ -5,10 +5,12 @@ last two tests print with Chromium (no network); they are skipped if
 Playwright's browser is not installed (python -m playwright install chromium).
 """
 
+import email
 import html
 import json
 import re
 from dataclasses import asdict
+from email import policy
 from pathlib import Path
 
 import pytest
@@ -18,8 +20,18 @@ from src import format_br as br
 from src.letter.compose import compose, plain_text
 from src.letter.letter_schema import Letter
 from src.qa.numbers import numbers_in_text, numbers_not_in
-from src.render.charts import allocation_chart, month_returns_chart, percent
-from src.render.html import figures, letter_html, place_figures
+from src.render.charts import (
+    FONT_SIZE,
+    RED,
+    allocation_chart,
+    contribution_chart,
+    money,
+    month_returns_chart,
+    percent,
+)
+from src.render.email_draft import build_email
+from src.render.fonts import font_faces, text_width
+from src.render.html import amounts_whole, contribution_rows, figures, letter_html, place_figures
 from src.render.pdf import RenderRejected, build_pdf, printed_pieces, render_checks
 from tests.test_letter import CONFIG, CTX, HIDDEN, MACRO, METRICS, PLAN, V, good_letter
 from tests.test_month import REFERENCE
@@ -54,6 +66,25 @@ def test_percent_reads_a_fact_back():
     assert percent("+3,02%") == 3.02
     assert percent("-16,38%") == -16.38
     assert percent("1.234,5%") == 1234.5
+
+
+def test_money_reads_a_fact_back():
+    assert money("R$ 2.660,84") == 2660.84
+    assert money("-R$ 3.023,04") == -3023.04
+
+
+def test_contribution_chart_puts_the_largest_gain_on_top_and_losses_in_red():
+    rows = [("MRFG3", "-R$ 3.023,04"), ("HAPV3", "R$ 2.660,84"), ("LREN3", "R$ 2.282,38")]
+    svg = contribution_chart(rows)
+    names = re.findall(r'x="0\.0"[^>]*>([^<]+)</text>', svg)
+    assert names == ["HAPV3", "LREN3", "MRFG3"]
+    assert f'fill="{RED}"' in svg and 'text-anchor="end" dominant-baseline="central">-R$ 3.023,04</text>' in svg
+    assert contribution_chart(rows[:1]) is None
+
+
+def test_contribution_rows_come_from_the_fact_sheet():
+    rows = contribution_rows(letter_json()["facts"])
+    assert ("HAPV3", V["pnl_HAPV3"]) in rows and len(rows) >= 2
 
 
 def test_return_chart_labels_are_the_facts():
@@ -91,24 +122,53 @@ def test_no_plan_no_allocation_chart():
 
 def test_every_number_in_the_charts_is_a_fact():
     facts = numbers_in_text(" ".join(V.values()))
-    for svg in (month_returns_chart(V), allocation_chart(V, ALLOCATION)):
+    contributions = contribution_chart(contribution_rows(letter_json()["facts"]))
+    for svg in (month_returns_chart(V), allocation_chart(V, ALLOCATION), contributions):
         assert numbers_not_in(svg_text(svg), facts) == []
+
+
+def label_spans(svg: str) -> list[tuple[str, float, float]]:
+    """(label, left, right) of each text in the SVG, measured in the page's font."""
+    spans = []
+    for x, weight, anchor, label in re.findall(
+        r'<text x="([\d.\-]+)"[^>]*font-weight="(\d+)" text-anchor="(\w+)"[^>]*>([^<]+)</text>', svg
+    ):
+        width = text_width(html.unescape(label), FONT_SIZE, bold=int(weight) > 500)
+        left = float(x) - (width if anchor == "end" else 0)
+        spans.append((label, left, left + width))
+    return spans
+
+
+def test_every_chart_label_fits_inside_its_chart():
+    wide = {**V, "ibovespa": "+16,22%", "month_return": "-12,34%"}  # longer labels than Albert's
+    contributions = contribution_chart(contribution_rows(letter_json()["facts"]))
+    for svg in (month_returns_chart(V), month_returns_chart(wide), allocation_chart(V, ALLOCATION), contributions):
+        width = float(re.search(r'width="([\d.]+)"', svg).group(1))
+        outside = [label for label, left, right in label_spans(svg) if left < 0 or right > width]
+        assert outside == []
+
+
+def test_the_font_is_inside_the_page_and_bold_is_wider():
+    assert font_faces().count("@font-face") == 2 and "base64," in font_faces()
+    assert text_width("+6,22%", 10.5, bold=True) > text_width("+6,22%", 10.5) > 30
 
 
 # ---------- HTML ----------
 
 
 def test_each_figure_goes_to_its_section():
-    placed = place_figures(letter_json()["blocks"], figures(V, ALLOCATION), CONFIG["headings"])
-    with_figure = [(i, b) for i, b in enumerate(placed) if "figure" in b]
-    assert [b["type"] for _, b in with_figure] == ["paragraph", "table"]
-    first, _ = with_figure[0]
-    assert placed[first - 1] == {"type": "heading", "text": CONFIG["headings"]["month"]}
+    letter = letter_json()
+    placed = place_figures(letter["blocks"], figures(letter["facts"], ALLOCATION), CONFIG["headings"])
+    side = [i for i, b in enumerate(placed) if b.get("side_figures")]
+    wide = [b["type"] for b in placed if b.get("wide_figures")]
+    assert len(side) == 1 and wide == ["paragraph", "table"]
+    assert placed[side[0] - 1] == {"type": "heading", "text": CONFIG["headings"]["month"]}
+    assert placed[side[0]]["wide_figures"][0]["caption"].startswith("De onde veio o resultado")
 
 
 def test_the_page_shows_every_piece_of_the_letter():
     letter = letter_json()
-    page = html.unescape(letter_html(letter, ALLOCATION, CONFIG["headings"]))
+    page = html.unescape(letter_html(letter, ALLOCATION, CONFIG["headings"])).replace("\u00a0", " ")
     for piece in printed_pieces(letter["blocks"]):
         assert piece in page
 
@@ -174,3 +234,28 @@ def test_a_letter_too_long_for_two_pages_is_rejected(tmp_path):
     assert [c.name for c in rejected.value.failures] == ["at most 2 pages"]
     assert not (tmp_path / "letter.pdf").exists()
     assert (tmp_path / "letter_rejected.pdf").exists() and (tmp_path / "render_rejected.json").exists()
+
+
+def test_an_amount_never_breaks_after_the_currency_sign():
+    assert amounts_whole("um ganho de R$ 5.833,70") == "um ganho de R$\u00a05.833,70"
+    assert "R$\u00a0" in letter_html(letter_json(), ALLOCATION, CONFIG["headings"])
+
+
+# ---------- email ----------
+
+
+def test_the_email_carries_the_checked_pdf_and_no_number(tmp_path: Path):
+    letter = {**letter_json(), "reference_date": str(REFERENCE)}
+    (tmp_path / "letter.json").write_text(json.dumps(letter, ensure_ascii=False), encoding="utf-8")
+    (tmp_path / "metrics.json").write_text(json.dumps({"window": METRICS["window"]}), encoding="utf-8")
+    (tmp_path / "letter.pdf").write_bytes(b"%PDF-1.7 the checked letter")
+
+    message = email.message_from_bytes(build_email(tmp_path).read_bytes(), policy=policy.default)
+    assert message["Subject"] == "Sua carta mensal de investimentos: maio de 2025"
+    assert message["To"] is None and message["X-Unsent"] == "1"  # the advisor adds the client and sends
+    body = message.get_body(("plain",)).get_content()
+    assert body.startswith(f"Olá, {CTX.client_first_name},") and CTX.advisor_name in body
+    assert "de 07/04/2025 a 07/05/2025" in body and "R$" not in body and "%" not in body
+    (attachment,) = message.iter_attachments()
+    assert attachment.get_filename() == "carta_mensal_2025-05.pdf"
+    assert attachment.get_content() == b"%PDF-1.7 the checked letter"

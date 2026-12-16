@@ -15,7 +15,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import date
 
 from src import format_br as br
-from src.letter.names import anchors_for, short_name
+from src.letter.names import anchors_for, bond_rate, short_name
 from src.research.macro_schema import MacroView
 
 PORTFOLIO = ["carteira", "investimentos", "aplicações", "patrimônio", "investido", "ativos"]
@@ -84,7 +84,7 @@ class LetterContext:
     client_first_name: str
     advisor_name: str
     facts: list[Fact]
-    moves: list[dict] = field(default_factory=list)  # {"asset", "anchors"}: must be in the text
+    moves: list[dict] = field(default_factory=list)  # {"asset", "anchors", "action"}: must be in the text
     talk_points: list[dict] = field(default_factory=list)  # {"asset", "anchors"}: never suggest selling
     hidden: list[dict] = field(default_factory=list)  # {"asset", "anchors"}: must not be mentioned
     known_tickers: set[str] = field(default_factory=set)
@@ -244,6 +244,32 @@ def _position_facts(metrics: dict, master: dict) -> list[Fact]:
     ]
 
 
+def _contribution_facts(metrics: dict, master: dict) -> list[Fact]:
+    """Where the month's result came from: each asset's gain or loss in reais, and the largest one's share."""
+    with_pnl = [p for p in metrics["positions"] if p.get("month_pnl") is not None]
+    facts = [
+        Fact(
+            f"pnl_{p['name']}",
+            f"{short_name(p['name'])}: {'ganho' if p['month_pnl'] >= 0 else 'perda'} no mês, em reais",
+            br.brl(p["month_pnl"]),
+            anchors_for(p["name"], master.get(p["name"])),
+        )
+        for p in sorted(with_pnl, key=lambda p: p["month_pnl"], reverse=True)
+    ]
+    shares = [p for p in with_pnl if p.get("contribution_pct") is not None]
+    if shares:
+        top = max(shares, key=lambda p: p["contribution_pct"])
+        facts.append(
+            Fact(
+                f"contribution_{top['name']}",
+                f"{short_name(top['name'])}: parte do ganho do mês dos investimentos com dado público",
+                br.pct(top["contribution_pct"], 1),
+                anchors_for(top["name"], master.get(top["name"])),
+            )
+        )
+    return facts
+
+
 def _plan_facts(plan: dict, master: dict) -> list[Fact]:
     """Each suggested amount (computed by code), the totals and the allocation after the plan."""
     facts = []
@@ -262,6 +288,23 @@ def _plan_facts(plan: dict, master: dict) -> list[Fact]:
                     anchors,
                 )
             )
+        if m.get("product"):  # a specific government bond: its rate on the letter's date and its maturity
+            product = m["product"]
+            rate_day = br.day(date.fromisoformat(product["rate_date"]))
+            facts += [
+                Fact(
+                    f"rate_{m['candidate_id']}",
+                    f"{name}: taxa de compra no Tesouro Direto em {rate_day}",
+                    bond_rate(product),
+                    anchors + ["taxa"],
+                ),
+                Fact(
+                    f"maturity_{m['candidate_id']}",
+                    f"{name}: data de vencimento",
+                    br.day(date.fromisoformat(product["maturity"])),
+                    [],
+                ),
+            ]
     totals = plan["totals"]
     if totals["purchases_brl"]:
         facts.append(
@@ -320,6 +363,7 @@ def build_facts(metrics: dict, plan: dict, macro: MacroView | None, master: dict
         + _benchmark_facts(metrics)
         + _allocation_facts(metrics)
         + _position_facts(metrics, master)
+        + _contribution_facts(metrics, master)
         + _plan_facts(plan, master)
         + _scenario_facts(macro)
     )
@@ -390,7 +434,11 @@ def build_context(
         advisor_name=statement["advisor_name"],
         facts=build_facts(metrics, plan, macro, master),
         moves=[
-            {"asset": short_name(m["asset"]), "anchors": anchors_for(m["asset"], master.get(m["asset"]))}
+            {
+                "asset": short_name(m["asset"]),
+                "anchors": anchors_for(m["asset"], master.get(m["asset"])),
+                "action": m["action"],
+            }
             for m in plan["moves"]
         ],
         talk_points=[{"asset": short_name(a), "anchors": anchors_for(a, master.get(a))} for a in sorted(reviewed)],

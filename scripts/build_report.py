@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # run as a script 
 import markdown  # noqa: E402
 
 from src.paths import ROOT  # noqa: E402
+from src.render.fonts import font_faces  # noqa: E402
 from src.render.pdf import print_pdf, read_pdf  # noqa: E402
 
 SOURCE = ROOT / "docs" / "report.md"
@@ -34,7 +35,8 @@ def report_html(text: str, css: str) -> str:
 
 def main() -> None:
     """Print the report and check its length."""
-    html = report_html(SOURCE.read_text(encoding="utf-8"), STYLE.read_text(encoding="utf-8"))
+    css = font_faces() + "\n" + STYLE.read_text(encoding="utf-8")  # the same font on any computer
+    html = report_html(SOURCE.read_text(encoding="utf-8"), css)
     print_pdf(html, OUTPUT)
     pages, _ = read_pdf(OUTPUT)
     print(f"{OUTPUT.relative_to(ROOT)}: {pages} pages")

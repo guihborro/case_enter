@@ -13,7 +13,7 @@ from pydantic import ValidationError
 from src.config import client_profile_name, load_asset_master, load_profile
 from src.metrics.month import compute_metrics
 from src.research.macro_schema import MacroView
-from src.rules.candidates import build_candidates, stock_suitability
+from src.rules.candidates import bond_product, build_candidates, stock_suitability
 from tests.test_month import MASTER, REFERENCE, STATEMENT, fake_market
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,9 +42,35 @@ def fake_facts(symbol: str) -> dict:
     return STOCK_FACTS.get(symbol, facts("2000-01-03", [2020, 2021, 2022, 2023, 2024]))
 
 
+# Part of what Tesouro Transparente showed on sale on 07/05/2025.
+BOND_OFFERS = [
+    {"type": "Tesouro IPCA+", "maturity": "2029-05-15", "buy_rate_pct": 7.47},
+    {"type": "Tesouro IPCA+", "maturity": "2035-05-15", "buy_rate_pct": 7.34},
+    {"type": "Tesouro Selic", "maturity": "2029-03-01", "buy_rate_pct": 0.11},
+    {"type": "Tesouro Selic", "maturity": "2031-03-01", "buy_rate_pct": 0.12},
+]
+
+
+def fake_offers(day: date) -> list[dict]:
+    return BOND_OFFERS
+
+
 def run(macro=None, metrics=None):
     metrics = metrics or compute_metrics(STATEMENT, MASTER, fake_market(), REFERENCE)
-    return build_candidates(metrics, FULL_MASTER, UNIVERSE, PROFILE, MAPPING, macro, REFERENCE, fake_facts)
+    return build_candidates(metrics, FULL_MASTER, UNIVERSE, PROFILE, MAPPING, macro, REFERENCE, fake_facts, fake_offers)
+
+
+def test_a_government_bond_is_the_one_closest_to_the_profile_horizon():
+    bond = bond_product("Tesouro IPCA+", BOND_OFFERS, REFERENCE, 5)
+    assert bond["name"] == "Tesouro IPCA+ 2029"  # 4 years from 2025; 2035 is 10
+    assert (bond["rate_index"], bond["buy_rate_pct"], bond["rate_date"]) == ("IPCA", 7.47, "2025-05-07")
+    assert bond_product("Tesouro Prefixado", BOND_OFFERS, REFERENCE, 5) is None
+
+
+def test_the_plan_sees_the_bond_maturity_and_rate():
+    ipca = next(c for c in run(MACRO)["candidates"] if c["asset"].startswith("Tesouro IPCA+"))
+    assert ipca["asset"] == "Tesouro IPCA+ 2029" and ipca["product"]["buy_rate_pct"] == 7.47
+    assert ipca["description"].endswith("buy rate on 2025-05-07: IPCA + 7.47% a year")
 
 
 def holding(result, name):
@@ -74,7 +100,7 @@ def test_albert_meets_the_agreed_outcomes():
     result = run()
     # 1. Cash above the 5% band can go to government bonds.
     assert result["limits"]["deployable_cash_brl"] == pytest.approx(55329.68)
-    selic = next(c for c in result["candidates"] if c["asset"] == "Tesouro Selic")
+    selic = next(c for c in result["candidates"] if c["asset"] == "Tesouro Selic 2031")
     assert selic["action"] == "buy" and selic["max_brl"] >= result["limits"]["deployable_cash_brl"]
     # 2. The matured CDB must be confirmed.
     reviews = {r["asset"]: r for r in result["reviews"]}

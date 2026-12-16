@@ -23,3 +23,14 @@ def pct(value: float, decimals: int = 2, signed: bool = False) -> str:
 def day(value: date) -> str:
     """date(2025, 5, 7) -> '07/05/2025'"""
     return value.strftime("%d/%m/%Y")
+
+
+MONTHS = [
+    "janeiro", "fevereiro", "março", "abril", "maio", "junho",
+    "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+]  # fmt: skip
+
+
+def month_year(value: date) -> str:
+    """date(2025, 5, 7) -> 'maio de 2025'"""
+    return f"{MONTHS[value.month - 1]} de {value.year}"

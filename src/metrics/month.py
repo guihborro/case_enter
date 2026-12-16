@@ -192,7 +192,7 @@ def _fund(p: Fund, master_row: dict | None, market: MarketData, window: Window, 
                 "review",
                 [p.name],
                 f"{p.name}: cota da CVM não encontrada no início ou no fim do mês "
-                f"(CNPJ {cnpj}). Rendimento do mês não calculado.",
+                f"(CNPJ {cnpj}). Rendimento do mês não calculado. {master_row.get('advisor_note', '')}".strip(),
             )
         )
         return {"cnpj": cnpj, "return_source": None, "return_note": "CVM quota missing"}
@@ -336,6 +336,11 @@ def compute_metrics(s: Statement, master: dict, market: MarketData, reference: d
     if covered is None:
         raise ValueError("No asset has a month return: check the price file and the asset master")
     covered["share_of_invested_pct"] = _pp(covered["value"] / s.total_invested)
+    # Where the month's gain came from: each asset's gain over the gain of everything with data.
+    # Only for a month with a gain; a share of a loss reads backwards.
+    for r in positions:
+        if r.get("month_pnl") is not None and covered["pnl"] > 0:
+            r["contribution_pct"] = _pp(r["month_pnl"] / covered["pnl"])
     covered["without_return"] = [
         {"name": r["name"], "value": r["value"], "reason": r["return_note"]}
         for r in positions

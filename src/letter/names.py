@@ -20,6 +20,12 @@ def short_name(name: str) -> str:
     return " ".join(words) or name
 
 
+def bond_rate(product: dict) -> str:
+    """How the letter writes a bond's rate: 'IPCA + 7,47% ao ano', 'Selic + 0,12% ao ano'."""
+    rate = f"{product['buy_rate_pct']:.2f}".replace(".", ",") + "% ao ano"
+    return f"{product['rate_index']} + {rate}" if product.get("rate_index") else rate
+
+
 def anchors_for(name: str, master_row: dict | None = None) -> list[str]:
     """Words that name an asset in a sentence.
 

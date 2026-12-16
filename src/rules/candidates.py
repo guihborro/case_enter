@@ -26,6 +26,8 @@ from src.research.macro_schema import MacroView
 
 CLASSES = ["fixed_income", "multimarket", "equity"]
 StockFacts = Callable[[str], dict]  # Yahoo symbol -> first trade and dividend dates (tests pass fixed ones)
+BondOffers = Callable[[date], list[dict]]  # day -> Tesouro Direto bonds on sale (tests pass fixed ones)
+RATE_INDEX = {"Tesouro IPCA+": "IPCA", "Tesouro Selic": "Selic"}  # what the bond pays on top of its rate
 
 
 # ---------- small helpers ----------
@@ -232,6 +234,34 @@ def decide(position: dict, lenses: dict, bands: dict) -> tuple[str, list[str], f
     return "hold", [], 0.0
 
 
+def bond_product(tesouro_type: str, offers: list[dict], reference: date, horizon_years: int) -> dict | None:
+    """The bond of one Tesouro type, on sale on the letter's date, that matures closest to the profile's horizon.
+
+    Example: "Tesouro IPCA+" with a 5-year horizon on 07/05/2025 -> Tesouro IPCA+ 2029,
+    at IPCA + 7,47% a year. None when no bond of that type was on sale.
+    """
+    same_type = [o for o in offers if o["type"] == tesouro_type]
+    if not same_type:
+        return None
+    target = date(reference.year + horizon_years, reference.month, min(reference.day, 28))
+    best = min(same_type, key=lambda o: abs((date.fromisoformat(o["maturity"]) - target).days))
+    return {
+        "name": f"{tesouro_type} {best['maturity'][:4]}",
+        "maturity": best["maturity"],
+        "rate_index": RATE_INDEX.get(tesouro_type),
+        "buy_rate_pct": best["buy_rate_pct"],
+        "rate_date": reference.isoformat(),
+        "source": "Tesouro Transparente: Tesouro Direto buy rates",
+    }
+
+
+def _product_description(product: dict) -> str:
+    """The bond's maturity and rate, for the plan's LLM: '; matures 2029-05-15; buy rate on ...: IPCA + 7.47%'."""
+    rate = f"{product['buy_rate_pct']}% a year"
+    rate = f"{product['rate_index']} + {rate}" if product["rate_index"] else rate
+    return f"; matures {product['maturity']}; buy rate on {product['rate_date']}: {rate}"
+
+
 def _candidate(
     action: str,
     name: str,
@@ -242,6 +272,7 @@ def _candidate(
     research: str,
     movement: dict,
     description: str = "",
+    product: dict | None = None,
 ) -> dict | None:
     """One allowed move with its BRL range, or None when the maximum is below the minimum ticket."""
     max_brl = _money(max_brl)
@@ -257,6 +288,7 @@ def _candidate(
         "reasons": reasons,
         "research": research,
         "description": description,
+        "product": product,  # a specific bond with its rate (Tesouro), or None
     }
 
 
@@ -269,6 +301,7 @@ def build_candidates(
     macro: MacroView | None,
     reference: date,
     facts_source: StockFacts = public_data.yahoo_stock_facts,
+    bond_offers: BondOffers = public_data.tesouro_offers,
 ) -> dict:
     """Apply the four lenses to every holding and to the buy universe: what candidates.json holds.
 
@@ -279,6 +312,7 @@ def build_candidates(
         macro: the month's macro view, or None (the research lens is then skipped).
         reference: the letter's date.
         facts_source: where R1's stock facts come from (tests pass fixed ones).
+        bond_offers: the Tesouro Direto bonds on sale on a day (tests pass fixed ones).
 
     Returns:
         Bands, limits, every holding with its lenses and decision, the candidates
@@ -345,17 +379,23 @@ def build_candidates(
     cash_band = profile["bands"]["cash"][1]
     deployable_cash = max(0.0, metrics["totals"]["cash"] - cash_band / 100 * equity)
     universe_rows = []
+    offers = bond_offers(reference) if any(item.get("tesouro_type") for item in universe) else []
     for item in universe:
         fit = suitability(item, item["kind"], profile, reference, facts_source)
         research = research_view(_segments(item), active_rules, research_used)
+        # A government bond becomes a specific one: maturity and rate on the letter's date.
+        product = None
+        if item.get("tesouro_type"):
+            product = bond_product(item["tesouro_type"], offers, reference, profile["products"]["bond_horizon_years"])
         universe_rows.append(
             {
-                "asset": item["name"],
+                "asset": product["name"] if product else item["name"],
                 "kind": item["kind"],
                 "asset_class": item["asset_class"],
                 "suitability": fit,
                 "research": research,
-                "description": item["description"],
+                "description": item["description"] + (_product_description(product) if product else ""),
+                "product": product,
             }
         )
 
@@ -381,6 +421,7 @@ def build_candidates(
                 option["research"]["result"],
                 movement,
                 option["description"],
+                option["product"],
             )
             if candidate:
                 candidates.append(candidate)

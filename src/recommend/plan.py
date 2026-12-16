@@ -36,6 +36,7 @@ MOVE_FIELDS = (
     "reasons",
     "research",
     "description",
+    "product",
 )
 
 
