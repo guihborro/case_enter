@@ -107,3 +107,13 @@ body of the email that carries the PDF. Code puts them around
 what the LLM writes, so compliance reviews them once. They hold no numbers:
 every number in the letter comes from the fact sheet. The greeting is neutral
 ("Olá, Albert,") because the statement does not say the client's gender.
+
+## Not here: advisor.yaml
+
+The files above hold rules for every client, reviewed once. The advisor's
+decisions are about one letter, so they live next to it, in
+`output/<client>/<YYYY-MM>/advisor.yaml`, and git does not keep them: they
+carry client data. They can narrow what these rules allow (leave a candidate
+out, keep a holding the profile would reduce), never widen it, and every check
+runs again. The keys and what each one changes are in the README ("The
+advisor's loop") and in `docs/pipeline.md`, step 9.

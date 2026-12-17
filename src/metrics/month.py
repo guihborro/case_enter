@@ -58,6 +58,12 @@ def _alert(code: str, severity: str, assets: list[str], message: str) -> dict:
     return {"code": code, "severity": severity, "assets": assets, "message": message}
 
 
+def with_ids(alerts: list[dict]) -> list[dict]:
+    """Give each alert the id the advisor confirms it by (advisor.yaml): its code, or code:asset if the code repeats."""
+    codes = [a["code"] for a in alerts]
+    return [{"id": a["code"] if codes.count(a["code"]) == 1 else f"{a['code']}:{a['assets'][0]}", **a} for a in alerts]
+
+
 # ---------- benchmarks ----------
 
 
@@ -395,7 +401,7 @@ def compute_metrics(s: Statement, master: dict, market: MarketData, reference: d
             "note": "What the idle balance would have earned at 100% of the CDI in the window, before taxes.",
         },
         "positions": positions,
-        "alerts": alerts,
+        "alerts": with_ids(alerts),
     }
 
 

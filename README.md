@@ -15,6 +15,7 @@ python run.py --client albert --date 2025-05-07
 [Why a v2](#why-a-v2) ·
 [Quick start](#quick-start) ·
 [How it works](#how-it-works) ·
+[The advisor's loop](#the-advisors-loop) ·
 [AI engineering practices](#ai-engineering-practices) ·
 [Project structure](#project-structure) ·
 [Code design](#code-design) ·
@@ -50,8 +51,11 @@ v2 splits the work:
 - **If an answer fails its checks twice, the run stops.** No letter is better
   than a wrong letter.
 
-The v1 letter fails the v2 checks. The v2 letter passes all 19, and its PDF
+The v1 letter fails the v2 checks. The v2 letter passes all 23, and its PDF
 passes 3 more: two pages at most, nothing cut, no number that was not checked.
+Then a second LLM reads the finished letter and scores how it reads (it never
+changes it), and code writes a sheet for the advisor: what to confirm before
+sending, why each suggestion, and how to change the letter.
 
 ## Quick start
 
@@ -83,10 +87,13 @@ Client: albert | reference date: 2025-05-07 | output: output\albert\2025-05
     - selic rising, inflation above_target, activity slowing, brl weakening, commodity_prices falling, fiscal_risk rising
   [done] candidates  -> candidates.json (profile Moderado: 14 candidates, 3 items to review)
   [done] recommend   -> recommendations.json (5 moves: purchases R$ 77.300,00, reductions R$ 22.000,00)
-  [done] letter      -> letter.json (20 checks passed, 801 words; text in letter.txt)
-    - check before sending: CDB BANCO C6 CONSIGNADO S.A. - SET/2024 venceu em 05/09/2024 ...
+  [done] letter      -> letter.json (23 checks passed, 691 words; text in letter.txt)
+    - confirm before sending [matured_bond]: CDB BANCO C6 CONSIGNADO S.A. - SET/2024 venceu em 05/09/2024 ...
   [done] render      -> letter.pdf (2 pages, 3 checks passed; the page itself in letter.html)
   [done] email       -> email.eml (PDF attached; the advisor adds the client's address and sends)
+  [done] judge       -> judge.json (lowest 3, average 4.5: clarity 3, tone 5, no_pressure 5, explains_why 5)
+    - read: Clareza para quem não é do mercado: O termo 'CDI' aparece sem explicação, ...
+  [done] advisor     -> revisao.html (open it to confirm, decide and send)
 ```
 
 When the LLM answers are already cached, a run takes seconds and costs nothing.
@@ -95,11 +102,12 @@ When the LLM answers are already cached, a run takes seconds and costs nothing.
 |---|---|
 | `python run.py --client albert --date 2025-05-07` | Run the pipeline, reusing cached LLM answers |
 | `python run.py ... --refresh` | Ask the LLM again in every LLM step |
-| `python run.py ... --refresh letter recommend` | Ask again only in the steps named (`statement`, `macro_view`, `recommend`, `letter`) |
+| `python run.py ... --refresh letter recommend` | Ask again only in the steps named (`statement`, `macro_view`, `recommend`, `letter`, `judge`) |
 | `python scripts/rivet_demo.py --client albert --date 2025-05-07` | Copy the Rivet project with the run's inputs, to run the graphs in the Rivet app (see below) |
 | `python scripts/build_report.py` | Print the short report (`docs/report.md`) to `docs/report.pdf`, failing past 2 pages |
 | `python scripts/eval_letter.py --models gpt-4.1 gpt-4.1-mini --runs 5` | Measure one LLM step across models (also `eval_extraction`, `eval_macro_view`, `eval_recommend`) |
-| `pytest` | Run the 131 tests (no network, no LLM) |
+| `python scripts/eval_judge.py --models gpt-4.1 --runs 2` | Check that the judge scores low the letters spoiled on purpose |
+| `pytest` | Run the 181 tests (no network, no LLM) |
 | `ruff check .` and `ruff format --check .` | Lint and check the formatting |
 
 ### What a run writes
@@ -112,12 +120,15 @@ In `output/<client>/<YYYY-MM>/`:
 | `metrics.json` | Month returns, benchmarks (CDI, IPCA, Ibovespa), allocation, and alerts for the advisor |
 | `candidates.json` | What the profile allows: each possible move with a minimum and maximum in BRL, and the items to review |
 | `recommendations.json` | The plan: moves, amounts, allocation after the moves, and 22 checks |
-| `letter.json` | The letter as blocks, the fact sheet it was written from, its 20 checks, and the advisor's notes |
+| `letter.json` | The letter as blocks, the fact sheet it was written from (each number with its source), its 23 checks, the alerts to confirm (by id), the points to talk about, and the advisor's decisions in effect |
 | `letter.txt` | The letter as plain text |
 | **`letter.pdf`** | **The letter for the client: A4, at most 2 pages, with three charts** |
 | `email.eml` | The email that carries the letter, PDF attached and no recipient: the advisor opens it (Outlook opens it as a draft), adds the client's address and sends |
 | `letter.html` | The page Chromium printed (open it in a browser to see the layout) |
-| `render.json` | The PDF's pages and its 3 checks |
+| `render.json` | The PDF's pages, its 3 checks, and the charts left out to fit two pages, if any |
+| `judge.json` | The judge's score (1 to 5) on four criteria, each with the weakest passage and why |
+| **`revisao.html`** | **The advisor sheet: whether the letter is ready, what to confirm, why each suggestion, how to change it** |
+| `advisor.yaml` | Written by the advisor, not by the run: their decisions for this letter (see below) |
 | `*_extraction.json`, `*_llm.json` | The LLM cache: the answer and, for every attempt, its tokens and failed checks |
 | `graph_inputs/<graph>.json` | The exact inputs each Rivet graph received: what the model saw |
 | `rivet_demo.rivet-project` | Only after `scripts/rivet_demo.py`: the Rivet project with this run's inputs |
@@ -142,11 +153,14 @@ flowchart LR
     s4 -- candidates.json --> s5["5 · Plan<br/>LLM + checks"]
     s5 -- recommendations.json --> s6["6 · Letter<br/>LLM + checks"]
     s6 -- letter.json --> s7["7 · PDF + email<br/>code"]
+    s7 --> s8["8 · Judge<br/>LLM + checks"]
+    s8 -- judge.json --> s9["9 · Advisor sheet<br/>code"]
+    s9 -. "advisor.yaml" .-> s4
 
     classDef llm fill:#fef3c7,stroke:#b45309,color:#000
     classDef code fill:#dbeafe,stroke:#1d4ed8,color:#000
-    class s1,s3,s5,s6 llm
-    class s2,s4,s7 code
+    class s1,s3,s5,s6,s8 llm
+    class s2,s4,s7,s9 code
 ```
 
 | # | Step | Who does it | What the LLM cannot do |
@@ -157,9 +171,11 @@ flowchart LR
 | 4 | Profile rules | Code (suitability is compliance) | — |
 | 5 | Plan | The LLM chooses among the candidates | Choose outside the candidates, or do sums: code computes every amount |
 | 6 | Letter | The LLM writes | Use a number that is not in the fact sheet, or see the client's name and account |
-| 7 | PDF | Code: HTML template, SVG charts, Chromium; then it reads the PDF back and checks it, and drafts the email | — |
+| 7 | PDF | Code: HTML template, SVG charts, Chromium; then it reads the PDF back and checks it, and drafts the email. If the letter needs a third page, it prints again without a chart | — |
+| 8 | Judge | A second LLM scores how the letter reads | Change the letter, or score without quoting the passage: code checks every quote is in the letter |
+| 9 | Advisor sheet | Code | — |
 
-Python runs the pipeline. The four LLM steps are graphs in one Rivet project
+Python runs the pipeline. The five LLM steps are graphs in one Rivet project
 (`rivet/monthly_letter.rivet-project`). Python calls them through
 `@ironclad/rivet-node` (`rivet/run_graph.mjs`, `src/llm/rivet.py`). Each step
 in detail, with its rules and measurements, is in
@@ -184,14 +200,49 @@ only what is its own: the graph's inputs, the checks, and the advice for a
 second attempt. A cached answer is checked again on every run, so a check that
 becomes stricter also applies to answers saved before it.
 
+## The advisor's loop
+
+The project never sends a letter: the advisor does. Each run ends with
+`revisao.html`, a sheet for the advisor only, built by code from the steps'
+files. In order, it says whether the letter is ready to send or which alerts to
+confirm first (each with an id), what each suggestion is and why (the profile
+rule or research theme, and the other choices the profile allows), the points
+to talk about, the judge's scores with the passage each one points to, the
+checks each step passed, where each number comes from, and what each LLM
+received.
+
+To change the letter, the advisor does not edit the PDF or chat with the model.
+They write their decisions in `advisor.yaml`, next to the letter, and run the
+same command:
+
+```yaml
+remove: [C3]                 # leave the large-bank CDB out of the plan
+keep: ["Riza Lotus Plus"]    # do not reduce Riza this month
+confirmed: [matured_bond]    # I already talked with the client about the matured CDB
+note: "O Albert prefere explicações curtas."
+```
+
+| Key | Step | What happens | What still guards it |
+|---|---|---|---|
+| `remove` | 4 | Those candidates leave the list; the LLM plans again among the rest, and the money is still fully used | Every plan check |
+| `keep` | 4 | The profile's reduction of that holding is dropped, so the month's purchase budget shrinks | Every plan check |
+| `note` | 6 | Only the letter's LLM reads it, for wording | Every letter check: a note cannot bring in a number or break a rule |
+| `confirmed` | 6 | The alert moves to "confirmed"; with none left, the sheet says "ready to send" | — |
+
+The cache reruns only what the decisions change: `confirmed` calls no model,
+`note` rewrites the letter, `remove` and `keep` choose a new plan and write a
+new letter. An id or a name that matches nothing stops the run with the list of
+valid ones, so a typo is never ignored. `letter.json` records every decision in
+effect. Free text never reaches the plan.
+
 ### Open the graphs in the Rivet app
 
 1. Install the Rivet desktop app from its
    [GitHub releases](https://github.com/Ironclad/rivet/releases/latest)
    (on Windows, `Rivet-Setup.exe`).
 2. **File > Open Project** and pick `rivet/monthly_letter.rivet-project`. The
-   four graphs are listed on the left: `extract_statement`, `read_macro_view`,
-   `recommend` and `write_letter`. Each one reads its inputs (Graph Input),
+   five graphs are listed on the left: `extract_statement`, `read_macro_view`,
+   `recommend`, `write_letter` and `judge_letter`. Each one reads its inputs (Graph Input),
    builds the prompt, calls the model with a JSON schema and returns the answer
    and the token usage (Graph Output).
 3. To run a graph in the app, first set the OpenAI key in the app's
@@ -211,7 +262,7 @@ cache depends on its own graph.
 
 | Practice | How it is applied | Where |
 |---|---|---|
-| **LLM only where language is needed** | Math, rules, amounts and the letter's fixed parts are code. Four of seven steps use an LLM, and each one has a narrow job. | `run.py` (`STEPS`) |
+| **LLM only where language is needed** | Math, rules, amounts and the letter's fixed parts are code. Five of nine steps use an LLM, and each one has a narrow job. | `run.py` (`STEPS`) |
 | **Structured outputs** | Pydantic models generate the JSON schema sent to the model (OpenAI Structured Outputs). Closed lists (`Literal`) are used where a free word would be ambiguous. | `src/*/*_schema.py` |
 | **Validate in code, never trust** | Every answer is checked before it is used: sums, provenance (every value is written in the source), quotes copied word for word, and every number of the letter. | `src/*/*_checks.py` |
 | **Grounding** | The letter's LLM writes from a fact sheet that code computed and formatted. Each number must be a fact and sit next to a word that names it. | `src/letter/facts.py`, `letter_checks.py` |
@@ -221,8 +272,9 @@ cache depends on its own graph.
 | **Prompts as versioned code** | Prompts, model and schema live in Rivet graphs in the repository, in English, at temperature 0. | `rivet/` |
 | **Reproducible and cheap reruns** | The cache key is a hash of the inputs and of that step's graph, so a changed prompt invalidates only its own step. Tokens are logged for every attempt. | `src/llm/checked_call.py` |
 | **Evals before decisions** | Golden files and N runs per model, counting first-try passes, accepted answers and matches with the golden file. Models are chosen by measurement. | `scripts/`, `src/llm/evaluation.py` |
-| **Human in the loop** | The letter suggests and never orders. Data anomalies go to the advisor as notes. A large fall asks for a talk, never a sale. | `letter.json` → `advisor_notes` |
-| **Traceability** | Every step writes a JSON file, so any number in the letter can be followed back to the input that produced it. | `output/` |
+| **LLM as a judge, measured first** | A second LLM scores the finished letter on a closed 1-5 scale, quoting the weakest passage per criterion; code checks the quote. A criterion stays only if it scores low the letters spoiled on purpose (one did not, and was dropped). It orders the advisor's reading; it never gates or edits. | `src/judge/`, `scripts/eval_judge.py` |
+| **Human in the loop** | The letter suggests and never orders (a check rejects order language). Data anomalies go to the advisor as alerts. The advisor decides through `advisor.yaml`, and every check runs again. | `revisao.html`, `advisor.yaml` |
+| **Traceability** | Every step writes a JSON file, and every number of the letter names its source (statement, CVM quota, Banco Central series, Tesouro Direto, the plan). | `output/`, `letter.json` → `facts` |
 | **Secrets out of the code** | The API key lives only in `.env`, never in code, in the Rivet project or in git. | `.env.example`, `.gitignore` |
 | **Deterministic tests** | Tests use canned LLM answers and fixed market data, so they run offline in seconds. | `tests/` |
 
@@ -238,13 +290,14 @@ case_enter/
 │   ├── asset_master.csv         Each holding's class, CNPJ and ticker history
 │   └── letter.yaml              The letter's fixed texts (headings, greeting, signature, legal notice) and the email's
 ├── rivet/
-│   ├── monthly_letter.rivet-project   The 4 LLM graphs: prompts, model, output schema
+│   ├── monthly_letter.rivet-project   The 5 LLM graphs: prompts, model, output schema
 │   └── run_graph.mjs                  Runs one graph with @ironclad/rivet-node
 ├── src/
 │   ├── paths.py            Where every input and output lives
 │   ├── files.py            Read and write JSON, CSV and YAML; file hashes
 │   ├── config.py           Loaders for config/
 │   ├── format_br.py        Numbers, money and dates written the Brazilian way
+│   ├── decisions.py        The advisor's decisions (advisor.yaml): read and checked
 │   ├── llm/                rivet.py (bridge to Node) · checked_call.py (call, check, correct, stop) · evaluation.py
 │   ├── qa/                 check.py (Check) · numbers.py (numbers in a text) · text.py (normalize) · compare.py (vs golden)
 │   ├── market/             public_data.py: Banco Central, CVM, Yahoo and Tesouro Direto, cached in data/external/
@@ -255,10 +308,12 @@ case_enter/
 │   ├── recommend/          Step 5: plan_schema.py · plan_checks.py · plan.py
 │   ├── letter/             Step 6: letter_schema.py · facts.py · names.py · brief.py · compose.py
 │   │                               · letter_checks.py · letter.py
-│   └── render/             Step 7: charts.py (SVG) · fonts.py (the letter's own font) · html.py
-│                                   · pdf.py (print and check) · email_draft.py · templates/
-├── scripts/                eval_*.py: measure each LLM step across models · build_report.py · rivet_demo.py
-├── tests/                  131 tests; fixtures/ holds the hand-made golden files
+│   ├── render/             Step 7: charts.py (SVG) · fonts.py (the letter's own font) · html.py
+│   │                               · pdf.py (print, fit in two pages, check) · email_draft.py · templates/
+│   ├── judge/              Step 8: judge_schema.py · judge_checks.py · judge.py
+│   └── advisor/            Step 9: sheet.py (revisao.html) · templates/
+├── scripts/                eval_*.py: measure each LLM step (and the judge) · build_report.py · rivet_demo.py
+├── tests/                  181 tests; fixtures/ holds the hand-made golden files
 ├── docs/
 │   ├── pipeline.md          Each step in detail, with its measurements
 │   └── report.md            The case's short report (report.css, report.pdf)
@@ -268,7 +323,7 @@ case_enter/
 
 ## Code design
 
-**One package per step. The four LLM steps share the same shape:**
+**One package per step. The five LLM steps share the same shape:**
 
 | File | Role | Example |
 |---|---|---|
@@ -290,12 +345,13 @@ This gives each kind of change one place. A letter rule goes in
 
 ```mermaid
 flowchart TD
-    run["run.py<br/>orchestration"] --> steps["Step packages<br/>ingest · metrics · research · rules · recommend · letter · render"]
-    steps --> shared["Shared<br/>llm · qa · market · config · paths · files · format_br"]
+    run["run.py<br/>orchestration"] --> steps["Step packages<br/>ingest · metrics · research · rules · recommend · letter · render · judge · advisor"]
+    steps --> shared["Shared<br/>llm · qa · market · config · decisions · paths · files · format_br"]
 ```
 
 Steps never call each other's logic. They pass data through the JSON files
-in `output/`, and they share only schemas. For example, `rules`,
+in `output/`, and they share only schemas. The advisor's decisions are read once
+by `run.py`, and each step receives only its part as plain values (ids, names, a note). For example, `rules`,
 `recommend` and `letter` read the `MacroView` model of `research`.
 
 **Other conventions:**
@@ -323,6 +379,7 @@ in `output/`, and they share only schemas. For example, `rules`,
 | Asset register (class, CNPJ) | `config/asset_master.csv` | A fund without a confirmed CNPJ gets no month return and an alert |
 | Letter texts | `config/letter.yaml` | Headings, greeting, signature, legal notice |
 | Letter look | `src/render/templates/` (`letter.html.j2`, `letter.css`) | Page size, margins, type; the chart colors are in `src/render/charts.py` |
+| The advisor's decisions for one letter | `output/<client>/<YYYY-MM>/advisor.yaml` | Written by the advisor; see [The advisor's loop](#the-advisors-loop) |
 
 Every choice in `config/` is explained in [config/README.md](config/README.md).
 
@@ -338,8 +395,9 @@ attempts.
 | Research view | gpt-4.1 | 5/5 | 5/5 | 5/5 same view as the golden file | gpt-4.1-mini: 4/5 same view |
 | Plan | gpt-4.1 | 5/5 | 5/5 | 2 distinct plans in 5 runs | gpt-4.1-mini: 0/5 accepted |
 | Letter | gpt-4.1 | 5/5 | 5/5 | Compared the month with the CDI in 5/5 | gpt-4.1-mini: compared with the CDI in 1/5, twice as slow |
+| Judge (17/12/2026) | gpt-4.1 | 12/12 | 12/12 | Scored 3 or less, below our letter, the criterion spoiled on purpose in 4 of 4 cases, worded apart from its rules. A fifth criterion (honesty about losses) caught 0 of 4 and was dropped: a letter check covers it | — |
 
-At list prices, a letter costs about US$ 0.06 (≈14 thousand tokens), plus
+At list prices, a letter costs about US$ 0.07 (≈16 thousand tokens with the judge), plus
 US$ 0.03 a month for the research view, which all clients share. Rivet's own
 cost field came out 1,000 times too small, so only tokens are logged. The
 details, and what reading the answers taught the checks, are in
@@ -348,7 +406,7 @@ details, and what reading the answers taught the checks, are in
 ## Tests and code quality
 
 ```powershell
-pytest                    # 131 tests, a few seconds
+pytest                    # 181 tests, a few seconds
 ruff check .              # lint: errors, likely bugs, imports, docstrings
 ruff format --check .     # formatting
 ```
@@ -366,8 +424,14 @@ The tests use no network and no LLM. They cover the following:
 - The letter: a letter that follows every rule passes, the v1 letter fails,
   and each rule broken on purpose fails exactly its own check.
 - The PDF: chart labels are facts, the page shows every piece of the letter,
-  and a letter too long for two pages is printed, rejected and kept aside.
-  These two tests use Chromium and are skipped if it is not installed.
+  charts are left out one at a time until the letter fits, and a text too long
+  for two pages on its own is printed, rejected and kept aside. These tests use
+  Chromium and are skipped if it is not installed.
+- The judge: every passage must be in the letter, reasons short and in
+  Portuguese, and an answer that fails twice leaves the letter with no score.
+- The advisor's decisions: a malformed file or a name that matches nothing
+  stops the run; `remove` and `keep` change the candidates and the plan checks;
+  `confirmed` and `note` reach only the letter; the sheet shows every part.
 
 Lint and test settings are in `pyproject.toml`.
 
@@ -391,3 +455,4 @@ Lint and test settings are in `pyproject.toml`.
 | 7: PDF (HTML template, SVG charts, Chromium, at most 2 pages) | Done and tested |
 | Short report (2 pages) | Done: [docs/report.md](docs/report.md) |
 | The case's three suggested improvements | Done: where the month's result came from (a chart per asset), Tesouro bonds named with the day's rate, the scenario never praising what the plan reduces, the letter's own font, and the email draft |
+| For the advisor and for trust (17/12/2026) | Done: always two pages, no order language, a source for every number, the LLM judge, the advisor sheet and `advisor.yaml` |

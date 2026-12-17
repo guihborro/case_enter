@@ -5,6 +5,11 @@ the HTML in any browser. The printed file is then read back and checked, as
 the other steps are: a layout can cut a paragraph, push the letter to a third
 page, or a chart could carry a number nobody checked.
 
+A letter that would need a third page is printed again without its charts,
+one at a time in OPTIONAL_FIGURES order, until it fits: the client gets two
+pages, and the checked text is never cut (it never refers to a chart, a check
+of step 6). Only a text too long for two pages on its own fails.
+
 Checks on the PDF:
   1. at most MAX_PAGES pages (the case asks for a letter of up to two pages);
   2. every block of the checked letter is in the PDF, word for word;
@@ -13,6 +18,7 @@ If one fails, the PDF is kept as letter_rejected.pdf, the failures go to
 render_rejected.json, and the run stops.
 """
 
+from collections.abc import Callable
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -26,6 +32,10 @@ from src.qa.text import normalize
 from src.render.html import letter_html
 
 MAX_PAGES = 2
+# Charts that can go when the letter does not fit, first to last: the largest
+# first, and the one whose message the text already carries (the paragraph
+# names the main gains and losses). The side chart of the month goes last.
+OPTIONAL_FIGURES = ["contributions", "allocation", "month_returns"]
 
 
 class RenderRejected(ChecksFailed):
@@ -85,6 +95,22 @@ def render_checks(pages: int, pdf_text: str, letter: dict) -> list[Check]:
     ]
 
 
+def fit_to_pages(print_with: Callable[[frozenset[str]], int]) -> list[str]:
+    """The charts to leave out so the letter fits in MAX_PAGES: none if it fits, else as few as needed.
+
+    Args:
+        print_with: prints the letter without the charts named, and returns its pages.
+            The last call is the one left on disk.
+
+    Returns:
+        The charts left out, in OPTIONAL_FIGURES order (all of them if even that is too long).
+    """
+    left_out: list[str] = []
+    while print_with(frozenset(left_out)) > MAX_PAGES and len(left_out) < len(OPTIONAL_FIGURES):
+        left_out.append(OPTIONAL_FIGURES[len(left_out)])
+    return left_out
+
+
 def build_pdf(out_dir: Path) -> Path:
     """Read letter.json (and the plan for the allocation chart); write letter.html, letter.pdf and render.json.
 
@@ -97,11 +123,16 @@ def build_pdf(out_dir: Path) -> Path:
     letter = read_json(out_dir / "letter.json")
     plan_file = out_dir / "recommendations.json"
     allocation_after = read_json(plan_file)["allocation_after"] if plan_file.exists() else None
-    html = letter_html(letter, allocation_after, config.load_letter_config()["headings"])
-    (out_dir / "letter.html").write_text(html, encoding="utf-8")
-
+    headings = config.load_letter_config()["headings"]
     pdf_file, rejected_pdf = out_dir / "letter.pdf", out_dir / "letter_rejected.pdf"
-    print_pdf(html, pdf_file)
+
+    def print_with(leave_out: frozenset[str]) -> int:
+        html = letter_html(letter, allocation_after, headings, leave_out)
+        (out_dir / "letter.html").write_text(html, encoding="utf-8")
+        print_pdf(html, pdf_file)
+        return read_pdf(pdf_file)[0]
+
+    left_out = fit_to_pages(print_with)
     pages, text = read_pdf(pdf_file)
     checks = render_checks(pages, text, letter)
     if failed(checks):
@@ -111,6 +142,7 @@ def build_pdf(out_dir: Path) -> Path:
     result = {
         "pdf": pdf_file.name,
         "pages": pages,
+        "left_out_to_fit": left_out,  # charts the letter went without to fit in two pages
         "checks": {
             "passed": sum(c.passed for c in checks),
             "failed": len(failed(checks)),

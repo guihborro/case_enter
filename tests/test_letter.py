@@ -9,7 +9,6 @@ they follow the data; each test then breaks one rule and expects one check to fa
 import json
 import re
 import tempfile
-import zipfile
 from datetime import date
 from pathlib import Path
 
@@ -17,6 +16,8 @@ import pytest
 
 from src import format_br as br
 from src.config import load_letter_config
+from src.decisions import DecisionError
+from src.files import docx_text
 from src.letter import letter as step
 from src.letter.brief import brief
 from src.letter.compose import compose, plain_text
@@ -142,6 +143,16 @@ def test_facts_are_written_the_brazilian_way():
     assert V["ipca_12m"] == "5,48%"
 
 
+def test_every_fact_says_where_it_comes_from_and_the_llm_does_not_see_it():
+    assert all(f.source for f in CTX.facts), [f.key for f in CTX.facts if not f.source]
+    sources = {f.key: f.source for f in CTX.facts}
+    assert "CNPJ 43.917.493/0001-31" in sources["return_Riza Lotus Plus Advisory FIC FIRF REF DI CP"]
+    assert sources["return_HAPV3"] == "Arquivo de preços de ações do case: R$ 2,25 no mês anterior, R$ 3,97 agora"
+    assert "07/04/2025 a 07/05/2025" in sources["cdi"]
+    the_brief = json.dumps(brief(CTX, METRICS, CANDIDATES, PLAN, MACRO, PROFILE), ensure_ascii=False)
+    assert "SGS" not in the_brief and "CNPJ" not in the_brief
+
+
 def test_talk_points_say_which_part_of_the_stock_rule_failed():
     points = {p["asset"]: p["why"] for p in talk_points(CANDIDATES, METRICS, PROFILE)}
     assert points["MRFG3"][0] == "caiu 16,38% no mês"
@@ -178,13 +189,7 @@ def test_a_letter_that_follows_every_rule_passes():
 
 
 def test_the_v1_letter_fails():
-    with zipfile.ZipFile(ROOT / "data/original/v1_output_letter.docx") as z:
-        xml = z.read("word/document.xml").decode("utf-8")
-    paragraphs = [
-        "".join(re.findall(r"<w:t[^>]*>(.*?)</w:t>", p, flags=re.S))
-        for p in re.findall(r"<w:p[ >].*?</w:p>", xml, flags=re.S)
-    ]
-    v1 = "\n".join(p for p in paragraphs if p.strip())
+    v1 = docx_text(ROOT / "data/original/v1_output_letter.docx")
     names = [c.name for c in check_text(v1, v1, CTX) if not c.passed]
     assert {
         "every number is in the fact sheet",  # 3,5% / 17,4% / 9% for the Selic...
@@ -274,6 +279,45 @@ def test_markup_in_a_paragraph_is_caught():
     ]
 
 
+@pytest.mark.parametrize(
+    "order",
+    [
+        "Você deve vender o Riza Lotus Plus ainda este mês.",  # obligation
+        "Precisa aplicar o saldo em conta.",
+        "Vamos aplicar o saldo em Tesouro IPCA+ 2029.",  # the advisor carrying it out
+        "Faremos a compra do CDB.",
+        "Recomendo que você invista no CDB.",
+        "Compre Tesouro IPCA+ 2029 agora.",  # imperative
+        "Vale aplicar imediatamente.",  # urgency
+        "Não perca esta taxa.",
+    ],
+)
+def test_an_order_instead_of_a_suggestion_is_caught(order: str):
+    assert failed(added("suggestions", order)) == ["suggests, never orders"]
+
+
+def test_suggestions_and_nouns_are_not_orders():
+    fine = "Vale considerar a venda de parte do Riza Lotus Plus, que aproveita os juros altos. Vamos conversar."
+    assert failed(added("suggestions", fine)) == []
+
+
+def test_a_month_that_hides_or_plays_down_its_largest_loss_is_caught():
+    month = good_letter()["month"]
+    hidden = " ".join(s for s in re.split(r"(?<=[.!?])\s+", month) if "MRFG3" not in s)
+    assert CTX.largest_loss["asset"] == "MRFG3" and hidden != month
+    assert failed(changed("month", hidden)) == ["the month names its largest loss and its size"]
+    softened = f"{hidden} Já MRFG3 andou de lado, com um leve recuo, coisa passageira."
+    assert failed(changed("month", softened)) == ["the month names its largest loss and its size"]
+    in_reais = f"{hidden} Por outro lado, MRFG3 teve a maior queda, com perda de {V['pnl_MRFG3'].lstrip('-')}."
+    assert failed(changed("month", in_reais)) == []  # the size in reais counts as much as the fall in %
+
+
+def test_a_mention_of_a_chart_is_caught():
+    assert failed(added("month", "Veja abaixo o gráfico com o resultado de cada ativo.")) == [
+        "does not refer to a chart (a chart may be left out to fit two pages)"
+    ]
+
+
 def test_a_sign_that_doubles_a_fall_is_caught_and_a_redundant_rise_passes():
     assert failed(added("talk_points", f"Em resumo, MRFG3 caiu {V['return_MRFG3']}.")) == [
         "no sign that doubles or contradicts a fall or rise ('caiu -16,38%')"
@@ -335,8 +379,30 @@ def test_second_attempt_gets_the_failed_checks_and_the_letter_is_saved(fake_llm,
     assert "no sale suggested for an asset under review" in calls[1]["feedback"]
     assert saved["text"].startswith("Carta mensal de investimentos\n" + br.day(date(2025, 5, 7)) + "\nOlá, Albert,")
     assert "Antonio Bicudo" in saved["text"] and CONFIG["legal_notice"].split()[0] in saved["text"]
-    assert any("venceu" in note for note in saved["advisor_notes"])  # the matured bond goes to the advisor
+    to_confirm = saved["alerts"]["to_confirm"]
+    assert any("venceu" in a["message"] for a in to_confirm)  # the matured bond goes to the advisor
     assert (out_dir / "letter.txt").read_text(encoding="utf-8") == saved["text"]
+    assert saved["advisor"] == {"removed": [], "kept": [], "confirmed": [], "note": ""}
+    assert [p["asset"] for p in saved["talk_points"]] == ["MRFG3", "HAPV3"]
+    assert "advisor_note" not in calls[0]["brief"]  # no note, no change to what the LLM reads
+
+
+def test_the_advisor_confirms_an_alert_and_the_note_reaches_only_the_letter(fake_llm, out_dir):
+    calls = fake_llm(good_letter())
+    note = "O cliente prefere explicações curtas."
+    saved = json.loads(
+        step.build_letter(out_dir, MACRO, advisor_note=note, confirmed=("matured_bond",)).read_text(encoding="utf-8")
+    )
+    assert [a["id"] for a in saved["alerts"]["confirmed"]] == ["matured_bond"]
+    assert not any("venceu" in a["message"] for a in saved["alerts"]["to_confirm"])
+    assert json.loads(calls[0]["brief"])["advisor_note"] == note
+    assert saved["advisor"]["note"] == note and saved["advisor"]["confirmed"] == ["matured_bond"]
+
+
+def test_confirming_an_alert_this_letter_does_not_have_stops_the_run(fake_llm, out_dir):
+    fake_llm(good_letter())
+    with pytest.raises(DecisionError, match="matured_bonds"):
+        step.build_letter(out_dir, MACRO, confirmed=("matured_bonds",))
 
 
 def test_run_stops_after_two_failed_attempts_and_keeps_no_letter(fake_llm, out_dir):

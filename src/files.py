@@ -1,4 +1,4 @@
-"""Reading and writing the files of the pipeline: JSON, CSV, YAML and text fingerprints.
+"""Reading and writing the files of the pipeline: JSON, CSV, YAML, Word text and text fingerprints.
 
 One place for encodings and formatting, so every step writes files the same way
 (UTF-8, readable indentation, accents kept as they are).
@@ -6,7 +6,10 @@ One place for encodings and formatting, so every step writes files the same way
 
 import csv
 import hashlib
+import html
 import json
+import re
+import zipfile
 from pathlib import Path
 
 import yaml
@@ -36,3 +39,14 @@ def read_yaml(path: Path) -> dict:
 def sha256(text: str) -> str:
     """Fingerprint of a text, to tell whether an input changed since the last run."""
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def docx_text(path: Path) -> str:
+    """The text of a Word file, one paragraph per line (the v1 letter is a .docx)."""
+    with zipfile.ZipFile(path) as z:
+        xml = z.read("word/document.xml").decode("utf-8")
+    paragraphs = [
+        html.unescape("".join(re.findall(r"<w:t[^>]*>(.*?)</w:t>", p, flags=re.S)))
+        for p in re.findall(r"<w:p[ >].*?</w:p>", xml, flags=re.S)
+    ]
+    return "\n".join(p for p in paragraphs if p.strip())

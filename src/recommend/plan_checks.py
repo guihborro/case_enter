@@ -15,7 +15,9 @@ The plan is trusted only if:
   - each reduction is a multiple of R$ 100; each amount is between the candidate's
     minimum and maximum; the purchase shares add up to 100%;
   - no asset class ends further from its band than it is now (money taken from a
-    class below its band must go back to it);
+    class below its band must go back to it). The one exception: when the
+    advisor removed every purchase (advisor.yaml), the reductions the profile
+    asks for still go, since they fix a risk limit, and their money waits in cash;
   - the summary and the rationales have no numbers: every number in the letter
     comes from code, and amounts are fields, not text.
 """
@@ -173,13 +175,15 @@ def plan_checks(plan: Plan, candidates: dict) -> list[Check]:
             )
         )
 
+    nothing_to_buy = not any(c["action"] == "buy" for c in candidates["candidates"])
     for name, row in allocation_after(candidates, moves).items():
         checks.append(
             Check(
                 f"{name}: not further from its band",
-                row["distance_after_pp"] <= row["distance_before_pp"] + BAND_TOLERANCE_PP,
+                nothing_to_buy or row["distance_after_pp"] <= row["distance_before_pp"] + BAND_TOLERANCE_PP,
                 f"{row['before_pct']:.2f}% -> {row['after_pct']:.2f}% "
-                f"(band {row['band_pct'][0]}-{row['band_pct'][1]}%)",
+                f"(band {row['band_pct'][0]}-{row['band_pct'][1]}%)"
+                + ("; no purchase is left to choose, so the money waits in cash" if nothing_to_buy else ""),
             )
         )
 

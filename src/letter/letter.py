@@ -11,6 +11,11 @@ The LLM never sees the client's name, account or statement: code adds the
 greeting and the signature. It does not see the matured bond either, which the
 advisor must confirm first. What the advisor must check before sending (the
 alerts) goes to letter.json, not to the letter.
+
+The advisor's decisions (advisor.yaml, src/decisions.py) reach this step in two
+ways: the note goes to the LLM, for wording only, and every check still runs;
+the alerts the advisor confirmed move from "to confirm" to "confirmed". letter.json
+records every decision in effect (audit trail), including what step 4 left out.
 """
 
 import json
@@ -23,6 +28,7 @@ from pydantic import ValidationError
 
 from src import config
 from src import format_br as br
+from src.decisions import unknown_names
 from src.files import read_json, read_yaml
 from src.letter.brief import brief
 from src.letter.compose import compose, plain_text
@@ -68,7 +74,9 @@ def run_all_checks(answer: dict, ctx: LetterContext, assemble: Assemble) -> tupl
     return letter, [Check("answer fits the schema", True, "ok")] + check_text(full_text, written, ctx)
 
 
-def prepare(out_dir: Path, macro: MacroView | None) -> tuple[LetterContext, dict, Assemble, dict]:
+def prepare(
+    out_dir: Path, macro: MacroView | None, advisor_note: str = ""
+) -> tuple[LetterContext, dict, Assemble, dict]:
     """Read the earlier steps' files and get everything the LLM call and the checks need.
 
     Returns:
@@ -102,7 +110,9 @@ def prepare(out_dir: Path, macro: MacroView | None) -> tuple[LetterContext, dict
         )
 
     inputs = {
-        "brief": json.dumps(brief(ctx, metrics, candidates, plan, macro, profile), ensure_ascii=False, indent=1),
+        "brief": json.dumps(
+            brief(ctx, metrics, candidates, plan, macro, profile, advisor_note), ensure_ascii=False, indent=1
+        ),
         "response_schema": response_schema(),
     }
     return ctx, inputs, assemble, metrics
@@ -133,10 +143,33 @@ def write_and_check(
     )
 
 
+def advisor_alerts(metrics: dict, confirmed: tuple[str, ...]) -> dict:
+    """The alerts to check before sending, split into those the advisor confirmed and those still to confirm.
+
+    An entry of advisor.yaml's 'confirmed' names an alert by its id, or by its code (all alerts of that code).
+
+    Raises:
+        DecisionError: an entry names no alert of this letter.
+    """
+    alerts = [a for a in metrics["alerts"] if a["severity"] == "review"]
+    unknown_names(confirmed, sorted({a["id"] for a in alerts} | {a["code"] for a in alerts}), "confirmed")
+    done = [a for a in alerts if a["id"] in confirmed or a["code"] in confirmed]
+    return {
+        "to_confirm": [{"id": a["id"], "message": a["message"]} for a in alerts if a not in done],
+        "confirmed": [{"id": a["id"], "message": a["message"]} for a in done],
+    }
+
+
 def letter_result(
-    letter: Letter, checks: list[Check], record: dict, ctx: LetterContext, assemble: Assemble, metrics: dict
+    letter: Letter,
+    checks: list[Check],
+    record: dict,
+    ctx: LetterContext,
+    assemble: Assemble,
+    metrics: dict,
+    advisor: dict,
 ) -> dict:
-    """letter.json: the letter as blocks and as text, its checks, and the notes for the advisor."""
+    """letter.json: the letter as blocks and as text, its checks, the alerts and the advisor's decisions."""
     blocks = assemble(letter)
     text = plain_text(blocks)
     return {
@@ -149,14 +182,21 @@ def letter_result(
         },
         "blocks": blocks,
         "text": text,
-        # For the advisor, not the client: what to check before sending.
-        "advisor_notes": [a["message"] for a in metrics["alerts"] if a["severity"] == "review"],
+        # For the advisor, not the client: what to check before sending, and what they decided.
+        "alerts": advisor["alerts"],
+        "advisor": advisor["decisions"],
+        "talk_points": advisor["talk_points"],
         "facts": [asdict(f) for f in ctx.facts],
     }
 
 
 def build_letter(
-    out_dir: Path, macro: MacroView | None, refresh: bool = False, project_file: Path = rivet.PROJECT_FILE
+    out_dir: Path,
+    macro: MacroView | None,
+    refresh: bool = False,
+    project_file: Path = rivet.PROJECT_FILE,
+    advisor_note: str = "",
+    confirmed: tuple[str, ...] = (),
 ) -> Path:
     """Write out_dir/letter.json and letter.txt.
 
@@ -165,13 +205,26 @@ def build_letter(
         macro: the month's macro view (None if there is none).
         refresh: ask the LLM again even if a cached answer exists.
         project_file: another Rivet project, only in evaluations.
+        advisor_note: the advisor's note on wording (advisor.yaml), for the LLM.
+        confirmed: alerts the advisor already checked (advisor.yaml).
 
     Raises:
         LetterRejected: the letter failed its checks twice (letter_rejected.json says which).
+        DecisionError: 'confirmed' names an alert this letter does not have.
     """
-    ctx, inputs, assemble, metrics = prepare(out_dir, macro)
+    ctx, inputs, assemble, metrics = prepare(out_dir, macro, advisor_note)
+    advisor = {
+        "alerts": advisor_alerts(metrics, confirmed),
+        "decisions": {
+            **read_json(out_dir / "candidates.json").get("advisor", {"removed": [], "kept": []}),
+            "confirmed": list(confirmed),
+            "note": advisor_note,
+        },
+        "talk_points": json.loads(inputs["brief"])["talk_points"],  # what the letter was asked to bring up
+    }
     record, letter, checks = write_and_check(ctx, inputs, assemble, out_dir / "letter_llm.json", refresh, project_file)
-    result = letter_result(letter, checks, record, ctx, assemble, metrics) if all(c.passed for c in checks) else {}
+    passed = all(c.passed for c in checks)
+    result = letter_result(letter, checks, record, ctx, assemble, metrics, advisor) if passed else {}
     out = save_step_result(out_dir / "letter.json", result, checks, {"answer": record["answer"]}, LetterRejected)
     (out_dir / "letter.txt").write_text(result["text"], encoding="utf-8")
     return out

@@ -13,6 +13,10 @@ or go past a limit.
 Principle: a drop is not a reason to sell. A large monthly drop asks for a
 review (R5); a sale is only suggested when the asset is outside the profile and
 the scenario is unfavorable, or when a cap or band is exceeded.
+
+The advisor can narrow the list (advisor.yaml, see src/decisions.py): leave a
+candidate out, or keep a holding the rules would reduce. Candidates keep the
+ids the advisor saw, and candidates.json records what was left out and why.
 """
 
 from collections.abc import Callable
@@ -20,6 +24,7 @@ from datetime import date
 from pathlib import Path
 
 from src import config
+from src.decisions import DecisionError, unknown_names
 from src.files import read_json, write_json
 from src.market import public_data
 from src.research.macro_schema import MacroView
@@ -485,8 +490,49 @@ def build_candidates(
     }
 
 
+def _holding_named(name: str, holdings: list[str]) -> str:
+    """The one holding a name stands for: its statement name, or the start of it ("Riza Lotus Plus")."""
+    found = [h for h in holdings if h.casefold().startswith(name.casefold())]
+    if len(found) != 1:
+        raise DecisionError(
+            f"advisor.yaml: 'keep' has '{name}', which names {len(found)} holdings; use one of {holdings}"
+        )
+    return found[0]
+
+
+def apply_advisor(result: dict, remove: tuple[str, ...] = (), keep: tuple[str, ...] = ()) -> dict:
+    """Leave out what the advisor decided: the candidates they removed, the reductions of holdings they keep.
+
+    Ids were given before, so the other candidates keep the ids the advisor saw.
+    A kept holding is no longer reduced, so the month's purchase budget shrinks.
+
+    Raises:
+        DecisionError: an id is not a candidate, or a name is not exactly one holding.
+    """
+    unknown_names(remove, [c["id"] for c in result["candidates"]], "remove")
+    kept = [_holding_named(name, [h["asset"] for h in result["holdings"]]) for name in keep]
+    left_out = [
+        c for c in result["candidates"] if c["id"] in remove or (c["action"] == "reduce" and c["asset"] in kept)
+    ]
+    reductions = {c["asset"]: c["id"] for c in left_out if c["action"] == "reduce"}
+    return {
+        **result,
+        "candidates": [c for c in result["candidates"] if c not in left_out],
+        "advisor": {
+            "removed": [{k: c[k] for k in ("id", "action", "asset")} for c in left_out if c["id"] in remove],
+            "kept": [{"asset": asset, "reduction_left_out": reductions.get(asset)} for asset in kept],
+        },
+    }
+
+
 def build_candidates_file(
-    metrics_file: Path, client_dir: Path, out_dir: Path, reference: date, macro_file: Path
+    metrics_file: Path,
+    client_dir: Path,
+    out_dir: Path,
+    reference: date,
+    macro_file: Path,
+    remove: tuple[str, ...] = (),
+    keep: tuple[str, ...] = (),
 ) -> Path:
     """Read metrics.json, the client's profile and the configuration; write out_dir/candidates.json.
 
@@ -496,6 +542,8 @@ def build_candidates_file(
         out_dir: the client's output folder for the month.
         reference: the letter's date.
         macro_file: the month's macro view, shared by every client (it may not exist).
+        remove: candidate ids the advisor left out (advisor.yaml).
+        keep: holdings the advisor does not want reduced this month (advisor.yaml).
     """
     profile = config.load_profile(
         config.client_profile_name((client_dir / "risk_profile.txt").read_text(encoding="utf-8"))
@@ -511,5 +559,6 @@ def build_candidates_file(
         reference,
     )
     out = out_dir / "candidates.json"
+    result = apply_advisor(result, remove, keep)
     write_json(out, result)
     return out

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Revisão da carta: {{ client }}, {{ reference_date }}</title>
+<style>{{ css }}</style>
+</head>
+<body>
+<header>
+  <p class="kicker">Folha do assessor: não enviar ao cliente</p>
+  <h1>Revisão da carta de {{ client }}</h1>
+  <p class="meta">Conta {{ account }} · carta de {{ reference_date }} ·
+    <a href="letter.pdf">carta em PDF</a> · <a href="letter.html">carta na tela</a> ·
+    <a href="email.eml">rascunho de e-mail</a>{% if has_decisions %} · <a href="advisor.yaml">suas decisões</a>{% endif %}</p>
+</header>
+
+<section class="status {{ 'ready' if status.ready else 'pending' }}">
+  <h2>{{ '✓' if status.ready else '!' }} {{ status.label }}</h2>
+  <ul>
+    <li>PDF com {{ status.pages }} página(s){% if status.left_out %}; para caber, saíram os gráficos: {{ status.left_out | join(', ') }}{% endif %}.</li>
+    {% if status.judge %}
+    <li>Revisor automático: menor nota {{ status.judge.lowest }} de 5, média {{ status.judge.average }}.
+      {% if status.to_read %}Leia antes: {{ status.to_read | join('; ') }}.{% else %}Nenhum ponto abaixo de 4.{% endif %}</li>
+    {% elif judge_rejected %}
+    <li>O revisor automático não conseguiu avaliar esta carta: leia o texto com atenção.</li>
+    {% endif %}
+  </ul>
+</section>
+
+<section>
+  <h2>1. Antes de enviar, confirme</h2>
+  {% if alerts.to_confirm %}
+  <div class="wide"><table>
+    <thead><tr><th>Id</th><th>O que conferir</th></tr></thead>
+    <tbody>
+    {% for a in alerts.to_confirm %}<tr><td><code>{{ a.id }}</code></td><td>{{ a.message }}</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p>Nada a confirmar.</p>{% endif %}
+  {% if alerts.confirmed %}
+  <p class="muted">Já conferidos por você: {% for a in alerts.confirmed %}<code>{{ a.id }}</code>{{ ', ' if not loop.last }}{% endfor %}.</p>
+  {% endif %}
+</section>
+
+<section>
+  <h2>2. O que a carta sugere, e por quê</h2>
+  <div class="wide"><table>
+    <thead><tr><th>Id</th><th>Sugestão</th><th>Valor</th><th>Por quê</th><th>Research</th><th>Outras opções permitidas</th></tr></thead>
+    <tbody>
+    {% for s in suggestions %}
+    <tr>
+      <td><code>{{ s.id }}</code></td>
+      <td>{{ s.action }} {{ s.asset }}</td>
+      <td class="num">{{ s.amount }}{% if s.share %}<br><span class="muted">{{ s.share }}</span>{% endif %}</td>
+      <td>{{ s.why | join('; ') }}</td>
+      <td>{{ s.research }}</td>
+      <td>{{ s.alternatives | join('; ') }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% if not_chosen %}<p class="muted">Permitidos pelo perfil e não usados: {{ not_chosen | join('; ') }}.</p>{% endif %}
+  {% if advisor.removed or advisor.kept or advisor.note %}
+  <h3>Suas decisões em vigor</h3>
+  <ul>
+    {% for r in advisor.removed %}<li>Tirado do plano: <code>{{ r.id }}</code> {{ r.asset }}.</li>{% endfor %}
+    {% for k in advisor.kept %}<li>Mantido, sem redução neste mês: {{ k.asset }}.</li>{% endfor %}
+    {% if advisor.note %}<li>Nota para a redação: "{{ advisor.note }}"</li>{% endif %}
+  </ul>
+  {% endif %}
+</section>
+
+<section>
+  <h2>3. Para conversar com o cliente</h2>
+  {% if talk_points %}
+  <ul>{% for p in talk_points %}<li><strong>{{ p.asset }}</strong>: {{ p.why | join('; ') }}. É um convite à conversa, não uma venda.</li>{% endfor %}</ul>
+  {% else %}<p>Nenhum ponto neste mês.</p>{% endif %}
+</section>
+
+{% if judge %}
+<section>
+  <h2>4. Revisor automático (um segundo LLM lê a carta; ele não muda nada)</h2>
+  <div class="wide"><table>
+    <thead><tr><th>Critério</th><th>Nota</th><th>Trecho mais fraco</th><th>Motivo</th></tr></thead>
+    <tbody>
+    {% for name, s in judge.scores.items() %}
+    <tr class="{{ 'low' if s.score < 4 }}"><td>{{ s.label }}</td><td class="num">{{ s.score }}</td><td>"{{ s.evidence }}"</td><td>{{ s.reason }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="muted">A nota não aprova nem barra a carta: quem decide são as conferências do código. Ela aponta o trecho a ler primeiro.</p>
+</section>
+{% endif %}
+
+<section>
+  <h2>5. Por que confiar</h2>
+  <h3>Conferências que passaram</h3>
+  <ul>{% for c in checks %}<li>{{ c.step }}: {{ c.passed }} conferências (<a href="{{ c.file }}">{{ c.file }}</a>).</li>{% endfor %}</ul>
+  <h3>O que cada LLM recebeu</h3>
+  <div class="wide"><table>
+    <thead><tr><th>Etapa</th><th>Viu</th><th>Entradas</th><th>Tokens</th></tr></thead>
+    <tbody>
+    {% for g in llm %}
+    <tr><td>{{ g.label }} <span class="muted">({{ g.graph }})</span></td><td>{{ g.saw }}</td><td><a href="{{ g.inputs }}">{{ g.graph }}.json</a></td><td class="num">{{ g.tokens }}{% if g.attempts > 1 %}<br><span class="muted">{{ g.attempts }} tentativas</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <details>
+    <summary>De onde vem cada número da carta ({{ facts | length }})</summary>
+    <div class="wide"><table>
+      <thead><tr><th>O que é</th><th>Valor</th><th>Fonte</th></tr></thead>
+      <tbody>
+      {% for f in facts %}<tr><td>{{ f.label }}</td><td class="num">{{ f.value }}</td><td>{{ f.source }}</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </details>
+</section>
+
+<section>
+  <h2>6. Para mudar a carta</h2>
+  <p>Não edite o PDF. Escreva o que decidiu em <code>advisor.yaml</code>, nesta pasta, e rode o mesmo comando:
+    só as etapas afetadas rodam de novo, e todas as conferências valem para a nova versão.</p>
+  <pre>{{ decisions }}</pre>
+</section>
+</body>
+</html>

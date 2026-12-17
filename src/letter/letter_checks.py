@@ -6,8 +6,9 @@ goes to the advisor, and the v1 letter, which must fail them.
      of the fact's anchors). A right number given to the wrong thing fails, and
      so does a comparison with the CDI or the Ibovespa told the other way round.
   2. People: the letter greets the client by name, and no one else.
-  3. Compliance: the legal notice is there; no promise of returns; no sale
-     suggested for an asset under review (a drop asks for a talk, never a sale);
+  3. Compliance: the legal notice is there; no promise of returns; it suggests
+     and never orders (no "compre", "você deve vender", "vamos aplicar", no
+     urgency); no sale suggested for an asset under review (a drop asks for a talk, never a sale);
      no mention of an asset the advisor must confirm first (the matured bond);
      only known tickers; no return of the month next to an IPCA of another month.
   4. Content: every suggested move and every point to talk about is in the
@@ -20,7 +21,7 @@ from collections import defaultdict
 from src.letter.facts import LetterContext
 from src.qa.check import Check
 from src.qa.numbers import key, readings
-from src.qa.text import normalize, plain
+from src.qa.text import english_words, normalize, plain
 
 MAX_WORDS = 550  # the LLM's text; with the table and the legal notice, two pages
 # Digits glued to letters are names, not numbers: LREN3, C6, B3.
@@ -42,6 +43,20 @@ PROMISES = [
     "sem perdas",
 ]
 SELL_WORDS = ["vend", "reduz", "zerar", "resgat", "sair d", "desfaz", "se desfazer"]
+# The letter suggests; the client decides with the advisor, who does not manage
+# the money (item 6 of the XP report's legal notice). These are the ways a text
+# orders instead: an obligation, a first person that would carry out the trade,
+# an imperative, or urgency. Matched on the text without accents.
+ACTIONS = r"(?:comprar|vender|aplicar|investir|resgatar|reduzir|zerar|realocar|trocar|sair)"
+TRADES = r"(?:a compra|a venda|a aplicacao|o resgate|a realocacao|a reducao)"
+ORDER_PATTERNS = [
+    rf"\b(?:voce\s+)?(?:deve|devera|deveria|precisa|tem que|e preciso|e necessario)\s+{ACTIONS}\b",
+    rf"\b(?:vamos|iremos|faremos|vou|irei|realizaremos)\s+(?:fazer\s+)?(?:{ACTIONS}|{TRADES})\b",
+    r"\b(?:recomend|orient|aconselh)\w*\s+que\s+(?:voce\s+)?"
+    r"(?:compre|venda|aplique|invista|resgate|reduza|zere)\b",
+    r"(?:^|[.!?]\s+)(?:compre|venda|aplique|invista|resgate|reduza|zere|realoque)\s",
+    r"\b(?:imediatamente|o quanto antes|agora mesmo|nao perca|aproveite)\b",
+]
 # A sign that doubles or contradicts the word before it. "caiu -16,38%" reads as a
 # double negative (a rise?), "subiu -2%" contradicts itself. "subiu +6,22%" is only
 # redundant, so it passes.
@@ -56,8 +71,8 @@ QUOTE = re.compile(r"[\"“]([^\"“”]{12,}?)[\"”]")
 ELLIPSIS = re.compile(r"\.\.\.|…|\[\.\.\.\]")
 # Words that say a scenario is good for an asset; the scenario must not say them of one the plan reduces.
 FAVOR_WORDS = ["favorec", "favoravel", "benefici", "impulsion", "vantag", "positivo para", "bom para", "ganhar com"]
+CHART = re.compile(r"\bgrafico", re.I)  # on the text without accents
 MARKUP = re.compile(r"\||\*\*|^#|^\s*[-*•]\s|\n", re.M)
-ENGLISH = {"the", "and", "with", "which", "this", "that", "will", "should", "portfolio's"}
 
 
 def _is_year(value: float) -> bool:
@@ -148,6 +163,7 @@ def period_checks(text: str, ctx: LetterContext) -> list[Check]:
 def style_checks(written_sections: dict[str, str], ctx: LetterContext) -> list[Check]:
     """Each part is one plain paragraph; signs read clearly; quotes are the report's words."""
     markup = [name for name, text in written_sections.items() if MARKUP.search(text.strip())]
+    charts = [name for name, text in written_sections.items() if CHART.search(plain(text))]
     written = "\n".join(written_sections.values())
     confusing = [m.group(0) for m in CONFUSING_SIGN.finditer(written)]
     sources = [normalize(f.value) for f in ctx.facts if f.key.startswith("scenario_")]
@@ -163,6 +179,11 @@ def style_checks(written_sections: dict[str, str], ctx: LetterContext) -> list[C
             f"parts with markup: {markup or 'none'}",
         ),
         Check(
+            "does not refer to a chart (a chart may be left out to fit two pages)",
+            not charts,
+            f"parts that mention a chart: {charts or 'none'}",
+        ),
+        Check(
             "no sign that doubles or contradicts a fall or rise ('caiu -16,38%')",
             not confusing,
             f"found: {confusing or 'none'}",
@@ -172,11 +193,14 @@ def style_checks(written_sections: dict[str, str], ctx: LetterContext) -> list[C
 
 
 def coherence_checks(written_sections: dict[str, str], ctx: LetterContext) -> list[Check]:
-    """The scenario does not cheer an asset that the suggestions then ask to reduce.
+    """The scenario does not cheer an asset that the suggestions then ask to reduce,
+    and the month's paragraph names the month's largest loss.
 
     A fund can be both CDI-linked (a higher Selic helps it) and private credit
     (reduced for the profile's cap). Saying the first and then reducing it, with
-    no word on why, reads as a contradiction.
+    no word on why, reads as a contradiction. A month told without its largest
+    loss, or with it but not its size ("um leve recuo"), reads better than it was;
+    the LLM judge did not catch either (scripts/eval_judge.py), so code checks it.
     """
     reduced = [m for m in ctx.moves if m.get("action") == "reduce"]
     cheered = []
@@ -188,12 +212,24 @@ def coherence_checks(written_sections: dict[str, str], ctx: LetterContext) -> li
                 for m in reduced
                 if any(plain(a) in lowered for a in m["anchors"])
             ]
+    loss = ctx.largest_loss
+    month = plain(written_sections.get("month", ""))
+    loss_named = loss is None or (
+        any(plain(a) in month for a in loss["anchors"]) and any(plain(size) in month for size in loss["sizes"])
+    )
     return [
         Check(
             "the scenario does not favor an asset the plan suggests reducing",
             not cheered,
             "; ".join(cheered) or "none",
-        )
+        ),
+        Check(
+            "the month names its largest loss and its size",
+            loss_named,
+            "no loss this month"
+            if loss is None
+            else f"{loss['asset']} with {' or '.join(loss['sizes'])}: {'named' if loss_named else 'missing'}",
+        ),
     ]
 
 
@@ -242,6 +278,7 @@ def compliance_checks(text: str, ctx: LetterContext) -> list[Check]:
     """Legal notice, no promise, no sale of a holding to talk about, no hidden asset, known tickers."""
     lowered = plain(text)
     promises = [p for p in PROMISES if plain(p) in lowered]
+    orders = sorted({m.group(0).strip(" .!?") for p in ORDER_PATTERNS for m in re.finditer(p, lowered, re.M)})
     sells = []
     for point in ctx.talk_points:
         for sentence in sentences(text):
@@ -261,6 +298,7 @@ def compliance_checks(text: str, ctx: LetterContext) -> list[Check]:
             "present" if legal and legal in plain(" ".join(text.split())) else "missing",
         ),
         Check("no promise of returns", not promises, f"found: {promises or 'none'}"),
+        Check("suggests, never orders", not orders, f"found: {orders or 'none'}"),
         Check("no sale suggested for an asset under review", not sells, "; ".join(sells) or "none"),
         Check("no mention of an asset the advisor must confirm first", not hidden, f"mentioned: {hidden or 'none'}"),
         Check("only known tickers", not unknown, f"unknown: {unknown or 'none'}"),
@@ -273,7 +311,7 @@ def content_checks(written: str, ctx: LetterContext) -> list[Check]:
     missing_moves = [m["asset"] for m in ctx.moves if not any(plain(a) in lowered for a in m["anchors"])]
     missing_points = [p["asset"] for p in ctx.talk_points if not any(plain(a) in lowered for a in p["anchors"])]
     words = re.findall(r"[A-Za-zÀ-ÿ']+", written)
-    english = sorted({w for w in words if w.lower() in ENGLISH})
+    english = english_words(written)
     return [
         Check("every suggested move is in the text", not missing_moves, f"missing: {missing_moves or 'none'}"),
         Check("every point to talk about is in the text", not missing_points, f"missing: {missing_points or 'none'}"),

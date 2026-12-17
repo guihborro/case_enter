@@ -35,7 +35,9 @@ Restrições: carta de até 2 páginas, PT-BR, formato carta; data de referênci
 4. Regras do perfil → `candidates.json`: código (`config/`).
 5. Sugestões → `recommendations.json`: LLM escolhe dentro dos candidatos; código valida.
 6. Carta → `letter.json`: LLM escreve; código confere cada número.
-7. PDF: modelo HTML → Chromium (Playwright); até 2 páginas.
+7. PDF: modelo HTML → Chromium (Playwright); até 2 páginas (se passar, tira um gráfico, nunca texto).
+8. Juiz → `judge.json`: outro LLM dá nota 1–5 em 4 critérios; não muda nem barra a carta.
+9. Folha do assessor → `revisao.html`: código. O assessor decide em `advisor.yaml` e roda de novo.
 Híbrido: Python faz dados, contas, regras, validação e PDF. As chamadas de LLM ficam
 em grafos do Rivet (inglês, com Graph Input/Output), chamados pelo Python via
 `@ironclad/rivet-node`.
@@ -46,7 +48,8 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
   o LLM), `*_checks.py` (funções puras: resposta → lista de `Check`), `<passo>.py` (cola:
   prepara entradas, `call_with_checks`, `save_step_result`).
 - Compartilhado: `src/llm` (Rivet, padrão do passo, avaliações), `src/qa`, `src/market`,
-  `src/paths.py`, `src/files.py`, `src/config.py`, `src/format_br.py`.
+  `src/paths.py`, `src/files.py`, `src/config.py`, `src/format_br.py`, `src/decisions.py`
+  (o `advisor.yaml`: o `run.py` lê uma vez e passa a cada passo só a sua parte).
 - Dependência num só sentido: `run.py` → passos → compartilhado. Passos não chamam a
   lógica uns dos outros; trocam dados pelos JSON de `output/` e só compartilham schemas.
 - Docstring e tipos em toda função; `ruff check` e `ruff format` (config em `pyproject.toml`).
@@ -87,6 +90,20 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
   Saudação neutra ("Olá, Albert,"): o extrato não diz o gênero. Alertas vão ao assessor
   em `letter.json`, não à carta.
 - O IPCA publicado é de outro mês: nunca na mesma frase que um rendimento do mês.
+- A carta sugere, nunca manda: conferência reprova imperativo ("compre"), obrigação
+  ("você deve vender"), 1ª pessoa que executa ("vamos aplicar") e urgência.
+- A carta nunca cita gráfico: o gráfico pode sair para caber em 2 páginas.
+- O mês nomeia a maior perda e o tamanho dela (R$ ou %): o juiz não pegava perda escondida
+  nem amenizada ("um leve recuo"), então virou conferência de código.
+- Cada número tem fonte (`Fact.source`, PT-BR) em `letter.json` e na folha do assessor;
+  o LLM não vê a fonte.
+- Juiz: nota é ponteiro, não portão. Critério só fica se pegar carta estragada de propósito
+  com palavras diferentes das regras (honestidade pegou 0 de 4 e saiu). Calibrar com notas
+  cegas de assessores antes de ordenar fila real.
+- `advisor.yaml` só estreita o que as regras permitem (remove, keep), nunca amplia; `note` só
+  muda redação; texto livre nunca chega ao plano. Id ou nome desconhecido para a execução.
+- Se o assessor tira todas as compras, as reduções do perfil continuam e o dinheiro fica em
+  caixa (a conferência de faixa permite): elas corrigem limite de risco.
 
 ## Fatos verificados dos dados
 - Patrimônio R$ 386.858,82 = investido R$ 312.186,20 + saldo R$ 74.672,62.
@@ -96,7 +113,8 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
 - O extrato é, na prática, de abril/2024: os preços das 4 ações são os fechamentos
   reais de 05/04/2024 (LREN3 16,94; ARZZ3 56,58; HAPV3 3,97; MRFG3 10,26) e a cota
   dos fundos é de 04–05/04/2024.
-- HAPV3 no CSV mistura anos: 2,25 = fechamento real de 07/05/2025; 3,97 = 05/04/2024.
+- HAPV3 no CSV mistura anos: 2,25 = fechamento real de 07/05/2025 (na coluna "Last month
+  price"); 3,97 = 05/04/2024 (na coluna "Current price"). Daí o +76,44%.
   Mês real (07/04→07/05/2025): 2,06 → 2,25. MRFG3 a 12,27 não bate com nenhuma data.
   A HAPV3 responde por 46% do ganho do mês: sem ela, ações −1,34% (não +3,30%) e
   ativos com dado +1,67% (não +3,02%). O Yahoo ajusta preços pelo grupamento (07/05/2025
@@ -183,3 +201,16 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
      do valor; e-mail `email.eml` com o PDF anexado e sem destinatário (código, sem LLM).
    - Coerência: o resumo separa os ativos que o plano reduz, e uma conferência reprova cenário
      que elogia o que o plano reduz (20 conferências na carta). 132 testes; relatório em 2 páginas.
+10. Assessor e confiança (17/12/2026), com guardrails apertados para o gpt-4.1:
+   - Sempre 2 páginas: `fit_to_pages` tira gráficos numa ordem fixa (contribuições, alocação,
+     mês); `render.json` → `left_out_to_fit`. Albert cabe com os 3.
+   - Carta: 23 conferências (+ linguagem de ordem, + não cita gráfico, + maior perda e tamanho).
+     O prompt pede explicar cada termo técnico na primeira vez.
+   - Fonte de cada número: tabela em `docs/pipeline.md`.
+   - Juiz (`src/judge/`, grafo `judge_letter`): clareza, tom, sem pressão, porquê de cada
+     sugestão; o trecho mais fraco dá a nota e o código confere que está na carta. Medição
+     (`scripts/eval_judge.py`): 4 de 4 cartas estragadas pegas, 12/12 aceitas na 1ª, ≈2 mil
+     tokens. Na carta do Albert: clareza 3 (termo sem explicação), resto 5.
+   - Folha do assessor (`src/advisor/`, `revisao.html`) + `advisor.yaml` (remove, keep,
+     confirmed, note). Teste: remove C3 → plano novo com Tesouro IPCA+ 2029, Selic 2031 e Ibiuna,
+     ainda R$ 77.300; carta de 744 → 671 palavras; tudo passou na 1ª. 181 testes.

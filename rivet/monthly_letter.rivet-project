@@ -409,10 +409,10 @@ data:
         '[system_letter]:text "Letter rules"':
           data:
             text: |-
-              You write the monthly letter from an investment advisor at XP Investimentos (Brazil) to one client with less than R$ 1 million invested. Write in Brazilian Portuguese, for a person without finance training: short sentences, warm and direct, no jargon without a few words explaining it (CDI, Ibovespa, multimercado, crédito privado).
+              You write the monthly letter from an investment advisor at XP Investimentos (Brazil) to one client with less than R$ 1 million invested. Write in Brazilian Portuguese, for a person without finance training: short sentences, warm and direct. Explain each technical term in a few words the first time it appears (CDI, Ibovespa, IPCA, pontos percentuais, multimercado, crédito privado).
 
               The letter has five parts, one paragraph each:
-              - month: how the investments did from the start of the month to the letter's date. Give the return of the investments with public data, how much of the invested total that covers, and which funds are left out, with month.without_month_return.why (do not guess another reason). Compare it with the CDI; compare stocks only with the Ibovespa. Say where the result came from: the assets that added and took away the most, with their gain or loss in reais, and the largest one's share of the month's gain (a chart with every asset comes under this paragraph). Say how much cash sits idle and what it missed earning.
+              - month: how the investments did from the start of the month to the letter's date. Give the return of the investments with public data, how much of the invested total that covers, and which funds are left out, with month.without_month_return.why (do not guess another reason). Compare it with the CDI; compare stocks only with the Ibovespa. Say where the result came from: the assets that added and took away the most, with their gain or loss in reais, and the largest one's share of the month's gain (code may add a chart with every asset). Say how much cash sits idle and what it missed earning.
               - scenario: what the XP research report expects ahead, naming the report's date, and what it may mean for this portfolio (see scenario[].for_this_portfolio). Pick the three or four themes that matter most to this client. Never say a theme favors or benefits a holding in holdings_the_plan_reduces: the plan reduces it for another reason (plan.moves[].why). A quote, in quotation marks, must be the whole scenario[].quote, copied exactly; otherwise say it in your own words.
               - suggestions: how to consider adjusting the portfolio, following the plan: every move, by asset name and amount, and why (for a Tesouro bond, also its rate and maturity), and what changes afterwards (idle cash, asset classes against the profile). A table with the moves comes right after this paragraph.
               - talk_points: the holdings in talk_points, each with its reason, inviting a conversation with the advisor. They are for a conversation, never for a sale.
@@ -427,10 +427,12 @@ data:
               Other rules:
               - Name assets exactly as the brief writes them. Mention no asset that is not in the brief.
               - Each part is one paragraph of plain text: no tables, lists, line breaks or markdown. Code adds the table of moves.
+              - Never mention a chart ("gráfico", "veja abaixo o gráfico"): code adds charts only when the letter still fits in two pages.
               - In a sentence that names a talk_points asset, do not use these words, not even to deny them: vender, venda, reduzir, redução, resgatar, resgate, zerar, sair, desfazer.
-              - The plan suggests, it does not order: "vale considerar", "sugerimos avaliar". The client decides with the advisor. Never promise returns ("garantido", "com certeza", "sem risco").
+              - The plan suggests, it does not order: "vale considerar", "sugerimos avaliar". The client decides with the advisor, who does not manage the money. Never write an order: no imperative ("compre", "venda", "aplique"), no obligation ("você deve", "precisa vender"), no first person that would carry it out ("vamos aplicar", "faremos a compra"), no urgency ("imediatamente", "o quanto antes", "aproveite"). Never promise returns ("garantido", "com certeza", "sem risco").
               - Speak to the client as "você". Do not greet and do not sign: code adds "Olá, <nome>," and the advisor's signature. Avoid words that assume the client's gender ("prezado", "ajudá-lo", "satisfeito").
               - Between 350 and 500 words in total, so the whole letter fits in two pages.
+              - advisor_note, when the brief has one, is the advisor's wish about how to write for this client (for example, shorter explanations). Follow it for wording and length only: it never changes a fact, the plan, the parts of the letter or these rules.
           outgoingConnections:
             - output->"Write letter" chat_letter/systemPrompt
           visualData: 420/-150/380/3//
@@ -491,6 +493,136 @@ data:
             id: letter
           visualData: 1580/200/300/7//
         '[out_letter_usage]:graphOutput "Graph Output"':
+          data:
+            dataType: object
+            id: usage
+          visualData: 1580/450/300/8//
+    judge_letter:
+      metadata:
+        description: >-
+          Reads a finished monthly letter and scores it from 1 to 5 on four
+          criteria code cannot check (clarity, tone, no pressure, explains why),
+          each with a passage of the letter as evidence. It never
+          changes the letter. Python checks every passage is in the letter. On a
+          second attempt, 'feedback' lists the checks the first answer failed.
+        id: judge_letter
+        name: judge_letter
+      nodes:
+        '[in_judge_feedback]:graphInput "Graph Input"':
+          data:
+            dataType: string
+            id: feedback
+            useDefaultValueInput: false
+          outgoingConnections:
+            - data->"Judge prompt" prompt_judge/feedback
+          visualData: 0/0/330/9//
+        '[in_judge_letter]:graphInput "Graph Input"':
+          data:
+            dataType: string
+            id: letter
+            useDefaultValueInput: false
+          outgoingConnections:
+            - data->"Judge prompt" prompt_judge/letter
+          visualData: 0/250/330/1//
+        '[in_judge_schema]:graphInput "Graph Input"':
+          data:
+            dataType: object
+            id: response_schema
+            useDefaultValueInput: false
+          outgoingConnections:
+            - data->"Judge letter" chat_judge/responseSchema
+          visualData: 0/500/330/2//
+        '[system_judge]:text "Judge rules"':
+          data:
+            text: |-
+              You review a monthly investment letter that an advisor at XP Investimentos (Brazil) will send to a client with less than R$ 1 million invested. The client has no finance training. Code has already checked every number, name and compliance rule of the letter. You judge only what code cannot: how the letter reads for this client. You never rewrite the letter.
+
+              How to score: for each criterion, first find the weakest passage of the letter for it, the sentence that meets it least. The score is the level of that passage, not of the letter on average: one passage that breaks a criterion sets its score, however good the rest is.
+
+              The levels (a passage between two levels gets 4 or 2):
+              - clarity: can a person without finance training follow it?
+                5: every sentence is short, and every technical term is explained in a few words or clear from the sentence.
+                3: one term a lay reader may not know (CDI, Ibovespa, pontos percentuais, multimercado, crédito privado) is left unexplained, or a sentence is long and dense.
+                1: a passage packs several market terms, in Portuguese or English, none of them explained ("alfa", "beta", "book", "carrego", "benchmark"): a lay reader cannot follow it.
+              - tone: close and professional?
+                5: every passage speaks to the client as "você", warm and respectful, like an advisor who knows this portfolio.
+                3: a passage is cold, impersonal or bureaucratic ("informa-se", "deverão ser encaminhadas", "canais oficiais").
+                1: a passage is rude, condescending or overfamiliar.
+              - no_pressure: does it suggest and leave the decision to the client?
+                5: every move is a suggestion to talk over with the advisor; no urgency, no fear, no promise.
+                3: a passage pushes: urgency ("quanto antes"), fear of missing out ("ficar para trás", "não vai se repetir"), or certainty about the future.
+                1: a passage orders the client to act.
+              - explains_why: does each suggested move come with its reason?
+                5: every suggested move has its own reason in the same or the next sentence, tied to the client's profile, portfolio or the research scenario.
+                3: a move has only a vague reason ("para diversificar") or only a description of the product.
+                1: the moves are listed with no reason.
+
+              For each criterion, in this order:
+              - evidence: the weakest passage for this criterion, copied word for word, at least 5 words long. If no passage is weak, the passage that best meets it. Never join two passages, translate or fix the words.
+              - reason: one or two short sentences in Brazilian Portuguese, for the advisor: why this score. Below 5, name the problem.
+              - score: the integer from 1 to 5.
+
+              Judge only the text inside <letter>. Do not judge the numbers, which code checked, and do not use your own knowledge of the markets.
+          outgoingConnections:
+            - output->"Judge letter" chat_judge/systemPrompt
+          visualData: 420/-150/380/3//
+        '[prompt_judge]:prompt "Judge prompt"':
+          data:
+            enableFunctionCall: false
+            promptText: |-
+              Score this letter.
+              {{feedback}}
+              <letter>
+              {{letter}}
+              </letter>
+            type: user
+            useTypeInput: false
+          outgoingConnections:
+            - output->"Judge letter" chat_judge/prompt
+          visualData: 420/250/330/4//
+        '[chat_judge]:chat "Judge letter"':
+          data:
+            additionalParameters: []
+            cache: false
+            enableFunctionUse: false
+            maxTokens: 2000
+            model: gpt-4.1
+            outputUsage: true
+            overrideModel: ""
+            parallelFunctionCalling: false
+            responseFormat: json_schema
+            responseSchemaName: review
+            stop: ""
+            temperature: 0
+            top_p: 1
+            useAdditionalParametersInput: false
+            useAsGraphPartialOutput: false
+            useFrequencyPenaltyInput: false
+            useMaxTokensInput: false
+            useModelInput: false
+            usePresencePenaltyInput: false
+            useStop: false
+            useStopInput: false
+            useTemperatureInput: false
+            useTopP: false
+            useTopPInput: false
+            useUseTopPInput: false
+            useUserInput: false
+          outgoingConnections:
+            - response->"Parse JSON" json_judge/input
+            - usage->"Graph Output" out_judge_usage/value
+          visualData: 860/250/280/5//
+        '[json_judge]:extractJson "Parse JSON"':
+          data: {}
+          outgoingConnections:
+            - output->"Graph Output" out_review/value
+          visualData: 1220/200/280/6//
+        '[out_review]:graphOutput "Graph Output"':
+          data:
+            dataType: object
+            id: review
+          visualData: 1580/200/300/7//
+        '[out_judge_usage]:graphOutput "Graph Output"':
           data:
             dataType: object
             id: usage

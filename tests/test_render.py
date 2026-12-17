@@ -32,7 +32,7 @@ from src.render.charts import (
 from src.render.email_draft import build_email
 from src.render.fonts import font_faces, text_width
 from src.render.html import amounts_whole, contribution_rows, figures, letter_html, place_figures
-from src.render.pdf import RenderRejected, build_pdf, printed_pieces, render_checks
+from src.render.pdf import RenderRejected, build_pdf, fit_to_pages, printed_pieces, render_checks
 from tests.test_letter import CONFIG, CTX, HIDDEN, MACRO, METRICS, PLAN, V, good_letter
 from tests.test_month import REFERENCE
 
@@ -234,6 +234,31 @@ def test_a_letter_too_long_for_two_pages_is_rejected(tmp_path):
     assert [c.name for c in rejected.value.failures] == ["at most 2 pages"]
     assert not (tmp_path / "letter.pdf").exists()
     assert (tmp_path / "letter_rejected.pdf").exists() and (tmp_path / "render_rejected.json").exists()
+
+
+@pytest.mark.parametrize(
+    ("pages_by_left_out", "expected"),
+    [
+        ({0: 2}, []),  # fits: every chart stays
+        ({0: 3, 1: 2}, ["contributions"]),  # the largest chart goes first
+        ({0: 3, 1: 3, 2: 2}, ["contributions", "allocation"]),
+        ({0: 3, 1: 3, 2: 3, 3: 3}, ["contributions", "allocation", "month_returns"]),  # still too long
+    ],
+)
+def test_charts_are_left_out_one_at_a_time_until_the_letter_fits(pages_by_left_out, expected):
+    printed = []
+
+    def print_with(leave_out: frozenset[str]) -> int:
+        printed.append(leave_out)
+        return pages_by_left_out[len(leave_out)]
+
+    assert fit_to_pages(print_with) == expected
+    assert printed[-1] == frozenset(expected)  # the file left on disk is the last one printed
+
+
+def test_a_chart_left_out_is_not_on_the_page():
+    page = letter_html(letter_json(), ALLOCATION, CONFIG["headings"], leave_out={"contributions"})
+    assert "De onde veio o resultado" not in page and "Rendimento de" in page
 
 
 def test_an_amount_never_breaks_after_the_currency_sign():

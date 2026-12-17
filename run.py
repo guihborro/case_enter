@@ -7,6 +7,10 @@ One run = one client + one reference date = one letter. Every step writes its
 result to output/<client>/<YYYY-MM>/, so any number in the letter can be traced
 back to the file (and the input) that produced it. The macro view is read once
 per month for every client and kept in output/_monthly/<YYYY-MM>/.
+
+The advisor reads revisao.html, writes their decisions in advisor.yaml in the
+same folder (src/decisions.py) and runs the same command again: the cache
+reruns only the steps those decisions change.
 """
 
 import argparse
@@ -15,8 +19,12 @@ from datetime import date
 from pathlib import Path
 
 from src import format_br as br
+from src.advisor.sheet import build_sheet
+from src.decisions import FILE_NAME as DECISIONS_FILE
+from src.decisions import DecisionError, Decisions, load_decisions
 from src.files import read_json
 from src.ingest.statement import build_portfolio
+from src.judge.judge import JudgeRejected, build_judgement
 from src.letter.letter import build_letter
 from src.llm.checked_call import StepRejected
 from src.metrics.month import build_metrics
@@ -38,8 +46,10 @@ STEPS = [
     ("recommend", "recommendations.json", "LLM picks within the candidates; code validates"),
     ("letter", "letter.json", "LLM writes the letter; code checks every number"),
     ("render", "letter.pdf", "code renders the HTML template to PDF (max 2 pages) and drafts the email"),
+    ("judge", "judge.json", "a second LLM scores how the letter reads (1-5); it never changes it"),
+    ("advisor", "revisao.html", "code builds the advisor sheet: what to confirm, decide and send"),
 ]
-LLM_STEPS = ["statement", "macro_view", "recommend", "letter"]
+LLM_STEPS = ["statement", "macro_view", "recommend", "letter", "judge"]
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -84,6 +94,8 @@ def run_pipeline(args: argparse.Namespace) -> None:
     out_dir = client_output_dir(args.client, month)
     out_dir.mkdir(parents=True, exist_ok=True)
     print(f"Client: {args.client} | reference date: {args.date} | output: {out_dir.relative_to(ROOT)}")
+    decisions = load_decisions(out_dir)
+    report_decisions(decisions)
 
     portfolio_file = build_portfolio(client_dir, out_dir, refresh=args.refresh["statement"])
     print(f"  [done] statement   -> {portfolio_file.name}")
@@ -95,13 +107,17 @@ def run_pipeline(args: argparse.Namespace) -> None:
     macro = MacroView.model_validate(read_json(macro_file))
     report_macro_view(macro, macro_file, args.date)
 
-    candidates_file = build_candidates_file(metrics_file, client_dir, out_dir, args.date, macro_file)
+    candidates_file = build_candidates_file(
+        metrics_file, client_dir, out_dir, args.date, macro_file, decisions.remove, decisions.keep
+    )
     report_candidates(read_json(candidates_file))
 
     plan_file = build_recommendations(candidates_file, macro, out_dir, refresh=args.refresh["recommend"])
     report_plan(read_json(plan_file))
 
-    letter_file = build_letter(out_dir, macro, refresh=args.refresh["letter"])
+    letter_file = build_letter(
+        out_dir, macro, refresh=args.refresh["letter"], advisor_note=decisions.note, confirmed=decisions.confirmed
+    )
     report_letter(read_json(letter_file))
 
     render_file = build_pdf(out_dir)
@@ -110,8 +126,24 @@ def run_pipeline(args: argparse.Namespace) -> None:
     email_file = build_email(out_dir)
     print(f"  [done] email       -> {email_file.name} (PDF attached; the advisor adds the client's address and sends)")
 
+    try:
+        report_judge(read_json(build_judgement(out_dir, refresh=args.refresh["judge"])))
+    except JudgeRejected as rejected:  # a score is a pointer, not a gate: the letter goes on without one
+        print(f"  [no score] judge   -> {rejected.report.name}: the advisor sheet asks for a careful reading")
+
+    command = f"python run.py --client {args.client} --date {args.date}"
+    sheet_file = build_sheet(out_dir, monthly_output_dir(month), command)
+    print(f"  [done] advisor     -> {sheet_file.name} (open it to confirm, decide and send)")
+
 
 # ---------- what each step prints ----------
+
+
+def report_decisions(decisions: Decisions) -> None:
+    """The advisor's decisions in effect, if there is an advisor.yaml."""
+    if decisions:
+        shown = {k: v for k, v in decisions.as_dict().items() if v}
+        print(f"  [advisor] {DECISIONS_FILE}: " + "; ".join(f"{k} {v}" for k, v in shown.items()))
 
 
 def report_metrics(metrics: dict) -> None:
@@ -140,6 +172,10 @@ def report_candidates(candidates: dict) -> None:
     )
     if candidates["research"]["note"]:
         print(f"    - {candidates['research']['note']}")
+    for removed in candidates["advisor"]["removed"]:
+        print(f"    - left out by the advisor: {removed['id']} ({removed['action']} {removed['asset']})")
+    for kept in candidates["advisor"]["kept"]:
+        print(f"    - kept by the advisor, not reduced: {kept['asset']}")
 
 
 def report_plan(plan: dict) -> None:
@@ -159,8 +195,10 @@ def report_letter(letter: dict) -> None:
         f"  [done] letter      -> letter.json ({letter['checks']['passed']} checks passed, "
         f"{letter['words']['whole_letter']} words; text in letter.txt)"
     )
-    for note in letter["advisor_notes"]:
-        print(f"    - check before sending: {note}")
+    for alert in letter["alerts"]["to_confirm"]:
+        print(f"    - confirm before sending [{alert['id']}]: {alert['message']}")
+    if letter["alerts"]["confirmed"]:
+        print(f"    - confirmed by the advisor: {', '.join(a['id'] for a in letter['alerts']['confirmed'])}")
 
 
 def report_render(render: dict) -> None:
@@ -169,6 +207,16 @@ def report_render(render: dict) -> None:
         f"  [done] render      -> {render['pdf']} ({render['pages']} pages, "
         f"{render['checks']['passed']} checks passed; the page itself in letter.html)"
     )
+    if render.get("left_out_to_fit"):
+        print(f"    - charts left out to fit in two pages: {', '.join(render['left_out_to_fit'])}")
+
+
+def report_judge(judge: dict) -> None:
+    """The judge's scores, and the criteria the advisor should read first."""
+    scores = ", ".join(f"{name} {s['score']}" for name, s in judge["scores"].items())
+    print(f"  [done] judge       -> judge.json (lowest {judge['lowest']}, average {judge['average']}: {scores})")
+    for name in judge["to_read"]:
+        print(f"    - read: {judge['scores'][name]['label']}: {judge['scores'][name]['reason']}")
 
 
 def report_rejection(rejected: ChecksFailed) -> None:
@@ -188,6 +236,9 @@ def main(argv: list[str] | None = None) -> None:
         run_pipeline(args)
     except ChecksFailed as rejected:
         report_rejection(rejected)
+        raise SystemExit(1) from None
+    except DecisionError as error:  # the advisor's file: fix it and run again
+        print(f"  [stopped] {error}")
         raise SystemExit(1) from None
 
 

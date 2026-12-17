@@ -53,13 +53,21 @@ def scenario(candidates: dict, macro: MacroView | None, hidden: set[str], reduce
 
 
 def brief(
-    ctx: LetterContext, metrics: dict, candidates: dict, plan: dict, macro: MacroView | None, profile: dict
+    ctx: LetterContext,
+    metrics: dict,
+    candidates: dict,
+    plan: dict,
+    macro: MacroView | None,
+    profile: dict,
+    advisor_note: str = "",
 ) -> dict:
     """What the LLM sees: the fact sheet and what each part of the letter needs.
 
     No client name, account or statement, and nothing about the hidden assets.
+    The advisor's note (advisor.yaml) is added only when there is one, for wording.
     """
     hidden = {h["asset"] for h in ctx.hidden}
+    note = {"advisor_note": advisor_note} if advisor_note else {}
     return {
         "profile": {
             "label": profile["label"],
@@ -103,4 +111,5 @@ def brief(
             ],
         },
         "talk_points": talk_points(candidates, metrics, profile),
+        **note,
     }

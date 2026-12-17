@@ -6,6 +6,10 @@ words that name it in a sentence (anchors). The LLM copies; letter_checks.py
 checks that every number in the letter is a fact and sits in a sentence with
 one of its anchors, so a right number cannot be given to the wrong thing.
 
+Each fact also says where it comes from (source): the statement, a public
+series and its window, the case's price file, the plan, or a calculation of
+code on those. The LLM does not see it; letter.json keeps it for the advisor.
+
 The LLM sees no name, no account and no statement: code adds the greeting and
 the signature. It does not see the matured bond either: the advisor must
 confirm where that money is before a letter mentions it.
@@ -69,12 +73,14 @@ class Fact:
         label: what it measures, in Portuguese (the LLM reads it).
         value: the text to copy, e.g. "19,3%".
         anchors: words that name it; one must be in the sentence that uses it ([] for dates).
+        source: where the number comes from, in Portuguese, for the advisor (never sent to the LLM).
     """
 
     key: str
     label: str
     value: str
     anchors: list[str]
+    source: str = ""
 
 
 @dataclass
@@ -87,6 +93,7 @@ class LetterContext:
     moves: list[dict] = field(default_factory=list)  # {"asset", "anchors", "action"}: must be in the text
     talk_points: list[dict] = field(default_factory=list)  # {"asset", "anchors"}: never suggest selling
     hidden: list[dict] = field(default_factory=list)  # {"asset", "anchors"}: must not be mentioned
+    largest_loss: dict | None = None  # {"asset", "anchors", "sizes"}: the month paragraph must name it and its size
     known_tickers: set[str] = field(default_factory=set)
     legal_notice: str = ""
 
@@ -99,13 +106,40 @@ class LetterContext:
 
 # ---------- the fact sheet, one group at a time (the order is the order the LLM reads) ----------
 
+STATEMENT = "Extrato da conta, lido pelo LLM e conferido pelo código (somas e cada valor escrito no extrato)"
+ON_STATEMENT = "Cálculo do código sobre o extrato"
+PLAN = "Plano de sugestões (passo 5)"
+
+
+def _window(metrics: dict) -> str:
+    """The month analyzed, as the sources write it: '07/04/2025 a 07/05/2025'."""
+    start, end = (date.fromisoformat(metrics["window"][k]) for k in ("start", "end"))
+    return f"{br.day(start)} a {br.day(end)}"
+
+
+def _return_source(position: dict, window: str) -> str:
+    """Where one asset's month return comes from: the case's price file or the fund's CVM quota."""
+    if position["kind"] == "stock":
+        prices = position["prices"]
+        return (
+            f"Arquivo de preços de ações do case: {br.brl(prices['last_month'])} no mês anterior, "
+            f"{br.brl(prices['current'])} agora"
+        )
+    return f"CVM, cota diária do fundo (CNPJ {position['cnpj']}), {window}"
+
 
 def _date_facts(metrics: dict) -> list[Fact]:
     """The letter's date and the start of the month analyzed."""
     reference, start = date.fromisoformat(metrics["reference_date"]), date.fromisoformat(metrics["window"]["start"])
     return [
-        Fact("reference_date", "Data da carta", br.day(reference), []),
-        Fact("month_start", "Início do mês analisado (o mês vai até a data da carta)", br.day(start), []),
+        Fact("reference_date", "Data da carta", br.day(reference), [], "Pedido da carta (data de referência)"),
+        Fact(
+            "month_start",
+            "Início do mês analisado (o mês vai até a data da carta)",
+            br.day(start),
+            [],
+            "Código: um mês antes da data da carta (hipótese: o arquivo de preços não diz a data do mês anterior)",
+        ),
     ]
 
 
@@ -113,15 +147,22 @@ def _total_facts(metrics: dict) -> list[Fact]:
     """Equity, invested, idle cash and what the cash missed earning."""
     totals, cash = metrics["totals"], metrics["cash"]
     return [
-        Fact("equity", "Patrimônio total", br.brl(totals["equity"]), ["patrimônio"]),
-        Fact("invested", "Total investido", br.brl(totals["invested"]), PORTFOLIO),
-        Fact("cash", "Saldo parado em conta", br.brl(totals["cash"]), CASH),
-        Fact("cash_share", "Saldo em conta, em % do patrimônio", br.pct(cash["share_of_equity_pct"], 1), CASH),
+        Fact("equity", "Patrimônio total", br.brl(totals["equity"]), ["patrimônio"], STATEMENT),
+        Fact("invested", "Total investido", br.brl(totals["invested"]), PORTFOLIO, STATEMENT),
+        Fact("cash", "Saldo parado em conta", br.brl(totals["cash"]), CASH, STATEMENT),
+        Fact(
+            "cash_share",
+            "Saldo em conta, em % do patrimônio",
+            br.pct(cash["share_of_equity_pct"], 1),
+            CASH,
+            f"{ON_STATEMENT}: saldo ÷ patrimônio",
+        ),
         Fact(
             "cash_missed",
             "Quanto o saldo parado deixou de render no mês se rendesse 100% do CDI",
             br.brl(cash["cdi_income_missed"]),
             CASH + ["cdi", "rend"],
+            f"Cálculo do código: saldo × CDI de {_window(metrics)} (Banco Central, série SGS 12), antes de impostos",
         ),
     ]
 
@@ -130,39 +171,48 @@ def _month_facts(metrics: dict) -> list[Fact]:
     """The month's return and gain: all assets with public data, stocks, funds."""
     month = metrics["month"]
     all_data = month["all_with_data"]
+    window = _window(metrics)
+    both = f"Cálculo do código, {window}: ações pelo arquivo de preços do case, fundos pela cota diária da CVM"
+    stocks = f"Cálculo do código, {window}: arquivo de preços de ações do case"
+    funds = f"Cálculo do código, {window}: cota diária de cada fundo na CVM"
     return [
         Fact(
             "month_return",
             "Rendimento no mês dos investimentos com dado público",
             br.pct(all_data["return_pct"], 2, signed=True),
             PORTFOLIO,
+            both,
         ),
         Fact(
             "month_pnl",
             "Ganho no mês dos investimentos com dado público",
             br.brl(all_data["pnl"]),
             PORTFOLIO + ["ganho", "result"],
+            both,
         ),
         Fact(
             "month_coverage",
             "Parte do total investido com rendimento do mês calculado",
             br.pct(all_data["share_of_invested_pct"], 1),
             PORTFOLIO,
+            f"{ON_STATEMENT}: valor dos ativos com rendimento do mês ÷ total investido",
         ),
         Fact(
             "stocks_return",
             "Rendimento no mês das ações",
             br.pct(month["stocks"]["return_pct"], 2, signed=True),
             ["ações"],
+            stocks,
         ),
-        Fact("stocks_pnl", "Ganho no mês das ações", br.brl(month["stocks"]["pnl"]), ["ações"]),
+        Fact("stocks_pnl", "Ganho no mês das ações", br.brl(month["stocks"]["pnl"]), ["ações"], stocks),
         Fact(
             "funds_return",
             "Rendimento no mês dos fundos com cota pública",
             br.pct(month["funds"]["return_pct"], 2, signed=True),
             ["fundos"],
+            funds,
         ),
-        Fact("funds_pnl", "Ganho no mês dos fundos com cota pública", br.brl(month["funds"]["pnl"]), ["fundos"]),
+        Fact("funds_pnl", "Ganho no mês dos fundos com cota pública", br.brl(month["funds"]["pnl"]), ["fundos"], funds),
     ]
 
 
@@ -173,13 +223,22 @@ def _benchmark_facts(metrics: dict) -> list[Fact]:
     ipca_month = f"{MONTHS[int(ipca['month'][5:7]) - 1]} de {ipca['month'][:4]}"
     above = comparisons["all_with_data_minus_cdi_pp"]
     stocks_gap = comparisons["stocks_minus_ibovespa_pp"]
+    window = _window(metrics)
+    ipca_source = "Banco Central, séries SGS 433 e 13522 (IBGE): o último IPCA já publicado na data da carta"
     return [
-        Fact("cdi", "CDI no mesmo período", br.pct(bench["cdi"]["return_pct"], 2), ["cdi"]),
+        Fact(
+            "cdi",
+            "CDI no mesmo período",
+            br.pct(bench["cdi"]["return_pct"], 2),
+            ["cdi"],
+            f"Banco Central, série SGS 12 (CDI diário), {window}",
+        ),
         Fact(
             "ibovespa",
             "Ibovespa no mesmo período",
             br.pct(bench["ibovespa"]["return_pct"], 2, signed=True),
             ["ibovespa"],
+            f"Yahoo Finance (^BVSP, fechamento diário), {window}",
         ),
         Fact(
             "ipca_month",
@@ -187,21 +246,28 @@ def _benchmark_facts(metrics: dict) -> list[Fact]:
             "não comparar com o rendimento do mês)",
             br.pct(ipca["month_pct"], 2),
             ["ipca", "inflação"],
+            ipca_source,
         ),
         Fact(
-            "ipca_12m", f"IPCA em 12 meses até {ipca_month}", br.pct(ipca["twelve_months_pct"], 2), ["ipca", "inflação"]
+            "ipca_12m",
+            f"IPCA em 12 meses até {ipca_month}",
+            br.pct(ipca["twelve_months_pct"], 2),
+            ["ipca", "inflação"],
+            ipca_source,
         ),
         Fact(
             "month_vs_cdi",
             f"Rendimento dos investimentos com dado público {'acima' if above >= 0 else 'abaixo'} do CDI",
             f"{br.number(abs(above), 2)} pontos percentuais",
             ["cdi"],
+            "Cálculo do código: rendimento dos investimentos com dado público menos o CDI",
         ),
         Fact(
             "stocks_vs_ibovespa",
             f"Ações {'acima' if stocks_gap >= 0 else 'abaixo'} do Ibovespa",
             f"{br.number(abs(stocks_gap), 2)} pontos percentuais",
             ["ibovespa"],
+            "Cálculo do código: rendimento das ações menos o Ibovespa",
         ),
     ]
 
@@ -217,6 +283,7 @@ def _allocation_facts(metrics: dict) -> list[Fact]:
                 f"{label.capitalize()}, em % do patrimônio",
                 br.pct(row["share_of_equity_pct"], 1),
                 anchors,
+                f"{ON_STATEMENT}: valor da classe ÷ patrimônio (classes em config/asset_master.csv)",
             )
         )
     facts.append(
@@ -225,6 +292,7 @@ def _allocation_facts(metrics: dict) -> list[Fact]:
             "Fundos de crédito privado, em % do patrimônio",
             br.pct(metrics["concentration"]["private_credit_share_of_equity_pct"], 1),
             ["crédito privado"],
+            f"{ON_STATEMENT}: fundos de crédito privado (config/asset_master.csv) ÷ patrimônio",
         )
     )
     return facts
@@ -232,12 +300,14 @@ def _allocation_facts(metrics: dict) -> list[Fact]:
 
 def _position_facts(metrics: dict, master: dict) -> list[Fact]:
     """The month return of each asset that has one."""
+    window = _window(metrics)
     return [
         Fact(
             f"return_{p['name']}",
             f"{short_name(p['name'])}: rendimento no mês",
             br.pct(p["month_return_pct"], 2, signed=True),
             anchors_for(p["name"], master.get(p["name"])),
+            _return_source(p, window),
         )
         for p in metrics["positions"]
         if p.get("month_return_pct") is not None
@@ -253,6 +323,7 @@ def _contribution_facts(metrics: dict, master: dict) -> list[Fact]:
             f"{short_name(p['name'])}: {'ganho' if p['month_pnl'] >= 0 else 'perda'} no mês, em reais",
             br.brl(p["month_pnl"]),
             anchors_for(p["name"], master.get(p["name"])),
+            "Cálculo do código: valor no início do mês × rendimento do mês (mesma fonte do rendimento)",
         )
         for p in sorted(with_pnl, key=lambda p: p["month_pnl"], reverse=True)
     ]
@@ -265,6 +336,7 @@ def _contribution_facts(metrics: dict, master: dict) -> list[Fact]:
                 f"{short_name(top['name'])}: parte do ganho do mês dos investimentos com dado público",
                 br.pct(top["contribution_pct"], 1),
                 anchors_for(top["name"], master.get(top["name"])),
+                "Cálculo do código: ganho do ativo ÷ ganho dos investimentos com dado público",
             )
         )
     return facts
@@ -276,8 +348,19 @@ def _plan_facts(plan: dict, master: dict) -> list[Fact]:
     for m in plan["moves"]:
         name, anchors = short_name(m["asset"]), anchors_for(m["asset"], master.get(m["asset"]))
         verb = "Reduzir" if m["action"] == "reduce" else "Aplicar em"
+        how = (
+            "valor escolhido pelo LLM dentro do limite que o código calcula"
+            if m["action"] == "reduce"
+            else "parte escolhida pelo LLM × orçamento do mês calculado pelo código"
+        )
         facts.append(
-            Fact(f"move_{m['candidate_id']}", f"{verb} {name}: valor sugerido", br.brl(m["amount_brl"]), anchors)
+            Fact(
+                f"move_{m['candidate_id']}",
+                f"{verb} {name}: valor sugerido",
+                br.brl(m["amount_brl"]),
+                anchors,
+                f"{PLAN}: {how}",
+            )
         )
         if m["share_pct"]:
             facts.append(
@@ -286,6 +369,7 @@ def _plan_facts(plan: dict, master: dict) -> list[Fact]:
                     f"{name}: parte das aplicações sugeridas",
                     f"{m['share_pct']}%",
                     anchors,
+                    f"{PLAN}: parte escolhida pelo LLM entre os candidatos do perfil",
                 )
             )
         if m.get("product"):  # a specific government bond: its rate on the letter's date and its maturity
@@ -297,12 +381,14 @@ def _plan_facts(plan: dict, master: dict) -> list[Fact]:
                     f"{name}: taxa de compra no Tesouro Direto em {rate_day}",
                     bond_rate(product),
                     anchors + ["taxa"],
+                    f"Tesouro Transparente: taxas de compra do Tesouro Direto em {rate_day}",
                 ),
                 Fact(
                     f"maturity_{m['candidate_id']}",
                     f"{name}: data de vencimento",
                     br.day(date.fromisoformat(product["maturity"])),
                     [],
+                    "Tesouro Transparente: títulos à venda no Tesouro Direto",
                 ),
             ]
     totals = plan["totals"]
@@ -313,6 +399,7 @@ def _plan_facts(plan: dict, master: dict) -> list[Fact]:
                 "Total das aplicações sugeridas",
                 br.brl(totals["purchases_brl"]),
                 ["aplica", "compra", "invest", "direcion", "aloc"],
+                f"{PLAN}: soma das aplicações, calculada pelo código",
             )
         )
     if totals["reductions_brl"]:
@@ -322,6 +409,7 @@ def _plan_facts(plan: dict, master: dict) -> list[Fact]:
                 "Total das reduções sugeridas",
                 br.brl(totals["reductions_brl"]),
                 ["redu", "resgat", "retir"],
+                f"{PLAN}: soma das reduções, calculada pelo código",
             )
         )
     for name, row in plan["allocation_after"].items():
@@ -332,6 +420,7 @@ def _plan_facts(plan: dict, master: dict) -> list[Fact]:
                 f"{label.capitalize()} depois dos ajustes sugeridos, em % do patrimônio",
                 br.pct(row["after_pct"], 1),
                 anchors,
+                f"{PLAN}: carteira do extrato depois das sugestões, calculada pelo código",
             )
         )
     return facts
@@ -341,15 +430,23 @@ def _scenario_facts(macro: MacroView | None) -> list[Fact]:
     """The report's date and, per theme, its quote: the projections may be cited as the report writes them."""
     if macro is None:
         return []
+    report = f"Relatório Macro Mensal da XP de {br.day(date.fromisoformat(macro.report_date))}"
     return [
         Fact(
             "report_date",
             "Data do relatório Macro Mensal da XP usado no cenário",
             br.day(date.fromisoformat(macro.report_date)),
             [],
+            f"{report}: o último publicado até a data da carta",
         )
     ] + [
-        Fact(f"scenario_{t.theme}", f"{t.theme}: {t.direction}. {t.summary}", t.evidence, THEMES[t.theme])
+        Fact(
+            f"scenario_{t.theme}",
+            f"{t.theme}: {t.direction}. {t.summary}",
+            t.evidence,
+            THEMES[t.theme],
+            f"{report}: citação literal, conferida pelo código (passo 3)",
+        )
         for t in macro.themes
     ]
 
@@ -413,6 +510,20 @@ def hidden_assets(candidates: dict, master: dict) -> list[dict]:
     ]
 
 
+def largest_loss(metrics: dict, master: dict) -> dict | None:
+    """The asset that lost the most in reais this month (None if none lost): the letter must not hide it,
+    nor play it down. Its sizes are written without a sign, as after a word like "perda" or "caiu"."""
+    losses = [p for p in metrics["positions"] if (p.get("month_pnl") or 0) < 0]
+    if not losses:
+        return None
+    worst = min(losses, key=lambda p: p["month_pnl"])
+    return {
+        "asset": short_name(worst["name"]),
+        "anchors": anchors_for(worst["name"], master.get(worst["name"])),
+        "sizes": [br.brl(abs(worst["month_pnl"])), br.pct(abs(worst["month_return_pct"]), 2)],
+    }
+
+
 def build_context(
     portfolio: dict,
     metrics: dict,
@@ -443,6 +554,7 @@ def build_context(
         ],
         talk_points=[{"asset": short_name(a), "anchors": anchors_for(a, master.get(a))} for a in sorted(reviewed)],
         hidden=hidden_assets(candidates, master),
+        largest_loss=largest_loss(metrics, master),
         known_tickers=tickers,
         legal_notice=legal_notice,
     )

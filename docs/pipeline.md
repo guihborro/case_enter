@@ -3,7 +3,7 @@
 What each step does, the rules it follows, and how its LLM model was chosen.
 For the overview, see the [README](../README.md).
 
-Every LLM step (1, 3, 5, 6) follows the same pattern, in
+Every LLM step (1, 3, 5, 6, 8) follows the same pattern, in
 [`src/llm/checked_call.py`](../src/llm/checked_call.py): run the step's Rivet
 graph, check the answer in code, give the model one correction attempt with its
 previous answer and the failed checks, and stop the run if it fails again. Each
@@ -19,7 +19,9 @@ Contents: [1. Statement](#step-1-statement-to-table) ·
 [4. Profile rules](#step-4-profile-rules) ·
 [5. Suggestions](#step-5-suggestions) ·
 [6. The letter](#step-6-the-letter) ·
-[7. The PDF](#step-7-the-pdf)
+[7. The PDF](#step-7-the-pdf) ·
+[8. The judge](#step-8-the-judge) ·
+[9. The advisor sheet](#step-9-the-advisor-sheet)
 
 ## Step 1: statement to table
 
@@ -181,6 +183,14 @@ the letter as facts. Only the suggestions name a product: the client's
 holdings stay as the statement says. The CDB stays generic, since there is no
 public list of CDB offers.
 
+**The advisor's decisions** (`advisor.yaml`, see step 9) narrow the list after
+the rules: `remove` takes out candidates by id, and `keep` drops the reduction
+of a holding (named by its statement name or its start, "Riza Lotus Plus").
+The others keep their ids, so the ids the advisor saw stay valid, and
+`candidates.json` records what was left out (`advisor.removed`, `advisor.kept`).
+An id that is not a candidate, or a name that is not exactly one holding,
+stops the run with the valid ones listed.
+
 ## Step 5: suggestions
 
 Code has already decided what is allowed (the candidates, each with a minimum
@@ -201,6 +211,11 @@ the macro view and the candidates: no name, no statement, no item under review.
   breaks: the LLM chooses how much, not whether); purchase shares add up to
   100%; no asset class ends further from its band; no numbers in the text, so
   every number in the letter comes from code.
+- **One exception, for the advisor.** If the advisor removed every purchase,
+  the reductions the profile asks for still go (they fix a risk limit, such as
+  the private credit cap) and their money waits in cash, so the band check
+  allows it. Without this, no plan could pass: Riza and Brave are fixed income,
+  which is already below its band.
 - The items to review (MRFG3, HAPV3, the matured CDB) are not the LLM's: they
   go to the advisor exactly as code wrote them.
 
@@ -232,8 +247,8 @@ The LLM writes; code decides what may be said and checks every word.
   name it ("saldo", "CDI", "MRFG3").
 - **What the LLM sees** (graph `write_letter`, gpt-4.1, temperature 0): the fact
   sheet, the macro view with what each theme means for this portfolio, the
-  plan, and the holdings to talk about with their reason in Portuguese
-  (`src/letter/brief.py`). In each theme, the holdings the plan reduces are
+  plan, the holdings to talk about with their reason in Portuguese, and the
+  advisor's note when there is one, for wording only (`src/letter/brief.py`). In each theme, the holdings the plan reduces are
   listed apart (`holdings_the_plan_reduces`): a higher Selic helps Riza, which
   is CDI-linked, but the plan reduces it for the private credit cap. It does not see the client's name, account or
   statement, nor the matured CDB, which the advisor must confirm before any
@@ -254,13 +269,42 @@ The LLM writes; code decides what may be said and checks every word.
   matured CDB; only known tickers; every move and talk point present; quotes
   copied exactly from the report; plain paragraphs; no sign that doubles a fall
   ("perda de -R$"); the scenario does not say a theme favors a holding the
-  plan reduces; Portuguese; at most 550 words written by the LLM.
+  plan reduces; the month names its largest loss and its size; it suggests and
+  never orders (no "compre", "você deve vender", "vamos aplicar", no urgency);
+  it never refers to a chart, since a chart may be left out to fit two pages;
+  Portuguese; at most 550 words written by the LLM. 23 checks in all.
 - **The v1 letter fails** these checks: numbers that are not in the data (3,5%,
   17,4%, Selic at 9%), "Prezado João" for a client called Albert, no legal
   notice, the matured C6 CDB, and none of the moves the profile asks for.
 - What the advisor must check before sending (the HAPV3 price, the funds without
   CNPJ, the matured CDB, stale fund quotas) goes to `letter.json`, not to the
-  letter.
+  letter: each alert with an id, split into "to confirm" and "confirmed" by
+  the advisor's `confirmed` list.
+
+### Where each number comes from
+
+Each fact records its source, and `letter.json` keeps it next to the value; the
+LLM never sees it (it would only cost tokens). The advisor sheet lists them all.
+
+| Number in the letter | Source | Period |
+|---|---|---|
+| Equity, invested, idle cash | The account statement, read by the LLM and checked by code (sums, and every value written in the statement) | Statement date |
+| Cash, class and private credit shares | Code on the statement; classes and credit funds from `config/asset_master.csv` | Statement date |
+| A stock's month return | The case's price file: last month's and current price | 07/04 → 07/05/2025 (hypothesis: the file gives no date) |
+| A fund's month return | CVM daily quota of the fund's CNPJ | 07/04 → 07/05/2025 |
+| Each asset's gain or loss, the largest one's share | Code: value at the start of the month × the month return | Same as the return |
+| CDI, and what idle cash missed | Banco Central, SGS series 12; code multiplies the cash by it | Same window |
+| Ibovespa | Yahoo Finance, ^BVSP daily close | Same window |
+| IPCA (month and 12 months) | Banco Central, SGS 433 and 13522 (IBGE): the latest published on the letter's date | March 2025 |
+| Above the CDI, below the Ibovespa | Code: the difference of the two returns | Same window |
+| Suggested amounts and shares | The plan (step 5): reductions chosen by the LLM within limits code computes; purchases = the share the LLM chose × the budget code computes | Letter's date |
+| Allocation after the moves | Code: the statement after the plan | Letter's date |
+| Tesouro bond rate and maturity | Tesouro Transparente, Tesouro Direto buy rates | Letter's date |
+| Report date and quotes | The XP Macro Mensal report; quotes checked word for word (step 3) | 06/02/2025 |
+
+A fact's own line is more precise, e.g. "CVM, cota diária do fundo (CNPJ
+43.917.493/0001-31), 07/04/2025 a 07/05/2025", or, for HAPV3, "Arquivo de
+preços de ações do case: R$ 2,25 no mês anterior, R$ 3,97 agora".
 
 Measured with `scripts/eval_letter.py` (5 runs each, 14/12/2026; there is no
 golden letter, so the letters were also read):
@@ -288,6 +332,14 @@ so the brief and a check now keep them apart.
 Code only (`src/render/`), writing `letter.pdf`, `letter.html`,
 `render.json` and `email.eml`. It reads `letter.json`, the letter that passed step 6, and adds
 no words of its own.
+
+- **Always two pages.** If the letter needs a third page, it is printed again
+  without one chart, then another, in a fixed order: where the result came
+  from (the largest, and the text already names the main gains and losses),
+  then the allocation, then the month's returns. The checked text is never
+  cut, and it never refers to a chart (a check of step 6), so it reads the
+  same without one. `render.json` records the charts left out
+  (`left_out_to_fit`), and only a text too long for two pages on its own fails.
 
 - **Template** (`templates/letter.html.j2`, `letter.css`): it lays out the
   blocks of `letter.json` in their order and with their exact text, on A4
@@ -329,7 +381,7 @@ no words of its own.
 
   If one fails, the PDF is kept as `letter_rejected.pdf`, the failures go to
   `render_rejected.json`, and the run stops. The tests print a letter that is
-  too long, on purpose, and expect exactly this.
+  too long even without charts, on purpose, and expect exactly this.
 
 - **The email** (`email_draft.py`), once the PDF passed: the subject and the
   body are fixed texts in `config/letter.yaml` with the letter's greeting and
@@ -339,3 +391,107 @@ no words of its own.
 
 Albert's letter: 2 pages (about a fifth of the second is free), 3 checks
 passed; the suggestions table shows "Tesouro IPCA+ 2029 (IPCA + 7,47% ao ano)".
+
+## Step 8: the judge
+
+Code checks every number, name and rule of the letter. What code cannot check
+is how it reads for a client without finance training. A second LLM (graph
+`judge_letter`, gpt-4.1, temperature 0, `src/judge/`) reads the finished
+letter and scores it; it never changes it. It reads only the headings and the
+paragraphs the LLM wrote: no greeting (so no name) and none of code's fixed
+text. About 2,000 tokens per letter.
+
+- **A closed rubric.** Four criteria, each from 1 to 5, with the levels
+  written in the rules: clarity for a lay reader, a close and professional
+  tone, suggesting without pushing, and the reason for each move. The criteria
+  are fixed fields of the schema, so each comes exactly once.
+- **The weakest passage sets the score.** For each criterion the judge first
+  copies the weakest passage of the letter, then a reason in Portuguese for the
+  advisor, then the score. Scoring the letter as a whole let one bad paragraph
+  hide among good ones (it caught only 2 of 5 spoiled letters).
+- **Checks** (`judge_checks.py`): every passage is in the letter word for
+  word and has at least 5 words; every reason is present, at most 60 words,
+  and in Portuguese. The scores themselves are an opinion and are not checked.
+- **A pointer, never a gate.** The code checks decide whether a letter goes to
+  the advisor. The score orders the advisor's reading (the sheet shows the
+  lowest score and what to read first; with many clients, low scores first),
+  and compares prompts or models by the average. If the judge fails its checks
+  twice, the letter goes on without a score and the sheet asks for a careful
+  reading.
+
+**Measured before it was trusted** (`scripts/eval_judge.py`, 17/12/2026). There
+is no golden score, so the judge read letters whose weak point is known: ours,
+the v1 letter, and copies of ours each spoiled on one criterion by a fixed
+passage (pressure, jargon, moves without reasons, a cold tone). A criterion is
+"caught" when the spoiled letter scores 3 or less, below ours.
+
+| Rubric | Spoiled passages | Caught | Note |
+|---|---|---|---|
+| Whole letter, 5 criteria | Same words as the rubric's examples | 2 of 5 | One bad paragraph is averaged away; 6 of 14 answers passed the checks on the first try |
+| Weakest passage, 5 criteria | Same words as the rubric's examples | 4 of 5, then 5 of 6 with a softened loss | Inflated: the judge can match the words |
+| Weakest passage, 5 criteria | Words apart from the rubric | 3 of 6 | The honest test: jargon and both losses missed |
+| Clarity levels by degree (one term vs. several) | Words apart from the rubric | 4 of 6 | Honesty about losses still 0 of 2 |
+| **Final: 4 criteria** | **Words apart from the rubric** | **4 of 4** | 12 of 12 answers passed the checks on the first try |
+
+The fifth criterion, honesty about losses (a loss hidden in one paragraph, or
+played down as "um leve recuo"), scored 5 in every run: gpt-4.1 does not
+compare paragraphs that far apart. It was dropped, and a letter check took its
+place: the month must name its largest loss and its size.
+
+The judge found real issues in our own letter: "CDI" and "pontos percentuais"
+unexplained. The letter's prompt then asked to explain each term the first
+time, and the average (five criteria then) went from 4.6 to 4.8. It also shows the letter still
+varies between runs: a later letter left "multimercado", and then "CDI",
+unexplained, and the judge flagged it each time.
+
+**How to trust it more: calibrate with people.** Spoiled letters show that the
+judge can tell; they do not show that its 3 is an advisor's 3. Before its
+score orders a real queue: (1) advisors score a sample of letters (say 30) on
+the same rubric, without seeing the judge's score; (2) measure agreement per
+criterion (exact and within one point) and adjust the levels where they
+disagree; (3) keep measuring in production, where the advisor's decisions are
+the human signal: a `note` about wording or a `remove` after a low score
+agrees with it, and a letter sent untouched after a low score disagrees.
+
+## Step 9: the advisor sheet
+
+The project never sends a letter: the advisor does. Code only (`src/advisor/`),
+writing `revisao.html` from the files of the other steps (no LLM). In order, it
+answers the advisor's questions:
+
+1. **Can I send it?** "Pronta para enviar" (green) or "Confirme N pontos antes
+   de enviar" (amber; the label says it, the color only repeats it), the PDF's
+   pages and any chart left out, the judge's lowest score and what to read.
+2. **What do I confirm?** Each alert in plain Portuguese, with its id.
+3. **What does the letter suggest, and why?** Each move with its amount, the
+   profile rule or research theme behind it (the codes of step 4 in
+   Portuguese), and the other choices the profile allows in the same class;
+   then every candidate the plan did not use.
+4. **What should I bring up?** The holdings to talk about, and why.
+5. **Can I trust it?** The judge's scores with their passages, the checks each
+   step passed, what each LLM received and what it never saw (with a link to
+   its `graph_inputs` file and its tokens), and where each number comes from.
+6. **How do I change it?** An `advisor.yaml` filled with this letter's ids.
+
+**The advisor's decisions** (`src/decisions.py`). The advisor writes them in
+`output/<client>/<YYYY-MM>/advisor.yaml` and runs the same command:
+
+```yaml
+remove: [C3]                 # leave the large-bank CDB out of the plan
+keep: ["Riza Lotus Plus"]    # do not reduce Riza this month
+confirmed: [matured_bond]    # I already talked with the client about the matured CDB
+note: "O Albert prefere explicações curtas."
+```
+
+`run.py` reads the file once, checks it (known keys, lists of names, a note of
+at most 300 characters), and gives each step only its part: `remove` and `keep`
+to step 4, `note` and `confirmed` to step 6. Free text never reaches the plan.
+The cache reruns only what changed: `confirmed` calls no model, `note` writes a
+new letter, `remove` and `keep` a new plan and a new letter, and every check
+runs on them. `letter.json` records the decisions in effect.
+
+Tried on Albert (17/12/2026) with the file above minus `keep`: C3 left the
+list, and the LLM planned again among the rest (Tesouro IPCA+ 2029, Tesouro
+Selic 2031, Ibiuna), still using the whole R$ 77,300; the matured CDB moved to
+"confirmed"; the letter went from 744 to 671 words; every check passed on the
+first try.
