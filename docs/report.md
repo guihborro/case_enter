@@ -82,10 +82,12 @@ an issue above, and each choice of model was measured.
     caught 4 of 4; a fifth criterion, a loss hidden or played down, caught 0 of
     4 and became a code check. Its score orders the advisor's reading; it never
     edits or blocks a letter.
-- **The advisor decides; the checks stay.** In `advisor.yaml` the advisor can
-    remove a suggestion, keep a holding, confirm an alert or add a note on
-    wording, then rerun: every check runs again, and free text never reaches
-    the plan.
+- **The advisor decides, within the profile.** A review form writes
+    `advisor.yaml`: remove a suggestion, keep a holding, confirm an alert, a
+    note on wording. The advisor chooses how the portfolio goes back to the
+    profile, never whether: a reduction fixing a cap or a band stays, each class
+    below its band keeps a purchase. Every check runs again; free text never
+    reaches the plan.
 - **Hybrid by design.** Prompts live in Rivet graphs (versioned, English,
     temperature 0, JSON schema); Python handles data, rules, checks and the PDF.
     Answers are cached by inputs and graph: a rerun costs nothing, and as the
@@ -103,7 +105,7 @@ an issue above, and each choice of model was measured.
     inside its band. The two stocks outside the profile (MRFG3, HAPV3) become
     "let's talk", never "sell".
 - **Cost:** about US$ 0.07 per letter with the judge, plus US$ 0.03 a month
-    for the research view, shared by all clients. 181 automated tests.
+    for the research view, shared by all clients. 189 automated tests.
 
 ## 3. Rollout and impact
 

@@ -15,8 +15,10 @@ review (R5); a sale is only suggested when the asset is outside the profile and
 the scenario is unfavorable, or when a cap or band is exceeded.
 
 The advisor can narrow the list (advisor.yaml, see src/decisions.py): leave a
-candidate out, or keep a holding the rules would reduce. Candidates keep the
-ids the advisor saw, and candidates.json records what was left out and why.
+purchase out, or keep a holding the rules would reduce. Never past the profile:
+a reduction that fixes a profile limit stays, and the list always keeps a way
+back to the bands (advisor_limits). Candidates keep the ids the advisor saw,
+and candidates.json records what was left out and what may not be.
 """
 
 from collections.abc import Callable
@@ -500,27 +502,97 @@ def _holding_named(name: str, holdings: list[str]) -> str:
     return found[0]
 
 
+def required_reduction(candidate: dict) -> bool:
+    """A reduction that brings a cap or a band back within the profile ('*_above_limit'): it always stays."""
+    return candidate["action"] == "reduce" and any(r.endswith("_above_limit") for r in candidate["reasons"])
+
+
+def advisor_limits(candidates: list[dict], bands: dict) -> dict:
+    """What no advisor decision may take out, so the plan can still bring the portfolio back to the profile.
+
+    The advisor chooses how the portfolio moves back to the profile, never whether:
+      - required: reductions that fix a profile limit (a cap or a band). A
+        reduction that comes from the scenario (an asset outside the profile
+        while the research is unfavorable) is judgment, and the advisor may keep
+        the holding this month: without the scenario, the rules themselves would
+        only ask for a review.
+      - keep_one_of: a class below its band keeps at least one of its
+        purchases; and while there is money to invest (idle cash above its
+        band, or what the reductions free), at least one purchase stays
+        ('cash'): money left idle would take cash past its band.
+    """
+    buys = [c for c in candidates if c["action"] == "buy"]
+    groups = [
+        {"class": name, "ids": [c["id"] for c in buys if c["asset_class"] == name]}
+        for name in CLASSES
+        if bands[name]["status"] == "below"
+    ]
+    if bands["cash"]["status"] == "above" or any(c["action"] == "reduce" for c in candidates):
+        groups.append({"class": "cash", "ids": [c["id"] for c in buys]})
+    return {
+        "required": [c["id"] for c in candidates if required_reduction(c)],
+        "keep_one_of": [g for g in groups if g["ids"]],
+    }
+
+
+def limit_breaches(result: dict, remove: tuple[str, ...], kept: list[str]) -> list[str]:
+    """What in the advisor's decisions would take the portfolio past its profile (empty if nothing)."""
+    limits = advisor_limits(result["candidates"], result["bands"])
+    by_id = {c["id"]: c for c in result["candidates"]}
+    breaches = [
+        f"'remove' has {i}, a reduction of {by_id[i]['asset']}: to not reduce a holding, use 'keep'"
+        for i in remove
+        if by_id[i]["action"] == "reduce"
+    ]
+    breaches += [
+        f"'keep' has {c['asset']}, but its reduction ({c['id']}) fixes a profile limit "
+        f"({', '.join(c['reasons'])}), so it stays"
+        for c in result["candidates"]
+        if c["asset"] in kept and c["id"] in limits["required"]
+    ]
+    breaches += [
+        (
+            f"'remove' takes out every purchase, but there is money to invest (idle cash above its band, "
+            f"or what the reductions free): keep at least one of {g['ids']}"
+            if g["class"] == "cash"
+            else f"'remove' takes out every purchase of {g['class']}, which is below its band: "
+            f"keep at least one of {g['ids']}"
+        )
+        for g in limits["keep_one_of"]
+        if set(g["ids"]) <= set(remove)
+    ]
+    return breaches
+
+
 def apply_advisor(result: dict, remove: tuple[str, ...] = (), keep: tuple[str, ...] = ()) -> dict:
-    """Leave out what the advisor decided: the candidates they removed, the reductions of holdings they keep.
+    """Leave out what the advisor decided: the purchases they removed, the reductions of holdings they keep.
 
     Ids were given before, so the other candidates keep the ids the advisor saw.
     A kept holding is no longer reduced, so the month's purchase budget shrinks.
+    candidates.json records the decisions and the limits that hold for the list
+    left (for the advisor sheet).
 
     Raises:
-        DecisionError: an id is not a candidate, or a name is not exactly one holding.
+        DecisionError: an id is not a candidate, a name is not exactly one
+            holding, or a decision goes past the profile (advisor_limits).
     """
     unknown_names(remove, [c["id"] for c in result["candidates"]], "remove")
     kept = [_holding_named(name, [h["asset"] for h in result["holdings"]]) for name in keep]
+    breaches = limit_breaches(result, remove, kept)
+    if breaches:
+        raise DecisionError("advisor.yaml goes past the client's profile:\n  - " + "\n  - ".join(breaches))
     left_out = [
         c for c in result["candidates"] if c["id"] in remove or (c["action"] == "reduce" and c["asset"] in kept)
     ]
     reductions = {c["asset"]: c["id"] for c in left_out if c["action"] == "reduce"}
+    candidates = [c for c in result["candidates"] if c not in left_out]
     return {
         **result,
-        "candidates": [c for c in result["candidates"] if c not in left_out],
+        "candidates": candidates,
         "advisor": {
             "removed": [{k: c[k] for k in ("id", "action", "asset")} for c in left_out if c["id"] in remove],
             "kept": [{"asset": asset, "reduction_left_out": reductions.get(asset)} for asset in kept],
+            "limits": advisor_limits(candidates, result["bands"]),
         },
     }
 

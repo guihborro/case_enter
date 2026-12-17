@@ -184,12 +184,31 @@ holdings stay as the statement says. The CDB stays generic, since there is no
 public list of CDB offers.
 
 **The advisor's decisions** (`advisor.yaml`, see step 9) narrow the list after
-the rules: `remove` takes out candidates by id, and `keep` drops the reduction
-of a holding (named by its statement name or its start, "Riza Lotus Plus").
+the rules: `remove` takes out purchases by id, and `keep` drops the reduction
+of a holding (named by its statement name or its start, "Brave I").
 The others keep their ids, so the ids the advisor saw stay valid, and
 `candidates.json` records what was left out (`advisor.removed`, `advisor.kept`).
 An id that is not a candidate, or a name that is not exactly one holding,
 stops the run with the valid ones listed.
+
+**Never past the profile** (`advisor_limits`). The advisor chooses how the
+portfolio moves back to the profile, never whether. Before any model is
+called, the run stops, with every reason, when a decision would:
+
+- drop a reduction that fixes a profile limit (reasons `*_above_limit`: a cap
+  or a band). Riza is above the private credit and single-position caps, so it
+  is always reduced. A reduction from the scenario (an asset outside the
+  profile while the research is unfavorable, like Brave) is judgment: without
+  the scenario the rules would only ask for a review, so the advisor may keep
+  the holding this month;
+- take out every purchase of a class below its band (fixed income: C3, C4 or
+  C5 stays; multimarket: C6, its only purchase, stays);
+- take out every purchase while there is money to invest (idle cash above its
+  band, or what the reductions free), which would leave cash past its band.
+
+A reduction leaves only through `keep`, never `remove`, so each decision has
+one way to be written. `candidates.json` records the limits that hold for the
+list left (`advisor.limits`), and the advisor sheet shows them.
 
 ## Step 5: suggestions
 
@@ -211,11 +230,11 @@ the macro view and the candidates: no name, no statement, no item under review.
   breaks: the LLM chooses how much, not whether); purchase shares add up to
   100%; no asset class ends further from its band; no numbers in the text, so
   every number in the letter comes from code.
-- **One exception, for the advisor.** If the advisor removed every purchase,
-  the reductions the profile asks for still go (they fix a risk limit, such as
-  the private credit cap) and their money waits in cash, so the band check
-  allows it. Without this, no plan could pass: Riza and Brave are fixed income,
-  which is already below its band.
+- **One exception.** When the profile's rules leave nothing to buy, the
+  reductions still go (they fix a risk limit, such as the private credit cap)
+  and their money waits in cash, so the band check allows it. The advisor
+  cannot cause this: while there is money to invest, a purchase always stays
+  (step 4).
 - The items to review (MRFG3, HAPV3, the matured CDB) are not the LLM's: they
   go to the advisor exactly as code wrote them.
 
@@ -456,42 +475,55 @@ agrees with it, and a letter sent untouched after a low score disagrees.
 ## Step 9: the advisor sheet
 
 The project never sends a letter: the advisor does. Code only (`src/advisor/`),
-writing `revisao.html` from the files of the other steps (no LLM). In order, it
-answers the advisor's questions:
+writing `revisao.html` from the files of the other steps (no LLM). It is a
+review form, sober on purpose: black and grays, one dark blue for links, the
+state in words and never by color alone, no colored boxes. Top to bottom:
 
-1. **Can I send it?** "Pronta para enviar" (green) or "Confirme N pontos antes
-   de enviar" (amber; the label says it, the color only repeats it), the PDF's
-   pages and any chart left out, the judge's lowest score and what to read.
-2. **What do I confirm?** Each alert in plain Portuguese, with its id.
-3. **What does the letter suggest, and why?** Each move with its amount, the
-   profile rule or research theme behind it (the codes of step 4 in
-   Portuguese), and the other choices the profile allows in the same class;
-   then every candidate the plan did not use.
-4. **What should I bring up?** The holdings to talk about, and why.
-5. **Can I trust it?** The judge's scores with their passages, the checks each
-   step passed, what each LLM received and what it never saw (with a link to
-   its `graph_inputs` file and its tokens), and where each number comes from.
-6. **How do I change it?** An `advisor.yaml` filled with this letter's ids.
+- **Summary.** The state ("Pendente: confirme 4 pontos antes do envio" or
+  "Pronta para envio"), the checks passed by each step, the PDF's pages and
+  any chart left out, the judge's lowest score and what to read first.
+- **How to use the sheet**, in four steps: confirm, decide, apply, send.
+1. **Points to confirm before sending**: each alert with a short title, what
+   to check, and a "confirmado" box.
+2. **The letter's suggestions**: each move with its amount, its reason (the
+   codes of step 4 in Portuguese, and the research reading) and the advisor's
+   decision: a "tirar da carta" or "não reduzir neste mês" box, or
+   "obrigatória" with its reason and no box. The profile's limits are written
+   under the table; the options the plan did not use are folded below.
+3. **Points to talk about** with the client, and why.
+4. **The judge's reading**: score, weakest passage and why, per criterion.
+5. **The decisions** as `advisor.yaml` text, with a note field and a copy
+   button. The page's one script (`templates/revisao.js`, no server, nothing
+   sent) rewrites the text as boxes are ticked, and says whether there is a
+   change, or that the run will refuse it (the same limit as step 4).
+   Without the script, the text shows the decisions in effect.
+6. **Traceability**, folded: checks by step, what each LLM received and never
+   saw (with a link to its `graph_inputs` file and its tokens), and where each
+   number comes from.
 
 **The advisor's decisions** (`src/decisions.py`). The advisor writes them in
 `output/<client>/<YYYY-MM>/advisor.yaml` and runs the same command:
 
 ```yaml
-remove: [C3]                 # leave the large-bank CDB out of the plan
-keep: ["Riza Lotus Plus"]    # do not reduce Riza this month
-confirmed: [matured_bond]    # I already talked with the client about the matured CDB
+remove: ["C3"]               # leave the large-bank CDB out of the plan
+keep: ["Brave I"]            # do not reduce Brave this month
+confirmed: ["matured_bond"]  # I already talked with the client about the matured CDB
 note: "O Albert prefere explicações curtas."
 ```
 
 `run.py` reads the file once, checks it (known keys, lists of names, a note of
 at most 300 characters), and gives each step only its part: `remove` and `keep`
-to step 4, `note` and `confirmed` to step 6. Free text never reaches the plan.
+to step 4, which applies the profile's limits (step 4 above), `note` and
+`confirmed` to step 6. Free text never reaches the plan.
 The cache reruns only what changed: `confirmed` calls no model, `note` writes a
 new letter, `remove` and `keep` a new plan and a new letter, and every check
 runs on them. `letter.json` records the decisions in effect.
 
-Tried on Albert (17/12/2026) with the file above minus `keep`: C3 left the
+Tried on Albert (17/12/2026) with `remove: [C3]`, `confirmed` and the note: C3 left the
 list, and the LLM planned again among the rest (Tesouro IPCA+ 2029, Tesouro
 Selic 2031, Ibiuna), still using the whole R$ 77,300; the matured CDB moved to
 "confirmed"; the letter went from 744 to 671 words; every check passed on the
 first try.
+Then with `keep: ["Riza Lotus Plus"]` and `remove: [C3, C4, C5]`: the run
+stopped at step 4, before any model, with both reasons (Riza's reduction fixes
+a profile limit; fixed income is below its band and needs a purchase).

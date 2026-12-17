@@ -1,20 +1,26 @@
 """Step 9: the advisor sheet (revisao.html), next to the letter. Code only, no LLM.
 
-The project does not send the letter: the advisor does, after reading this
-sheet. It answers, from the files the steps wrote, the advisor's questions in
-order:
-  1. Can I send it? Ready, or which alerts to confirm first; the judge's
-     lowest score and what to read; the PDF's pages.
-  2. What do I confirm? Each alert in plain Portuguese, with its id.
-  3. What does the letter suggest, and why? Each move with its amount, the
-     profile rule or research theme behind it, and the other allowed choices.
-  4. What should I bring up? The holdings to talk about, and why.
-  5. Can I trust it? The checks each step passed, the judge's scores with
-     the passages they point to, where each number comes from, and what each
-     LLM received (and what it never saw).
-  6. How do I change it? advisor.yaml, filled with this letter's ids.
+The project does not send the letter: the advisor does, after this sheet. It is
+a review form, read top to bottom:
+  - Summary: ready to send, or how many points to confirm first; the automatic
+    checks, the PDF, the judge's lowest score.
+  - How to use the sheet, in four steps (confirm, decide, apply, send).
+  1. Points to confirm before sending, each with a "confirmed" box.
+  2. The letter's suggestions: amount, why, and the advisor's decision for
+     each. By default everything stays. What the profile requires is marked
+     "obrigatória" and offers no choice (src/rules/candidates.py,
+     advisor_limits); the limits in effect are written under the table.
+  3. Points to talk about with the client.
+  4. The judge's reading: score, weakest passage, why.
+  5. The decisions as advisor.yaml text. A small script in the page rewrites it
+     as the advisor ticks boxes (no server, nothing sent anywhere); the advisor
+     saves it next to the letter and runs the command again. Without the
+     script, the text shows the decisions in effect.
+  6. Traceability: checks by step, what each model received, where each number comes from.
+The page only reads the steps' files: what it shows was decided and checked before.
 """
 
+import json
 import os
 from datetime import date
 from pathlib import Path
@@ -33,6 +39,7 @@ SHEET = "revisao.html"
 REASONS = {
     "private_credit_above_limit": "crédito privado acima do teto do perfil",
     "single_position_above_limit": "um só ativo acima do limite por ativo do perfil",
+    "class_band_above_limit": "classe acima da faixa do perfil",
     "unconfirmed_R2": "classificação de crédito não confirmada (regra R2)",
     "not_allowed_R2": "classificação de crédito abaixo da que o perfil pede (regra R2)",
     "unconfirmed_R1": "regra de ações do perfil não confirmada (regra R1)",
@@ -43,6 +50,24 @@ REASONS = {
     "no_universe_product_for_class": "sem produto da lista para a classe: fundo que o cliente já tem",
     "large_monthly_drop": "queda grande no mês",
     "matured": "título vencido",
+}
+# Alert codes from step 2 (src/metrics/month.py), as short titles.
+ALERTS = {
+    "large_monthly_move": "Variação grande no mês",
+    "fund_quota_missing": "Fundo sem cota pública no mês",
+    "fund_without_cnpj": "Fundo sem CNPJ confirmado",
+    "matured_bond": "Título vencido no extrato",
+    "stale_statement_quote": "Cotas do extrato desatualizadas",
+    "stock_not_in_price_file": "Ação fora do arquivo de preços",
+    "price_file_mismatch": "Preço diferente entre extrato e arquivo",
+    "asset_not_in_master": "Ativo sem cadastro",
+    "statement_date_differs": "Data do extrato diferente da carta",
+}
+CLASS_NAMES = {
+    "fixed_income": "Renda fixa e crédito",
+    "multimarket": "Multimercado",
+    "equity": "Ações e fundos de ações",
+    "cash": "Saldo em conta",
 }
 # The charts step 7 may leave out to fit two pages (src/render/pdf.py OPTIONAL_FIGURES).
 CHARTS = {
@@ -63,8 +88,16 @@ GRAPHS = [
     ("read_macro_view", "Leitura do research", "monthly", "macro_view_extraction.json", "só o relatório da XP"),
     ("recommend", "Plano de sugestões", "client", "recommendations.json", "sem nome nem extrato"),
     ("write_letter", "Texto da carta", "client", "letter.json", "sem nome, conta, extrato ou o título vencido"),
-    ("judge_letter", "Revisor automático", "client", "judge.json", "só os parágrafos da carta, sem a saudação"),
+    ("judge_letter", "Leitura automática", "client", "judge.json", "só os parágrafos da carta, sem a saudação"),
 ]
+# Each step's file and its name in the summary.
+CHECKED_FILES = {
+    "portfolio.json": "extrato",
+    "recommendations.json": "plano",
+    "letter.json": "texto da carta",
+    "render.json": "PDF",
+    "judge.json": "leitura automática",
+}
 
 
 def _read(folder: Path, name: str) -> dict | None:
@@ -81,13 +114,19 @@ def _attempts(record: dict) -> list[dict]:
     return record.get("attempts", [])
 
 
+def _count(n: int, one: str, many: str) -> str:
+    """'1 ponto', '4 pontos'."""
+    return f"{n} {one if n == 1 else many}"
+
+
 def status(letter: dict, judge: dict | None, render: dict) -> dict:
     """Can the letter be sent: the alerts left to confirm, the judge's lowest score, the PDF."""
     to_confirm = len(letter["alerts"]["to_confirm"])
     ready = to_confirm == 0
+    pending = f"Pendente: confirme {_count(to_confirm, 'ponto', 'pontos')} antes do envio"
     return {
         "ready": ready,
-        "label": "Pronta para enviar" if ready else f"Confirme {to_confirm} ponto(s) antes de enviar",
+        "label": "Pronta para envio" if ready else pending,
         "judge": None if judge is None else {"lowest": judge["lowest"], "average": br.number(judge["average"], 1)},
         "to_read": [judge["scores"][name]["label"] for name in judge["to_read"]] if judge else [],
         "pages": render["pages"],
@@ -95,52 +134,105 @@ def status(letter: dict, judge: dict | None, render: dict) -> dict:
     }
 
 
+def alert_rows(letter: dict) -> list[dict]:
+    """Every alert, those still to confirm first: a title, what to check, and whether it was confirmed."""
+    return [
+        {
+            "id": a["id"],
+            "title": ALERTS.get(a["id"].split(":")[0], a["id"]),
+            "message": a["message"],
+            "confirmed": confirmed,
+        }
+        for confirmed, key in ((False, "to_confirm"), (True, "confirmed"))
+        for a in letter["alerts"][key]
+    ]
+
+
+def decision(candidate: dict, limits: dict) -> dict:
+    """What the advisor may decide about one candidate: nothing when the profile requires it.
+
+    Returns {"required": why}, {"keep": holding} for a reduction the advisor may
+    drop this month, or {"remove": id} for a purchase they may take out.
+    """
+    if candidate["id"] in limits["required"]:
+        return {"required": "corrige um limite do perfil"}
+    for group in limits["keep_one_of"]:
+        if group["ids"] == [candidate["id"]]:
+            if group["class"] == "cash":
+                return {"required": "única aplicação para o dinheiro a investir"}
+            return {"required": f"única aplicação em {CLASS_NAMES[group['class']].lower()}, abaixo da faixa"}
+    if candidate["action"] == "reduce":
+        return {"keep": candidate["asset"]}
+    return {"remove": candidate["id"]}
+
+
 def suggestion_rows(plan: dict, candidates: dict, facts: list[dict]) -> list[dict]:
-    """Each move: amount, why (profile rule, research), and the other choices allowed in its class."""
-    chosen = {m["candidate_id"] for m in plan["moves"]}
+    """Each move of the letter: amount, why (profile rule, research) and what the advisor may decide."""
+    by_id = {c["id"]: c for c in candidates["candidates"]}
+    limits = candidates["advisor"]["limits"]
     rates = {f["key"].removeprefix("rate_"): f["value"] for f in facts if f["key"].startswith("rate_")}
-    rows = []
-    for m in plan["moves"]:
-        others = [
-            f"{c['id']} {c['asset']}"
-            for c in candidates["candidates"]
-            if c["id"] not in chosen and c["action"] == m["action"] and c["asset_class"] == m["asset_class"]
-        ]
-        reduce = m["action"] == "reduce"
-        none = "nenhuma: o perfil pede esta redução" if reduce else "nenhuma na classe"
-        rows.append(
-            {
-                "id": m["candidate_id"],
-                "action": "Reduzir" if reduce else "Aplicar",
-                "asset": m["asset"] + (f" ({rates[m['candidate_id']]})" if m["candidate_id"] in rates else ""),
-                "amount": br.brl(m["amount_brl"]),
-                "share": f"{m['share_pct']}% das aplicações" if m["share_pct"] else "",
-                "why": [REASONS.get(r, r) for r in m["reasons"]],
-                "research": RESEARCH.get(m["research"], m["research"]),
-                "alternatives": others or [none],
-            }
-        )
-    return rows
+    return [
+        {
+            "id": m["candidate_id"],
+            "action": "Reduzir" if m["action"] == "reduce" else "Aplicar",
+            "asset": m["asset"] + (f" ({rates[m['candidate_id']]})" if m["candidate_id"] in rates else ""),
+            "amount": br.brl(m["amount_brl"]),
+            "share": f"{m['share_pct']}% do valor a aplicar" if m["share_pct"] else "",
+            "why": [REASONS.get(r, r) for r in m["reasons"]],
+            "research": RESEARCH.get(m["research"], m["research"]),
+            "decision": decision(by_id[m["candidate_id"]], limits),
+        }
+        for m in plan["moves"]
+    ]
 
 
-def not_chosen(plan: dict, candidates: dict) -> list[str]:
-    """Candidates the profile allows that the plan did not use: what the advisor could ask for instead."""
+def other_rows(plan: dict, candidates: dict) -> list[dict]:
+    """What the profile allows and the plan did not use: the plan may use it if a suggestion is taken out."""
     chosen = {m["candidate_id"] for m in plan["moves"]}
-    return [f"{c['id']} {c['asset']}" for c in candidates["candidates"] if c["id"] not in chosen]
+    limits = candidates["advisor"]["limits"]
+    return [
+        {
+            "id": c["id"],
+            "action": "Reduzir" if c["action"] == "reduce" else "Aplicar",
+            "asset": c["asset"],
+            "class": CLASS_NAMES[c["asset_class"]],
+            "why": [REASONS.get(r, r) for r in c["reasons"]],
+            "decision": decision(c, limits),
+        }
+        for c in candidates["candidates"]
+        if c["id"] not in chosen
+    ]
 
 
-def checks_passed(files: dict[str, dict | None]) -> list[dict]:
+def limit_groups(candidates: dict) -> list[dict]:
+    """The purchases of which at least one must stay, each with the rule in words (for the notes and the script)."""
+    groups = []
+    for g in candidates["advisor"]["limits"]["keep_one_of"]:
+        below = f"{CLASS_NAMES[g['class']].lower()} está abaixo da faixa do perfil"
+        if g["class"] == "cash":
+            rule = "há dinheiro a aplicar (saldo acima da faixa do perfil e o que as reduções liberam)"
+            rule += ": fica pelo menos uma aplicação"
+        elif len(g["ids"]) == 1:
+            rule = f"{below}: fica {g['ids'][0]}, a única aplicação da classe"
+        else:
+            rule = f"{below}: fica pelo menos uma de {', '.join(g['ids'])}"
+        groups.append({"ids": g["ids"], "rule": rule})
+    return groups
+
+
+def limit_notes(candidates: dict) -> list[str]:
+    """The profile's limits on the advisor's decisions, as sentences under the suggestions."""
+    by_id = {c["id"]: c for c in candidates["candidates"]}
+    required = [f"{i} {by_id[i]['asset']}" for i in candidates["advisor"]["limits"]["required"]]
+    notes = [f"Reduções que corrigem um limite do perfil ficam na carta: {'; '.join(required)}."] if required else []
+    return notes + [f"{g['rule'][0].upper()}{g['rule'][1:]}." for g in limit_groups(candidates)]
+
+
+def checks_summary(files: dict[str, dict | None]) -> list[dict]:
     """How many checks each step's output passed, with the file to open."""
-    labels = {
-        "portfolio.json": "Extrato em tabela",
-        "recommendations.json": "Plano de sugestões",
-        "letter.json": "Texto da carta",
-        "render.json": "PDF",
-        "judge.json": "Revisor automático",
-    }
     return [
         {"step": label, "file": name, "passed": files[name]["checks"]["passed"]}
-        for name, label in labels.items()
+        for name, label in CHECKED_FILES.items()
         if files.get(name)
     ]
 
@@ -167,28 +259,23 @@ def llm_inputs(out_dir: Path, monthly_dir: Path) -> list[dict]:
     return rows
 
 
-def decisions_template(letter: dict, candidates: dict, plan: dict, command: str) -> str:
-    """advisor.yaml with this letter's ids in the comments and the decisions in effect filled in."""
+def _listed(values: list[str]) -> str:
+    """A YAML flow list written as the page's script writes it (JSON is valid YAML)."""
+    return json.dumps(values, ensure_ascii=False, separators=(",", ":"))
+
+
+def decisions_template(letter: dict, command: str) -> str:
+    """The decisions in effect as advisor.yaml text, the same lines the page's script writes."""
     decided = letter["advisor"]
-    reductions = [m["asset"] for m in plan["moves"] if m["action"] == "reduce"]
-    alerts = [a["id"] for a in letter["alerts"]["to_confirm"] + letter["alerts"]["confirmed"]]
-    ids = [f"{c['id']} ({c['asset']})" for c in candidates["candidates"]]
-
-    def quoted(values: list[str]) -> str:
-        return "[" + ", ".join(f'"{v}"' for v in values) + "]"
-
     return "\n".join(
         [
-            f"# {DECISIONS_FILE}: o que você decidiu para esta carta. Salve-o nesta pasta e rode de novo:",
+            f"# {DECISIONS_FILE}: suas decisões para esta carta.",
+            f"# Salve este texto como {DECISIONS_FILE} na pasta desta folha e rode:",
             f"#   {command}",
-            "# remove: candidatos a tirar do plano. Nesta carta: " + ", ".join(ids),
-            "# keep: ativos que não devem ser reduzidos neste mês. Nesta carta: " + (", ".join(reductions) or "nenhum"),
-            "# confirmed: alertas já conferidos. Nesta carta: " + (", ".join(alerts) or "nenhum"),
-            "# note: como escrever para este cliente (só a redação: números, plano e regras não mudam).",
-            f"remove: {quoted([r['id'] for r in decided['removed']])}",
-            f"keep: {quoted([k['asset'] for k in decided['kept']])}",
-            f"confirmed: {quoted(decided['confirmed'])}",
-            f'note: "{decided["note"]}"',
+            f"remove: {_listed([r['id'] for r in decided['removed']])}",
+            f"keep: {_listed([k['asset'] for k in decided['kept']])}",
+            f"confirmed: {_listed([a['id'] for a in letter['alerts']['confirmed']])}",
+            f"note: {json.dumps(decided['note'], ensure_ascii=False)}",
         ]
     )
 
@@ -203,21 +290,26 @@ def sheet_html(out_dir: Path, monthly_dir: Path, command: str) -> str:
     return env.get_template("revisao.html.j2").render(
         client=statement["client_name"],
         account=statement["account"],
+        profile=candidates["profile"]["label"],
         reference_date=br.day(date.fromisoformat(letter["reference_date"])),
+        folder=str(out_dir.resolve()),
+        command=command,
         status=status(letter, files["judge.json"], files["render.json"]),
-        alerts=letter["alerts"],
+        checks=checks_summary(files),
+        alerts=alert_rows(letter),
         suggestions=suggestion_rows(plan, candidates, letter["facts"]),
-        not_chosen=not_chosen(plan, candidates),
+        others=other_rows(plan, candidates),
+        limit_notes=limit_notes(candidates),
+        limit_groups=limit_groups(candidates),
         advisor=letter["advisor"],
         talk_points=letter["talk_points"],
         judge=files["judge.json"],
         judge_rejected=(out_dir / "judge_rejected.json").exists(),
         facts=letter["facts"],
-        checks=checks_passed(files),
         llm=llm_inputs(out_dir, monthly_dir),
-        decisions=decisions_template(letter, candidates, plan, command),
-        has_decisions=(out_dir / DECISIONS_FILE).exists(),
-        css=Markup((TEMPLATES / "revisao.css").read_text(encoding="utf-8")),  # our own file, not data
+        decisions=decisions_template(letter, command),
+        css=Markup((TEMPLATES / "revisao.css").read_text(encoding="utf-8")),  # our own files, not data
+        script=Markup((TEMPLATES / "revisao.js").read_text(encoding="utf-8")),
     )
 
 
@@ -227,7 +319,7 @@ def build_sheet(out_dir: Path, monthly_dir: Path, command: str) -> Path:
     Args:
         out_dir: the client's output folder for the month, with every step's file.
         monthly_dir: the month's shared folder (the research reading).
-        command: the command that made this letter, to run again after editing advisor.yaml.
+        command: the command that made this letter, to run again after saving advisor.yaml.
     """
     out = out_dir / SHEET
     out.write_text(sheet_html(out_dir, monthly_dir, command), encoding="utf-8")

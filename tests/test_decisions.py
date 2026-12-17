@@ -9,6 +9,11 @@ from tests.test_plan import CANDIDATES, buy, cid, plan, reduce
 
 CDB = cid("CDB de banco grande", "buy")
 RIZA = cid("Riza", "reduce")
+BRAVE = cid("Brave", "reduce")
+IBIUNA = cid("Ibiuna", "buy")
+FIXED_INCOME_BUYS = tuple(
+    c["id"] for c in CANDIDATES["candidates"] if c["action"] == "buy" and c["asset_class"] == "fixed_income"
+)
 
 
 def failed(answer: dict, candidates: dict) -> list[str]:
@@ -56,14 +61,47 @@ def test_a_removed_candidate_leaves_the_list_and_the_others_keep_their_ids():
 
 
 def test_a_kept_holding_is_no_longer_reduced():
-    result = apply_advisor(CANDIDATES, keep=("Riza Lotus Plus",))
-    assert RIZA not in [c["id"] for c in result["candidates"]]
-    assert result["advisor"]["kept"] == [
-        {"asset": "Riza Lotus Plus Advisory FIC FIRF REF DI CP", "reduction_left_out": RIZA}
-    ]
-    # The plan no longer has to reduce Riza; the budget is the cash plus Brave's reduction.
-    answer = plan([reduce("Brave", 12000)], [buy("Tesouro Selic", 51), buy("Tesouro IPCA+", 38), buy("Ibiuna", 11)])
+    # Brave is reduced for the scenario (rating not confirmed, research unfavorable): judgment.
+    result = apply_advisor(CANDIDATES, keep=("Brave I",))
+    assert BRAVE not in [c["id"] for c in result["candidates"]]
+    assert result["advisor"]["kept"] == [{"asset": "Brave I FIC FIM CP", "reduction_left_out": BRAVE}]
+    # The plan no longer has to reduce Brave; the budget is the cash plus Riza's reduction.
+    answer = plan([reduce("Riza", 10000)], [buy("Tesouro Selic", 51), buy("Tesouro IPCA+", 38), buy("Ibiuna", 11)])
     assert failed(answer, result) == []
+
+
+# ---------- step 4: never past the profile ----------
+
+
+def test_the_limits_are_recorded_for_the_advisor_sheet():
+    limits = apply_advisor(CANDIDATES)["advisor"]["limits"]
+    assert limits["required"] == [RIZA]  # above the private credit and single position caps
+    assert {g["class"]: g["ids"] for g in limits["keep_one_of"]} == {
+        "fixed_income": list(FIXED_INCOME_BUYS),
+        "multimarket": [IBIUNA],  # the only multimarket purchase
+        "cash": [c["id"] for c in CANDIDATES["candidates"] if c["action"] == "buy"],
+    }
+
+
+@pytest.mark.parametrize(
+    ("remove", "keep", "message"),
+    [
+        ((), ("Riza Lotus Plus",), "fixes a profile limit"),  # private credit above its cap
+        ((RIZA,), (), "a reduction of Riza.*use 'keep'"),  # a reduction leaves only through keep
+        (FIXED_INCOME_BUYS, (), "every purchase of fixed_income, which is below its band"),
+        ((IBIUNA,), (), "every purchase of multimarket, which is below its band"),
+        (tuple(c["id"] for c in CANDIDATES["candidates"] if c["action"] == "buy"), (), "money to invest"),
+    ],
+)
+def test_a_decision_past_the_profile_stops_the_run(remove: tuple, keep: tuple, message: str):
+    with pytest.raises(DecisionError, match=message):
+        apply_advisor(CANDIDATES, remove=remove, keep=keep)
+
+
+def test_the_advisor_may_choose_among_the_purchases_and_the_last_one_becomes_required():
+    result = apply_advisor(CANDIDATES, remove=FIXED_INCOME_BUYS[:-1])
+    groups = {g["class"]: g["ids"] for g in result["advisor"]["limits"]["keep_one_of"]}
+    assert groups["fixed_income"] == [FIXED_INCOME_BUYS[-1]]
 
 
 @pytest.mark.parametrize(
@@ -82,12 +120,12 @@ def test_a_decision_that_matches_nothing_stops_the_run(remove: tuple, keep: tupl
 # ---------- step 5: the plan without what was removed ----------
 
 
-def test_with_no_purchase_left_the_reductions_wait_in_cash():
+def test_with_nothing_to_buy_the_reductions_wait_in_cash():
     only_reductions = plan([reduce("Riza", 10000), reduce("Brave", 12000)])
     assert failed(only_reductions, CANDIDATES) == [  # purchases were possible
         "fixed_income: not further from its band",
         "cash: not further from its band",
     ]
-
-    buys = tuple(c["id"] for c in CANDIDATES["candidates"] if c["action"] == "buy")
-    assert failed(only_reductions, apply_advisor(CANDIDATES, remove=buys)) == []
+    # Only when the profile's rules find nothing to buy: the advisor cannot remove them all (above).
+    nothing_to_buy = {**CANDIDATES, "candidates": [c for c in CANDIDATES["candidates"] if c["action"] == "reduce"]}
+    assert failed(only_reductions, nothing_to_buy) == []

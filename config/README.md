@@ -113,7 +113,8 @@ every number in the letter comes from the fact sheet. The greeting is neutral
 The files above hold rules for every client, reviewed once. The advisor's
 decisions are about one letter, so they live next to it, in
 `output/<client>/<YYYY-MM>/advisor.yaml`, and git does not keep them: they
-carry client data. They can narrow what these rules allow (leave a candidate
-out, keep a holding the profile would reduce), never widen it, and every check
-runs again. The keys and what each one changes are in the README ("The
+carry client data. They can narrow what these rules allow (leave a purchase
+out, keep a holding reduced for the scenario), never widen it or take the
+portfolio past the profile: a reduction that fixes a cap or a band stays, and
+every class below its band keeps a purchase. Every check runs again. The keys and what each one changes are in the README ("The
 advisor's loop") and in `docs/pipeline.md`, step 9.

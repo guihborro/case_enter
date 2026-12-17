@@ -107,7 +107,7 @@ When the LLM answers are already cached, a run takes seconds and costs nothing.
 | `python scripts/build_report.py` | Print the short report (`docs/report.md`) to `docs/report.pdf`, failing past 2 pages |
 | `python scripts/eval_letter.py --models gpt-4.1 gpt-4.1-mini --runs 5` | Measure one LLM step across models (also `eval_extraction`, `eval_macro_view`, `eval_recommend`) |
 | `python scripts/eval_judge.py --models gpt-4.1 --runs 2` | Check that the judge scores low the letters spoiled on purpose |
-| `pytest` | Run the 181 tests (no network, no LLM) |
+| `pytest` | Run the 189 tests (no network, no LLM) |
 | `ruff check .` and `ruff format --check .` | Lint and check the formatting |
 
 ### What a run writes
@@ -127,7 +127,7 @@ In `output/<client>/<YYYY-MM>/`:
 | `letter.html` | The page Chromium printed (open it in a browser to see the layout) |
 | `render.json` | The PDF's pages, its 3 checks, and the charts left out to fit two pages, if any |
 | `judge.json` | The judge's score (1 to 5) on four criteria, each with the weakest passage and why |
-| **`revisao.html`** | **The advisor sheet: whether the letter is ready, what to confirm, why each suggestion, how to change it** |
+| **`revisao.html`** | **The advisor's review form: whether the letter is ready, what to confirm, why each suggestion, what the advisor may change** |
 | `advisor.yaml` | Written by the advisor, not by the run: their decisions for this letter (see below) |
 | `*_extraction.json`, `*_llm.json` | The LLM cache: the answer and, for every attempt, its tokens and failed checks |
 | `graph_inputs/<graph>.json` | The exact inputs each Rivet graph received: what the model saw |
@@ -203,31 +203,51 @@ becomes stricter also applies to answers saved before it.
 ## The advisor's loop
 
 The project never sends a letter: the advisor does. Each run ends with
-`revisao.html`, a sheet for the advisor only, built by code from the steps'
-files. In order, it says whether the letter is ready to send or which alerts to
-confirm first (each with an id), what each suggestion is and why (the profile
-rule or research theme, and the other choices the profile allows), the points
-to talk about, the judge's scores with the passage each one points to, the
-checks each step passed, where each number comes from, and what each LLM
-received.
+`revisao.html`, a review form for the advisor only, built by code from the
+steps' files. It opens with the state ("Pendente: confirme 4 pontos antes do
+envio" or "Pronta para envio") and four steps: confirm, decide, apply, send.
+Then: the points to confirm, each with a box to tick; the suggestions, each
+with its amount, its reason (the profile rule or research theme) and the
+advisor's choice, or "obrigatória" when the profile requires it; the points to
+talk about; the judge's scores with the weakest passages; the decisions; and,
+folded, the checks by step, what each LLM received and where each number comes
+from. Black and grays, the state in words, no traffic lights.
 
 To change the letter, the advisor does not edit the PDF or chat with the model.
-They write their decisions in `advisor.yaml`, next to the letter, and run the
-same command:
+Ticking boxes in the sheet writes their decisions as `advisor.yaml` text (a
+small script in the page; no server, nothing is sent). They copy it into
+`advisor.yaml`, next to the letter, and run the same command:
 
 ```yaml
-remove: [C3]                 # leave the large-bank CDB out of the plan
-keep: ["Riza Lotus Plus"]    # do not reduce Riza this month
-confirmed: [matured_bond]    # I already talked with the client about the matured CDB
+remove: ["C3"]               # leave the large-bank CDB out of the plan
+keep: ["Brave I"]            # do not reduce Brave this month
+confirmed: ["matured_bond"]  # I already talked with the client about the matured CDB
 note: "O Albert prefere explicações curtas."
 ```
 
 | Key | Step | What happens | What still guards it |
 |---|---|---|---|
-| `remove` | 4 | Those candidates leave the list; the LLM plans again among the rest, and the money is still fully used | Every plan check |
-| `keep` | 4 | The profile's reduction of that holding is dropped, so the month's purchase budget shrinks | Every plan check |
+| `remove` | 4 | Those purchases leave the list; the LLM plans again among the rest, and the money is still fully used | The profile's limits (below), then every plan check |
+| `keep` | 4 | The reduction of that holding is dropped this month, so the purchase budget shrinks | The profile's limits (below), then every plan check |
 | `note` | 6 | Only the letter's LLM reads it, for wording | Every letter check: a note cannot bring in a number or break a rule |
 | `confirmed` | 6 | The alert moves to "confirmed"; with none left, the sheet says "ready to send" | — |
+
+**The advisor chooses how the portfolio goes back to the profile, never
+whether.** Step 4 refuses, before any model is called, a decision that would
+let the letter drift from the client's profile, and says why:
+
+- a reduction that fixes a profile limit (a cap or a band) stays: Riza, above
+  the private credit cap and the single-position cap, is always reduced. A
+  reduction that comes from the scenario (Brave: rating not confirmed, and the
+  research unfavorable to private credit) is judgment, so the advisor may keep
+  the holding;
+- a class below its band keeps at least one purchase: one of C3, C4 or C5 for
+  fixed income, and C6, the only multimarket purchase;
+- while there is money to invest, at least one purchase stays: idle cash
+  above its band is outside the profile too.
+
+The sheet marks what the profile requires as "obrigatória" with no box, and
+warns at once when the ticked boxes would be refused.
 
 The cache reruns only what the decisions change: `confirmed` calls no model,
 `note` rewrites the letter, `remove` and `keep` choose a new plan and write a
@@ -273,7 +293,7 @@ cache depends on its own graph.
 | **Reproducible and cheap reruns** | The cache key is a hash of the inputs and of that step's graph, so a changed prompt invalidates only its own step. Tokens are logged for every attempt. | `src/llm/checked_call.py` |
 | **Evals before decisions** | Golden files and N runs per model, counting first-try passes, accepted answers and matches with the golden file. Models are chosen by measurement. | `scripts/`, `src/llm/evaluation.py` |
 | **LLM as a judge, measured first** | A second LLM scores the finished letter on a closed 1-5 scale, quoting the weakest passage per criterion; code checks the quote. A criterion stays only if it scores low the letters spoiled on purpose (one did not, and was dropped). It orders the advisor's reading; it never gates or edits. | `src/judge/`, `scripts/eval_judge.py` |
-| **Human in the loop** | The letter suggests and never orders (a check rejects order language). Data anomalies go to the advisor as alerts. The advisor decides through `advisor.yaml`, and every check runs again. | `revisao.html`, `advisor.yaml` |
+| **Human in the loop** | The letter suggests and never orders (a check rejects order language). Data anomalies go to the advisor as alerts. The advisor decides through `advisor.yaml`, within the profile's limits, and every check runs again. | `revisao.html`, `advisor.yaml` |
 | **Traceability** | Every step writes a JSON file, and every number of the letter names its source (statement, CVM quota, Banco Central series, Tesouro Direto, the plan). | `output/`, `letter.json` → `facts` |
 | **Secrets out of the code** | The API key lives only in `.env`, never in code, in the Rivet project or in git. | `.env.example`, `.gitignore` |
 | **Deterministic tests** | Tests use canned LLM answers and fixed market data, so they run offline in seconds. | `tests/` |
@@ -311,9 +331,9 @@ case_enter/
 │   ├── render/             Step 7: charts.py (SVG) · fonts.py (the letter's own font) · html.py
 │   │                               · pdf.py (print, fit in two pages, check) · email_draft.py · templates/
 │   ├── judge/              Step 8: judge_schema.py · judge_checks.py · judge.py
-│   └── advisor/            Step 9: sheet.py (revisao.html) · templates/
+│   └── advisor/            Step 9: sheet.py (revisao.html) · templates/ (page, style, the one script)
 ├── scripts/                eval_*.py: measure each LLM step (and the judge) · build_report.py · rivet_demo.py
-├── tests/                  181 tests; fixtures/ holds the hand-made golden files
+├── tests/                  189 tests; fixtures/ holds the hand-made golden files
 ├── docs/
 │   ├── pipeline.md          Each step in detail, with its measurements
 │   └── report.md            The case's short report (report.css, report.pdf)
@@ -406,7 +426,7 @@ details, and what reading the answers taught the checks, are in
 ## Tests and code quality
 
 ```powershell
-pytest                    # 181 tests, a few seconds
+pytest                    # 189 tests, a few seconds
 ruff check .              # lint: errors, likely bugs, imports, docstrings
 ruff format --check .     # formatting
 ```
@@ -429,9 +449,12 @@ The tests use no network and no LLM. They cover the following:
   Chromium and are skipped if it is not installed.
 - The judge: every passage must be in the letter, reasons short and in
   Portuguese, and an answer that fails twice leaves the letter with no score.
-- The advisor's decisions: a malformed file or a name that matches nothing
-  stops the run; `remove` and `keep` change the candidates and the plan checks;
-  `confirmed` and `note` reach only the letter; the sheet shows every part.
+- The advisor's decisions: a malformed file, a name that matches nothing, or
+  a decision past the profile (a required reduction, the last purchase of a
+  class below its band, every purchase while there is money to invest) stops
+  the run; `remove` and `keep` change the candidates and the plan checks;
+  `confirmed` and `note` reach only the letter; the sheet shows every part,
+  and the decisions text it starts from is a valid `advisor.yaml`.
 
 Lint and test settings are in `pyproject.toml`.
 

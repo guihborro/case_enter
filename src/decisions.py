@@ -5,14 +5,16 @@ what they decided in advisor.yaml next to the letter, and run the same command
 again; the cache reruns only the steps the decisions change. Every key is
 optional:
 
-    remove: [C3]                 # leave candidate C3 out of the plan (ids in revisao.html)
-    keep: ["Riza Lotus Plus"]    # do not reduce this holding this month
+    remove: [C3]                 # leave purchase C3 out of the plan (ids in revisao.html)
+    keep: ["Brave I"]            # do not reduce this holding this month
     confirmed: [matured_bond]    # alerts already checked with the client (ids in revisao.html)
     note: "O Albert prefere explicações curtas."   # how to write for this client
 
 Where each decision goes, and what still guards it:
-  - remove and keep: step 4 leaves those candidates out; the LLM plans again
-    among what is left (step 5) and every plan check runs again.
+  - remove and keep: step 4 leaves those candidates out, within the profile's
+    limits (a reduction that fixes a cap or a band stays; a class below its
+    band keeps a purchase); the LLM plans again among what is left (step 5)
+    and every plan check runs again.
   - note: only the letter's LLM reads it (step 6), for wording; every letter
     check still runs, so a note cannot bring in a number or break a rule.
   - confirmed: only the letter's status changes (ready to send when no alert is

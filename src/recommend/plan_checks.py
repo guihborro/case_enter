@@ -16,8 +16,10 @@ The plan is trusted only if:
     minimum and maximum; the purchase shares add up to 100%;
   - no asset class ends further from its band than it is now (money taken from a
     class below its band must go back to it). The one exception: when the
-    advisor removed every purchase (advisor.yaml), the reductions the profile
-    asks for still go, since they fix a risk limit, and their money waits in cash;
+    profile's rules leave nothing to buy, the reductions still go, since they
+    fix a risk limit, and their money waits in cash. The advisor cannot cause
+    this: while there is money to invest, a purchase always stays
+    (src/rules/candidates.py, advisor_limits);
   - the summary and the rationales have no numbers: every number in the letter
     comes from code, and amounts are fields, not text.
 """

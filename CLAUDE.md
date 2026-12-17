@@ -102,8 +102,17 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
   cegas de assessores antes de ordenar fila real.
 - `advisor.yaml` só estreita o que as regras permitem (remove, keep), nunca amplia; `note` só
   muda redação; texto livre nunca chega ao plano. Id ou nome desconhecido para a execução.
-- Se o assessor tira todas as compras, as reduções do perfil continuam e o dinheiro fica em
-  caixa (a conferência de faixa permite): elas corrigem limite de risco.
+- Limite do assessor (17/12/2026, `advisor_limits` no passo 4): ele escolhe como a carteira
+  volta ao perfil, não se volta. Redução que corrige teto ou faixa (`*_above_limit`, Riza) não
+  sai; redução do cenário (Brave: R2 não confirmado + research desfavorável) é julgamento e
+  pode sair (sem o cenário, a regra só pediria revisão). Classe abaixo da faixa mantém uma
+  compra (renda fixa: C3/C4/C5; multimercado: C6, a única). Com dinheiro a aplicar, fica pelo
+  menos uma compra. Redução só sai por `keep`, compra só por `remove`. Recusa antes do LLM.
+- Se as regras do perfil não deixam nada para comprar, as reduções seguem e o dinheiro fica em
+  caixa (a conferência de faixa permite). O assessor não consegue provocar isso.
+- Folha do assessor: formulário sóbrio (preto e cinza, estado em palavras). As caixas marcadas
+  viram o texto do `advisor.yaml` (um script na página, sem servidor); o assessor copia,
+  salva e roda de novo.
 
 ## Fatos verificados dos dados
 - Patrimônio R$ 386.858,82 = investido R$ 312.186,20 + saldo R$ 74.672,62.
@@ -214,3 +223,8 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
    - Folha do assessor (`src/advisor/`, `revisao.html`) + `advisor.yaml` (remove, keep,
      confirmed, note). Teste: remove C3 → plano novo com Tesouro IPCA+ 2029, Selic 2031 e Ibiuna,
      ainda R$ 77.300; carta de 744 → 671 palavras; tudo passou na 1ª. 181 testes.
+11. Limite do assessor e folha nova (17/12/2026): `advisor_limits` (ver Decisões); teste com
+   keep Riza + remove C3-C5 parou no passo 4 com os dois motivos, sem LLM. Folha redesenhada
+   (formulário com caixas, "obrigatória", aviso imediato de recusa). Modelo conferido: os 5
+   grafos em gpt-4.1, temperatura 0, `useModelInput: false`; gasto registrado com todas as
+   medições ≈ US$ 1,50; uma carta ≈ 21 mil tokens ≈ US$ 0,06. 189 testes.
