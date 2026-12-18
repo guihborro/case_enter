@@ -120,6 +120,15 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
   menos uma compra. Redução só sai por `keep`, compra só por `remove`. Recusa antes do LLM.
 - Se as regras do perfil não deixam nada para comprar, as reduções seguem e o dinheiro fica em
   caixa (a conferência de faixa permite). O assessor não consegue provocar isso.
+- Segundo cliente (18/12/2026, decisão do Guilherme): "bem diferente" e "o contrário do Albert"
+  → Beatriz, inventada (nome, conta, texto do perfil), com ativos e preços reais; perfil
+  Arrojado (`config/profiles/arrojado.yaml`, tudo hipótese) e mês de perda. Serve de teste,
+  não de entrega.
+- Mês de perda: só os ativos que perderam ganham participação, e é da perda. Rótulo do
+  resultado é "Resultado ... (negativo é perda)", nunca "Ganho".
+- O total investido em R$ não é fato da carta; a cobertura (63,8%) só se nomeia por
+  "investido" (o patrimônio inclui o caixa). A classe de cada ativo vai pronta ao LLM, e
+  uma conferência reprova "multimercado" numa frase com fundo de outra classe.
 - Folha do assessor: formulário sóbrio (preto e cinza, estado em palavras). As caixas marcadas
   viram o texto do `advisor.yaml` (um script na página, sem servidor); o assessor copia,
   salva e roda de novo.
@@ -199,7 +208,7 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
    caixa 19,3% → 5,0%.
    `write_letter` feito (14/12/2026): gpt-4.1 5/5 na 1ª; mini também 5/5, mas em 4 de 5 não
    comparou com o CDI e levou o dobro do tempo. ≈6.700 tokens por carta.
-5. Validador: feito com a carta (`src/letter/letter_checks.py`, 19 conferências; a carta da
+5. Validador: feito com a carta (`src/letter/letter_checks.py`, 19 conferências, 24 em 18/12; a carta da
    v1 é reprovada). O PDF tem mais 3 (até 2 páginas, nada cortado, nenhum número sem conferência).
    Estrutura e qualidade (14/12/2026): pacotes coesos, docstrings, ruff, README novo e
    `docs/pipeline.md`; saídas do Albert idênticas antes e depois.
@@ -258,3 +267,11 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
 13. Registro e conferências (18/12/2026): `CHANGELOG.md` com todo o histórico; teste que trava
    os 5 grafos em gpt-4.1, temperatura 0, sem troca na execução (`tests/test_rivet.py`); a
    troca dos 3 resumos na v1 entrou no relatório (ainda 2 páginas). Carta do Albert igual. 193 testes.
+14. Segundo cliente (18/12/2026): Beatriz, Arrojado, mês de perda (−5,94%; ações −7,82% contra
+   Ibovespa +6,22%; PETR4 36,4% da perda). Rodou do começo ao fim sem mudar a lógica (perfil novo
+   = YAML novo + linhas no `asset_master.csv`). Ler as cartas achou 6 falhas que o mês do Albert
+   não mostrava (FIF no nome; CDB chamado de fundo; "a maior parte da queda" para 36%; fundo de
+   ações chamado de multimercado; "R$ 312.186,20 do patrimônio" na carta do Albert; "Ganho" para
+   número negativo); todas corrigidas e testadas. Carta: 24 conferências (Beatriz 721 palavras,
+   Albert 761), 2 páginas; juiz média 4,5 nos dois. Plano do Albert igual. 199 testes.
+   Segue sem correção: "multimercado" sem explicação (clareza 3 no juiz).

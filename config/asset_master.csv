@@ -11,3 +11,12 @@ STK Long Biased FIC FIA,fund,equity,long_biased,equities,no,,12.282.747/0001-69,
 Constellation Institucional Advisory FIC FIA,fund,equity,equity_fund,equities,no,,34.462.109/0001-62,,,,
 Ibiuna Hedge ST Advisory FIC FIM,fund,multimarket,macro,multimarket,no,,30.493.349/0001-73,,,,
 CDB BANCO C6 CONSIGNADO S.A. - SET/2024,bond,fixed_income,inflation,inflation_linked,no,,,,,,Bank CDB (FGC coverage); IPCA + 5.45%; issuer rating not checked
+PETR4,stock,equity,stock,commodities;exporters,no,,,PETR4,PETR4.SA,,Petrobras (oil and gas); test client beatriz
+WEGE3,stock,equity,stock,exporters,no,,,WEGE3,WEGE3.SA,,WEG (electrical equipment; about half of revenue abroad); test client beatriz
+RADL3,stock,equity,stock,retail,no,,,RADL3,RADL3.SA,,Raia Drogasil (pharmacy retail); test client beatriz
+MGLU3,stock,equity,stock,retail,no,,,MGLU3,MGLU3.SA,,Magazine Luiza (retail); test client beatriz
+TOTS3,stock,equity,stock,technology,no,,,TOTS3,TOTS3.SA,,Totvs (business software); test client beatriz
+Opportunity Capital FIF Ações,fund,equity,equity_fund,equities,no,,26.101.666/0001-20,,,,CVM: OPPORTUNITY CAPITAL FUNDO DE INVESTIMENTO FINANCEIRO EM AÇÕES - RESPONSABILIDADE LIMITADA; ANBIMA class Ações Livre; test client beatriz
+JGP Strategy Advisory FIC FIM,fund,multimarket,macro,multimarket,no,,30.190.210/0001-50,,,,CVM: JGP STRATEGY ADVISORY FI EM COTAS DE FUNDOS DE INVESTIMENTO FINANCEIRO MULTIMERCADO RESP LTDA; ANBIMA class Multimercados Livre; test client beatriz
+PIMCO Income Dólar FIC FIM IE,fund,multimarket,international,multimarket,no,,32.225.478/0001-06,,,,"CVM: PIMCO INCOME DÓLAR FIC DE FIF MULTIMERCADO INVESTIMENTO NO EXTERIOR LONGO PRAZO - RESP LIMITADA; ANBIMA class Multimercados Invest. no Exterior; in dollars, so a stronger real lowers it; test client beatriz"
+CDB BANCO BTG PACTUAL S.A. - JAN/2027,bond,fixed_income,postfixed,postfixed,no,investment_grade,,,,,"Bank CDB (FGC coverage); 102% of the CDI; large bank, national rating AAA (hypothesis, not checked on the letter's date); test client beatriz"

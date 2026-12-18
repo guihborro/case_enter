@@ -7,7 +7,8 @@ asset (its anchors).
 """
 
 # Words that start the legal part of a fund's name: the short name ends before them.
-FUND_WORDS = {"ADVISORY", "FIC", "FIM", "FIA", "FIRF", "FI", "-"}
+# FIF is the name funds take under CVM Resolution 175 ("Opportunity Capital FIF Ações").
+FUND_WORDS = {"ADVISORY", "FIC", "FIM", "FIA", "FIRF", "FIF", "FI", "-"}
 
 
 def short_name(name: str) -> str:

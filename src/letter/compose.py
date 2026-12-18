@@ -40,7 +40,9 @@ def data_notes(metrics: dict, macro: MacroView | None, hidden: set[str], plan: d
         "Ibovespa pelo fechamento diário."
     )
     if missing:
-        text += f" Sem cota pública, ficaram fora do rendimento do mês: {', '.join(missing)}."
+        names = ", ".join(missing)  # a name may end in a period ("S.A."): never write two
+        text += f" Sem cota ou preço diário público, ficaram fora do rendimento do mês: {names}"
+        text += "" if names.endswith(".") else "."
     bonds = [m["product"] for m in (plan or {}).get("moves", []) if m.get("product")]
     if bonds:
         rate_day = br.day(date.fromisoformat(bonds[0]["rate_date"]))

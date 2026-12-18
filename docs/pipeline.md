@@ -102,8 +102,11 @@ cached in `data/external/` (`src/market/public_data.py`).
   splits (HAPV3 grouped 15:1 on 06/06/2025, so it shows 30,90 → 33,75): the
   month's return does not change. A date without a price file still runs.
 - **Where the result came from:** each asset's gain or loss in reais, and its
-  share of the month's gain (`contribution_pct`). It feeds the letter's chart
-  of every asset and the sentence on the largest contributors.
+  share of the month's result (`contribution_pct`). In a month with a gain each
+  asset gets its share of the gain; in a month with a loss only the losers get
+  a share, of the loss (a winner's share of a loss would read as nonsense). It
+  feeds the letter's chart of every asset and the sentence on the largest
+  contributors.
 - **Benchmarks:** CDI for the same window (Banco Central), Ibovespa for the same
   window (Yahoo Finance), and the latest IPCA **already published** on the
   reference date. The Banco Central series is indexed by reference month, so on
@@ -125,6 +128,12 @@ quota, the matured CDB, stale fund quotas, and ARZZ3 now AZZA3). The window
 starts after the Ibovespa fell 4.3% in three sessions on the US tariff news
 (131,190 on 02/04 → 125,588 on 07/04/2025): part of this strong month is the
 rebound.
+
+Beatriz (made-up test client, 18/12/2026), same window: assets with data
+(90.7% of the invested amount) −5.94% (−R$ 19,822.94); stocks −7.82% against
+the Ibovespa's +6.22%; PETR4 lost R$ 7,225.00, 36.4% of the month's loss; only
+TOTS3 gained (+11.02%); MGLU3 −15.84% (review, R5); the BTG CDB has no public
+daily price and stays out; 1 alert (the case price file also has PETR4 and WEGE3).
 
 ## Step 3: research view
 
@@ -293,11 +302,18 @@ The LLM writes; code decides what may be said and checks every word.
 - **Fact sheet** (`src/letter/facts.py`; asset names in `src/letter/names.py`):
   every number the letter may use, computed and written the Brazilian way by
   code ("R$ 74.672,62", "+3,02%"), with what it measures and the words that
-  name it ("saldo", "CDI", "MRFG3").
+  name it ("saldo", "CDI", "MRFG3"). A result of the month is labeled
+  "Resultado ... (negativo é perda)", never "Ganho". The total invested in reais
+  is not a fact (one letter called it "do patrimônio"), and the share of it
+  with a month return is named only by "investido": equity includes the cash.
 - **What the LLM sees** (graph `write_letter`, gpt-4.1, temperature 0): the fact
   sheet, the macro view with what each theme means for this portfolio, the
   plan, the holdings to talk about with their reason in Portuguese, and the
-  advisor's note when there is one, for wording only (`src/letter/brief.py`). In each theme, the holdings the plan reduces are
+  advisor's note when there is one, for wording only (`src/letter/brief.py`).
+  Each holding comes with its class (`month.positions[].class`: the LLM called
+  an equity fund "multimercado" when it had to guess) and each one left out of
+  the month with its own reason (`month.without_month_return`: a fund without
+  a CVM quota, a bond without a daily price). In each theme, the holdings the plan reduces are
   listed apart (`holdings_the_plan_reduces`): a higher Selic helps Riza, which
   is CDI-linked, but the plan reduces it for the private credit cap. It does not see the client's name, account or
   statement, nor the matured CDB, which the advisor must confirm before any
@@ -321,7 +337,33 @@ The LLM writes; code decides what may be said and checks every word.
   plan reduces; the month names its largest loss and its size; it suggests and
   never orders (no "compre", "você deve vender", "vamos aplicar", no urgency);
   it never refers to a chart, since a chart may be left out to fit two pages;
-  Portuguese; at most 550 words written by the LLM. 23 checks in all.
+  a sentence that says "multimercado" names only multimarket funds;
+  Portuguese; at most 550 words written by the LLM. 24 checks in all.
+
+**A second client, to test what Albert's month cannot show** (18/12/2026,
+decided by Guilherme: "very different" and "the opposite: if Albert gained,
+this one loses"). Beatriz is made up (`data/clients/beatriz/README.md`):
+aggressive profile (`config/profiles/arrojado.yaml`), mostly stocks, a CDB of a
+large bank, and a month with losses; her assets and prices are real (B3 closes
+and CVM quotas). Every step passed on the first run with no change to the
+pipeline's logic: a new profile is a new YAML file and new rows in
+`asset_master.csv`. Reading her letter, and Albert's rewritten one, found six
+flaws, each now fixed and tested:
+
+| Found in the letter | Cause | Fix |
+|---|---|---|
+| "Opportunity Capital FIF Ações" kept "FIF" | CVM Resolution 175 names | "FIF" is a fund word (`names.py`) |
+| The CDB "is a fund without a public quota" | one reason, written for funds, for every asset left out | a reason per asset; the footer says "cota ou preço" |
+| PETR4 "was most of the month's fall" (36.4%) | no share in a month with a loss | the largest loser's share of the loss; no "most" without it |
+| An equity fund called "multimercado" | the LLM guessed the class | the class in the brief, and a check |
+| "63,8% do total investido, o que representa R$ 312.186,20 do patrimônio" (Albert) | anchor words are per sentence | no total invested fact; the share is named only by "investido" |
+| "Ganho no mês" for a negative number | the label | "Resultado ... (negativo é perda)" |
+
+Her letter: 24 checks, 721 words, 2 pages with the 3 charts (the losses in red).
+Plan: reduce PETR4 by R$ 19,000 (20.0% of equity, over the 15% cap per asset:
+obligatory), then CDB 40%, Tesouro IPCA+ 2035 30%, Tesouro Selic 2031 30%;
+MGLU3's fall asks for a talk, never a sale. Judge: clarity 3 ("multimercado"
+not explained), average 4.5.
 - **The v1 letter fails** these checks: numbers that are not in the data (3,5%,
   17,4%, Selic at 9%), "Prezado João" for a client called Albert, no legal
   notice, the matured C6 CDB, and none of the moves the profile asks for.

@@ -193,8 +193,8 @@ def style_checks(written_sections: dict[str, str], ctx: LetterContext) -> list[C
 
 
 def coherence_checks(written_sections: dict[str, str], ctx: LetterContext) -> list[Check]:
-    """The scenario does not cheer an asset that the suggestions then ask to reduce,
-    and the month's paragraph names the month's largest loss.
+    """The scenario does not cheer an asset that the suggestions then ask to reduce, a fund
+    is never put in a class it is not in, and the month's paragraph names the month's largest loss.
 
     A fund can be both CDI-linked (a higher Selic helps it) and private credit
     (reduced for the profile's cap). Saying the first and then reducing it, with
@@ -212,6 +212,18 @@ def coherence_checks(written_sections: dict[str, str], ctx: LetterContext) -> li
                 for m in reduced
                 if any(plain(a) in lowered for a in m["anchors"])
             ]
+    # A sentence that says "multimercado" may name only multimarket funds: an equity fund
+    # called multimarket passed every other check (test client beatriz, Opportunity Capital).
+    misclassed = []
+    for sentence in sentences("\n".join(written_sections.values())):
+        lowered = plain(sentence)
+        if "multimercado" in lowered:
+            misclassed += [
+                f'{f["asset"]}: "{sentence.strip()[:120]}"'
+                for f in ctx.funds
+                if f["asset_class"] != "multimarket"
+                and any(re.search(rf"\b{re.escape(plain(a))}\b", lowered) for a in f["anchors"])
+            ]
     loss = ctx.largest_loss
     month = plain(written_sections.get("month", ""))
     loss_named = loss is None or (
@@ -222,6 +234,11 @@ def coherence_checks(written_sections: dict[str, str], ctx: LetterContext) -> li
             "the scenario does not favor an asset the plan suggests reducing",
             not cheered,
             "; ".join(cheered) or "none",
+        ),
+        Check(
+            "a sentence that says multimercado names only multimarket funds",
+            not misclassed,
+            "; ".join(misclassed) or "none",
         ),
         Check(
             "the month names its largest loss and its size",

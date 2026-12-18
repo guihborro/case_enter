@@ -94,6 +94,9 @@ class LetterContext:
     talk_points: list[dict] = field(default_factory=list)  # {"asset", "anchors"}: never suggest selling
     hidden: list[dict] = field(default_factory=list)  # {"asset", "anchors"}: must not be mentioned
     largest_loss: dict | None = None  # {"asset", "anchors", "sizes"}: the month paragraph must name it and its size
+    funds: list[dict] = field(
+        default_factory=list
+    )  # {"asset", "anchors", "asset_class"}: a fund's class is not guessed
     known_tickers: set[str] = field(default_factory=set)
     legal_notice: str = ""
 
@@ -140,11 +143,15 @@ def _date_facts(metrics: dict) -> list[Fact]:
 
 
 def _total_facts(metrics: dict) -> list[Fact]:
-    """Equity, invested, idle cash and what the cash missed earning."""
+    """Equity, idle cash and what the cash missed earning.
+
+    The total invested in reais is left out: the letter gives the share of it the month
+    covers, and a figure it does not need can only be given to the wrong thing (a letter
+    called R$ 312.186,20, the total invested, "63,8% of it" and passed every check).
+    """
     totals, cash = metrics["totals"], metrics["cash"]
     return [
         Fact("equity", "Patrimônio total", br.brl(totals["equity"]), ["patrimônio"], STATEMENT),
-        Fact("invested", "Total investido", br.brl(totals["invested"]), PORTFOLIO, STATEMENT),
         Fact("cash", "Saldo parado em conta", br.brl(totals["cash"]), CASH, STATEMENT),
         Fact(
             "cash_share",
@@ -181,7 +188,7 @@ def _month_facts(metrics: dict) -> list[Fact]:
         ),
         Fact(
             "month_pnl",
-            "Ganho no mês dos investimentos com dado público",
+            "Resultado no mês dos investimentos com dado público (negativo é perda)",
             br.brl(all_data["pnl"]),
             PORTFOLIO + ["ganho", "result"],
             both,
@@ -190,7 +197,7 @@ def _month_facts(metrics: dict) -> list[Fact]:
             "month_coverage",
             "Parte do total investido com rendimento do mês calculado",
             br.pct(all_data["share_of_invested_pct"], 1),
-            PORTFOLIO,
+            ["investido"],  # not "patrimônio": equity includes the cash (two letters called it "do patrimônio")
             f"{ON_STATEMENT}: valor dos ativos com rendimento do mês ÷ total investido",
         ),
         Fact(
@@ -200,7 +207,13 @@ def _month_facts(metrics: dict) -> list[Fact]:
             ["ações"],
             stocks,
         ),
-        Fact("stocks_pnl", "Ganho no mês das ações", br.brl(month["stocks"]["pnl"]), ["ações"], stocks),
+        Fact(
+            "stocks_pnl",
+            "Resultado no mês das ações (negativo é perda)",
+            br.brl(month["stocks"]["pnl"]),
+            ["ações"],
+            stocks,
+        ),
         Fact(
             "funds_return",
             "Rendimento no mês dos fundos com cota pública",
@@ -208,7 +221,13 @@ def _month_facts(metrics: dict) -> list[Fact]:
             ["fundos"],
             funds,
         ),
-        Fact("funds_pnl", "Ganho no mês dos fundos com cota pública", br.brl(month["funds"]["pnl"]), ["fundos"], funds),
+        Fact(
+            "funds_pnl",
+            "Resultado no mês dos fundos com cota pública (negativo é perda)",
+            br.brl(month["funds"]["pnl"]),
+            ["fundos"],
+            funds,
+        ),
     ]
 
 
@@ -311,7 +330,8 @@ def _position_facts(metrics: dict, master: dict) -> list[Fact]:
 
 
 def _contribution_facts(metrics: dict, master: dict) -> list[Fact]:
-    """Where the month's result came from: each asset's gain or loss in reais, and the largest one's share."""
+    """Where the month's result came from: each asset's gain or loss in reais, and the largest share of the
+    month's gain (or, in a month with a loss, of the loss)."""
     with_pnl = [p for p in metrics["positions"] if p.get("month_pnl") is not None]
     facts = [
         Fact(
@@ -326,13 +346,15 @@ def _contribution_facts(metrics: dict, master: dict) -> list[Fact]:
     shares = [p for p in with_pnl if p.get("contribution_pct") is not None]
     if shares:
         top = max(shares, key=lambda p: p["contribution_pct"])
+        gain = metrics["month"]["all_with_data"]["pnl"] > 0
+        part, result = ("do ganho", "ganho") if gain else ("da perda", "perda")
         facts.append(
             Fact(
                 f"contribution_{top['name']}",
-                f"{short_name(top['name'])}: parte do ganho do mês dos investimentos com dado público",
+                f"{short_name(top['name'])}: parte {part} do mês dos investimentos com dado público",
                 br.pct(top["contribution_pct"], 1),
                 anchors_for(top["name"], master.get(top["name"])),
-                "Cálculo do código: ganho do ativo ÷ ganho dos investimentos com dado público",
+                f"Cálculo do código: {result} do ativo ÷ {result} dos investimentos com dado público",
             )
         )
     return facts
@@ -551,6 +573,11 @@ def build_context(
         talk_points=[{"asset": short_name(a), "anchors": anchors_for(a, master.get(a))} for a in sorted(reviewed)],
         hidden=hidden_assets(candidates, master),
         largest_loss=largest_loss(metrics, master),
+        funds=[
+            {"asset": short_name(p["name"]), "anchors": anchors_for(p["name"]), "asset_class": p["asset_class"]}
+            for p in metrics["positions"]
+            if p["kind"] == "fund"
+        ],
         known_tickers=tickers,
         legal_notice=legal_notice,
     )

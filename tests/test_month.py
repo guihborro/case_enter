@@ -162,6 +162,16 @@ def test_contributions_split_the_month_gain(metrics):
     )
 
 
+def test_in_a_month_with_a_loss_only_the_losers_get_a_share_of_the_loss():
+    falling = {name: (end, start) for name, (start, end) in B3_CLOSES.items()}  # every stock falls
+    metrics = compute_metrics(STATEMENT, MASTER, fake_market(fund_growth=0.97, closes=falling), REFERENCE)
+    total = metrics["month"]["all_with_data"]["pnl"]
+    assert total < 0
+    shared = [p for p in metrics["positions"] if "contribution_pct" in p]
+    assert shared and all(p["month_pnl"] < 0 and p["contribution_pct"] > 0 for p in shared)
+    assert sum(p["contribution_pct"] for p in shared) == pytest.approx(100, abs=0.01)
+
+
 def test_missing_quota_is_an_alert():
     market = fake_market()
     market.fund_quotas = {cnpj: {} for cnpj in market.fund_quotas}

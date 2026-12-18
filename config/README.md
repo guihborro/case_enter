@@ -5,6 +5,7 @@ Facts and rules written once and reviewed by a person. The LLM never edits them.
 | File | What it holds |
 |---|---|
 | `profiles/moderado.yaml` | Rules of the moderate risk profile (R1 to R5), applied by code to every moderate client |
+| `profiles/arrojado.yaml` | Rules of the aggressive profile, same keys; written for the test client Beatriz |
 | `asset_master.csv` | Every asset that appears in a statement: class, segments, credit quality, CNPJ |
 | `universe.csv` | What may be suggested as a new purchase |
 | `research_mapping.yaml` | How the house macro view turns into favorable or unfavorable segments |
@@ -28,6 +29,21 @@ Investimento" and selects the file.
 - **R3, bands; caps; R4, monthly limit:** hypotheses, marked in the file, to be
   replaced by XP's own suitability policy.
 - **R5:** a monthly drop of 15% or more asks for a review, never a sale.
+
+## profiles/arrojado.yaml
+
+Written for the made-up test client Beatriz (`data/clients/beatriz/`), from a
+profile text in Albert's format; every number is a HYPOTHESIS marked in the
+file. Same keys as the moderate profile, so the code did not change:
+
+| Rule | Moderado | Arrojado |
+|---|---|---|
+| Goal | preserve purchasing power | grow above inflation and the CDI, accepting swings |
+| Stocks (R1) | 10 years listed, dividends in 4 of 5 years | 5 years listed, no dividend requirement |
+| Bands: fixed income / multimarket / equity / cash | 55–70 / 5–15 / 15–25 / 0–5% | 10–30 / 10–25 / 50–75 / 0–5% |
+| Caps: private credit / one asset | 30% / 20% | 15% / 15% |
+| Monthly limit on purchases | 20% of equity | 25% of equity |
+| Tesouro horizon | 5 years | 10 years |
 
 ## asset_master.csv
 

@@ -20,6 +20,15 @@ The table maps each file to its original name in the Drive.
 
 Open a file by ID at `https://drive.google.com/file/d/<ID>/view`.
 
+## The test client (not from the case)
+
+`clients/beatriz/` is a made-up client, written by us on 18/12/2026 to test what
+Albert's month cannot show: another profile (aggressive) and a month with
+losses. Name, account and profile text are made up; the assets and their prices
+are real (B3 closes of 07/05/2025; funds found on the CVM by CNPJ), so steps 2
+and 4 read real data. `statement.txt` is written by
+`scripts/build_test_client.py`. Details in `clients/beatriz/README.md`.
+
 ## Why this layout
 
 - `clients/<id>/` holds what is specific to one client (statement and risk profile).

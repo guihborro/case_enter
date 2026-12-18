@@ -11,7 +11,68 @@ rules already agreed (`CLAUDE.md`, "Decisões").
 
 ## 2026-12-18
 
-### this commit · A test locks the model; v1's crossed summaries go in the report
+### this commit · A second client: Beatriz, aggressive profile, a month with losses
+
+- **What:** a made-up test client, `data/clients/beatriz/` (statement written by
+  `scripts/build_test_client.py`, profile text written by us), and the rules of a
+  second profile, `config/profiles/arrojado.yaml` (bands 50–75% equity, 10–25%
+  multimarket, 10–30% fixed income, 0–5% cash; 15% cap per asset; no dividend
+  requirement for stocks; 10-year bond horizon; all marked HYPOTHESIS). Nine
+  assets added to `config/asset_master.csv`. Real assets and prices: each stock's
+  last price is its B3 close of 07/05/2025, and the funds are found on the CVM by
+  CNPJ (Opportunity Capital FIA, JGP Strategy Advisory, PIMCO Income Dólar).
+- **Why:** *Guilherme* asked for a second client "very different from what we
+  have" and "the opposite: if Albert gained, make this one lose". Albert's month
+  has no loss at all, so the loss paths had never run on real data.
+- **Ran with no change to the pipeline's logic:** every step passed on the first
+  run. Then reading the letters found six flaws that Albert's month could not
+  show; each became a fix and a test:
+  1. The short name of a fund named under CVM Resolution 175 kept "FIF"
+     ("Opportunity Capital FIF Ações"): FIF is now a fund word (`names.py`).
+  2. The letter called the CDB "a fund without a public quota": the brief gave
+     one reason, written for funds, to every asset left out. Each asset now has
+     its own reason (`WHY_NO_RETURN` in `brief.py`; prompt says "each with its
+     own why"). The footer said "S.A.." and "sem cota pública" for a bond: now
+     "Sem cota ou preço diário público", one period.
+  3. With no share for a month with a loss, the letter called PETR4 "most of the
+     month's fall"; it was 36.4%. A month with a loss now has the largest loser's
+     share of the loss (`month.py`, `facts.py`); the prompt forbids "most" without it.
+  4. An equity fund (Opportunity) was called "multimercado", even after the brief
+     gave each asset its class. New letter check (24 in all): a sentence that says
+     multimercado names only multimarket funds.
+  5. Albert's letter, rewritten after the prompt change, said "63,8% do total
+     investido, o que representa R$ 312.186,20 do patrimônio" and passed every
+     check. The total invested in reais is no longer a fact (the letter does not
+     need it), and the coverage share is named only by "investido" (equity
+     includes the cash: two letters called it "do patrimônio").
+  6. The labels of the month's results said "Ganho" even when negative: now
+     "Resultado ... (negativo é perda)".
+- **Beatriz's letter:** month −5.94% on 90.7% of the invested total (−R$ 19,822.94;
+  CDI +1.00%); stocks −7.82% against the Ibovespa's +6.22%; largest loss PETR4,
+  R$ 7,225.00, 36.4% of the loss; only TOTS3 gained. Plan: reduce PETR4
+  R$ 19,000 (20.0% of equity, over the 15% cap: obligatory); CDB 40%, Tesouro
+  IPCA+ 2035 30%, Tesouro Selic 2031 30% of R$ 31,900 (fixed income 8.5% → 16.9%,
+  cash 8.4% → 5.0%). MGLU3 −15.84% goes to "let's talk", never to a sale.
+  24 checks, 721 words, 2 pages; judge lowest 3 (clarity: "multimercado"), average 4.5.
+  Advisor sheet: 1 point to confirm (the case price file also has PETR4 and WEGE3).
+- **Albert:** the plan is unchanged (CDB 40%, IPCA+ 2029 30%, Ibiuna 30%). The
+  letter was written again by the prompt changes: Brave is "um fundo sem cota
+  diária pública na CVM", the month gives "um ganho de R$ 12.821,30" and "63,8% do
+  patrimônio investido". 24 checks, 761 words, 2 pages; judge lowest 3 (clarity:
+  "CDI" and "Trend Investback" not explained), average 4.5. In one of the runs the
+  judge quoted 4 words, failed its own check twice and gave no score: the sheet
+  then asks for a careful reading, as designed.
+- **Checked:** 199 tests; ruff; both clients run end to end; both letters read in
+  full; Beatriz's PDF and advisor sheet seen in the browser (loss bars in red).
+- **Not fixed:** "multimercado" goes unexplained in most letters although the
+  prompt asks for it (the judge's clarity 3 in both clients).
+- **Docs:** README (the test client's command, the second client, 199 tests, 24
+  checks), `docs/pipeline.md` (loss-month shares, the class and the reason per
+  asset in the brief, the six flaws), `config/README.md` (the two profiles side
+  by side), `data/README.md`, `CLAUDE.md` (decisions, status 14), and one line in
+  the short report (still 2 pages).
+
+### 00:02 · e09012e · A test locks the model; v1's crossed summaries go in the report
 
 - **What:** `tests/test_rivet.py` fails if any of the 5 graphs stops being
   exactly gpt-4.1 at temperature 0, gets a model override, or lets a run set the

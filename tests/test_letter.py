@@ -21,8 +21,8 @@ from src.decisions import DecisionError
 from src.files import docx_text
 from src.letter import letter as step
 from src.letter.brief import brief
-from src.letter.compose import compose, plain_text
-from src.letter.facts import build_context, talk_points
+from src.letter.compose import compose, data_notes, plain_text
+from src.letter.facts import build_context, build_facts, talk_points
 from src.letter.letter_checks import check_text
 from src.letter.letter_schema import SECTIONS, Letter
 from src.letter.names import anchors_for, short_name
@@ -30,7 +30,7 @@ from src.llm import rivet
 from src.metrics.month import compute_metrics
 from src.recommend import plan as plan_step
 from tests.test_candidates import FULL_MASTER, MACRO, PROFILE, ROOT, UNIVERSE
-from tests.test_month import FALL_MONTH, MASTER, REFERENCE, STATEMENT, fake_market
+from tests.test_month import B3_CLOSES, FALL_MONTH, MASTER, REFERENCE, STATEMENT, fake_market
 from tests.test_plan import CANDIDATES
 from tests.test_plan import GOOD as GOOD_PLAN
 
@@ -132,6 +132,7 @@ def added(section: str, sentence: str) -> dict:
 def test_short_names_and_the_words_that_name_an_asset():
     assert short_name("Riza Lotus Plus Advisory FIC FIRF REF DI CP") == "Riza Lotus Plus"
     assert short_name("Brave I FIC FIM CP") == "Brave I"
+    assert short_name("Opportunity Capital FIF Ações") == "Opportunity Capital"  # FIF: CVM Resolution 175 names
     assert anchors_for("ARZZ3", FULL_MASTER["ARZZ3"]) == ["ARZZ3", "AZZA3"]
     assert anchors_for("CDB BANCO C6 CONSIGNADO S.A. - SET/2024") == ["C6"]
     assert anchors_for("Tesouro IPCA+") == ["Tesouro IPCA+"]
@@ -175,11 +176,58 @@ def test_a_scenario_that_favors_an_asset_the_plan_reduces_is_caught():
     assert failed(answer) == []
 
 
+def test_a_fund_called_multimarket_when_it_is_not_is_caught():
+    # Found with the test client beatriz: "Entre os fundos multimercado, Opportunity Capital caiu ..."
+    answer = good_letter()
+    answer["month"] += " Entre os fundos multimercado, Constellation Institucional subiu no mês."
+    assert failed(answer) == ["a sentence that says multimercado names only multimarket funds"]
+    answer["month"] = answer["month"].replace("Constellation Institucional", "Ibiuna Hedge ST")
+    assert failed(answer) == []
+
+
 def test_brief_has_no_client_data_and_no_matured_bond():
     text = json.dumps(brief(CTX, METRICS, CANDIDATES, PLAN, MACRO, PROFILE), ensure_ascii=False)
     for secret in ("Albert", "792854", "Antonio", "C6", "CONSIGNADO"):
         assert secret not in text
     assert "Tesouro IPCA+" in text and "MRFG3" in text
+
+
+def test_the_brief_gives_each_asset_its_class_and_no_total_invested():
+    # Found with the test clients: an equity fund called "multimercado", and the total invested
+    # given to the wrong thing. The class comes from config; the total invested is not needed.
+    month = brief(CTX, METRICS, CANDIDATES, PLAN, MACRO, PROFILE)["month"]["positions"]
+    classes = {p["asset"]: p["class"] for p in month}
+    assert classes["Constellation Institucional"] == "ações e fundos de ações"
+    assert classes["Ibiuna Hedge ST"] == "multimercado"
+    assert all(f.key != "invested" for f in CTX.facts)
+
+
+def test_in_a_month_with_a_loss_the_largest_share_is_of_the_loss():
+    # Found with the test client beatriz: with no share, the LLM called 36% "most of the fall".
+    falling = {name: (end, start) for name, (start, end) in B3_CLOSES.items()}
+    metrics = compute_metrics(STATEMENT, MASTER, fake_market(fund_growth=0.97, closes=falling), REFERENCE)
+    shares = [f for f in build_facts(metrics, PLAN, MACRO, FULL_MASTER) if f.key.startswith("contribution_")]
+    assert len(shares) == 1 and "parte da perda do mês" in shares[0].label
+
+
+def test_each_investment_left_out_of_the_month_has_its_own_why_and_a_bond_is_not_a_fund():
+    # Found with the test client beatriz: her CDB was called "a fund without a public quota".
+    metrics = json.loads(json.dumps(METRICS))
+    bond = {
+        "name": "CDB BANCO BTG PACTUAL S.A. - JAN/2027",
+        "value": 1000.0,
+        "reason": "no public daily price for this bond",
+    }
+    metrics["month"]["all_with_data"]["without_return"].append(bond)
+
+    left_out = brief(CTX, metrics, CANDIDATES, PLAN, MACRO, PROFILE)["month"]["without_month_return"]
+
+    assert left_out == [
+        {"asset": "Brave I", "why": "fundo sem cota diária pública na CVM no período"},
+        {"asset": "CDB BANCO BTG PACTUAL S.A.", "why": "título sem preço diário público"},
+    ]  # the matured C6 CDB stays hidden from the letter's LLM
+    notes = data_notes(metrics, MACRO, hidden=set())
+    assert "Sem cota ou preço diário público" in notes and "S.A.." not in notes
 
 
 # ---------- the checks on the text ----------
@@ -209,6 +257,13 @@ def test_a_right_number_given_to_the_wrong_thing_is_caught():
     assert failed(added("closing", f"Sua carteira tem {amount('Brave')} a mais.")) == [
         "each number is in a sentence that names what it measures"
     ]
+
+
+def test_the_share_of_the_invested_total_called_a_share_of_equity_is_caught():
+    # Found with the test clients: "cobrindo 63,8% do patrimônio" (equity includes the cash).
+    answer = good_letter()
+    answer["month"] = answer["month"].replace("do total investido", "do patrimônio")
+    assert failed(answer) == ["each number is in a sentence that names what it measures"]
 
 
 def test_a_flipped_sign_is_caught():

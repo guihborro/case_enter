@@ -370,11 +370,14 @@ def compute_metrics(s: Statement, master: dict, market: MarketData, reference: d
     if covered is None:
         raise ValueError("No asset has a month return: check the asset master and the public data")
     covered["share_of_invested_pct"] = _pp(covered["value"] / s.total_invested)
-    # Where the month's gain came from: each asset's gain over the gain of everything with data.
-    # Only for a month with a gain; a share of a loss reads backwards.
+    # Where the month's result came from: in a month with a gain, each asset's share of the gain;
+    # in a month with a loss, each losing asset's share of the loss. A gain as a "share of the
+    # loss" reads backwards, so it gets none. (Found with the test client beatriz: without a
+    # share, the letter called PETR4 "most of the month's fall" when it was 36% of it.)
     for r in positions:
-        if r.get("month_pnl") is not None and covered["pnl"] > 0:
-            r["contribution_pct"] = _pp(r["month_pnl"] / covered["pnl"])
+        pnl = r.get("month_pnl")
+        if pnl is not None and (covered["pnl"] > 0 or (covered["pnl"] < 0 and pnl < 0)):
+            r["contribution_pct"] = _pp(pnl / covered["pnl"])
     covered["without_return"] = [
         {"name": r["name"], "value": r["value"], "reason": r["return_note"]}
         for r in positions

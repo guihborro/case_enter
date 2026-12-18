@@ -5,7 +5,7 @@
 **In one line.** v1 asked an LLM to write the whole letter from summaries of the
 inputs, so nothing in it could be trusted. v2 gives the LLM only the work that
 needs language, computes every number in code, and checks every answer before
-the advisor sees it. Albert's v2 letter passes 26 checks: 23 on its text and 3 on
+the advisor sees it. Albert's v2 letter passes 27 checks: 24 on its text and 3 on
 its PDF. v1's letter fails the text checks.
 
 ## 1. Issues found in v1
@@ -56,7 +56,7 @@ an issue above, and each choice of model was measured.
 | 3 · Research view | LLM, once a month: closed list of directions + literal quote | Code checks every quote and number against the report |
 | 4 · Profile rules | Code: rules written once in YAML; Tesouro bonds at the day's rate | Suitability is compliance: the same answer for every moderate client |
 | 5 · Plan | LLM chooses among the candidates code allows (22 checks) | Judgment goes to the LLM; limits and amounts go to code |
-| 6 · Letter | LLM writes from a fact sheet (23 checks) | Every number is formatted by code, has a source and sits next to a word that names it; the letter suggests, never orders |
+| 6 · Letter | LLM writes from a fact sheet (24 checks) | Every number is formatted by code, has a source and sits next to a word that names it; the letter suggests, never orders |
 | 7 · PDF | Code: HTML, its own font, 3 SVG charts, Chromium (3 checks) | Two pages on any computer: past that a chart is left out, never text; an email draft carries it |
 | 8 · Judge | A second LLM scores how the letter reads | Clarity, tone, pressure and a reason per move: what code cannot check |
 | 9 · Advisor sheet | Code | What to confirm, why each suggestion, where each number comes from |
@@ -109,7 +109,8 @@ an issue above, and each choice of model was measured.
     inside its band. The two stocks outside the profile (MRFG3, HAPV3) become
     "let's talk", never "sell".
 - **Cost:** about US$ 0.07 per letter with the judge, plus US$ 0.03 a month
-    for the research view, shared by all clients. 193 automated tests.
+    for the research view, shared by all clients. 199 automated tests; a
+    made-up aggressive client with a month of losses ran with only a new profile file.
 
 ## 3. Rollout and impact
 

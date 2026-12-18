@@ -7,9 +7,19 @@ or statement, and no asset the advisor must confirm first.
 """
 
 from src import format_br as br
-from src.letter.facts import LetterContext, talk_points
+from src.letter.facts import CLASSES, LetterContext, talk_points
 from src.letter.names import short_name
 from src.research.macro_schema import MacroView
+
+# Why an asset has no month return (metrics.json "reason"), in the client's words. Each asset
+# carries its own: a CDB is not a fund, and the letter must not call it one.
+WHY_NO_RETURN = {
+    "CVM quota missing": "fundo sem cota diária pública na CVM no período",
+    "no confirmed CNPJ": "fundo sem cota diária pública na CVM no período",
+    "B3 close missing": "ação sem fechamento da B3 no período",
+    "no public daily price for this bond": "título sem preço diário público",
+    "matured before the reference date": "título que já venceu",
+}
 
 
 def scenario(candidates: dict, macro: MacroView | None, hidden: set[str], reduced: set[str]) -> list[dict]:
@@ -79,19 +89,17 @@ def brief(
             "positions": [
                 {
                     "asset": short_name(p["name"]),
+                    "class": CLASSES.get(p["asset_class"], ("sem classe",))[0],  # never left to the LLM to guess
                     "month_return": next((f.value for f in ctx.facts if f.key == f"return_{p['name']}"), None),
                 }
                 for p in metrics["positions"]
                 if p["name"] not in hidden
             ],
-            "without_month_return": {
-                "funds": [
-                    short_name(x["name"])
-                    for x in metrics["month"]["all_with_data"]["without_return"]
-                    if x["name"] not in hidden
-                ],
-                "why": "não encontramos a cota diária pública destes fundos",
-            },
+            "without_month_return": [
+                {"asset": short_name(x["name"]), "why": WHY_NO_RETURN[x["reason"]]}
+                for x in metrics["month"]["all_with_data"]["without_return"]
+                if x["name"] not in hidden
+            ],
         },
         "scenario": scenario(
             candidates, macro, hidden, reduced={m["asset"] for m in plan["moves"] if m["action"] == "reduce"}
