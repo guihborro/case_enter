@@ -102,3 +102,19 @@ def test_the_sheet_is_written_with_every_part(out_dir, tmp_path):
         "navigator.clipboard",  # the script is inside the page: the sheet is one file
     ):
         assert part in page, part
+
+
+def test_what_the_plan_leaves_for_the_next_letters_is_on_the_sheet():
+    row = {
+        "limit": "private_credit",
+        "assets": ["Riza Lotus Plus", "Brave I"],
+        "limit_pct": 30,
+        "share_after_pct": 37.93,
+        "excess_after_brl": 30688.51,
+        "more_letters": 1,
+    }
+    assert sheet.after_plan_rows({"limits_after_plan": [row]}) == [
+        "Crédito privado (Riza Lotus Plus, Brave I): 37,93% do patrimônio depois deste plano, limite de 30%. "
+        "Faltam R$ 30.688,51: cerca de 1 carta a mais no limite mensal, se não sobrar dinheiro parado."
+    ]
+    assert sheet.after_plan_rows({}) == []  # a plan made before this field existed

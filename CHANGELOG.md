@@ -11,7 +11,114 @@ rules already agreed (`CLAUDE.md`, "Decisões").
 
 ## 2026-12-18
 
-### this commit · Brave's month from the CVM monthly report: 30/04 for 07/04, 31/05 for 07/05
+### this commit · The plan's agent rebuilt from market practice: order, spread, what the month leaves
+
+- **What:** the `recommend` step (step 5), its prompt and its checks.
+  - **Prompt** (graph `recommend`): rewritten in the structure of OpenAI's GPT-4.1
+    prompting guide: role and objective, rules by topic, numbered reasoning
+    steps, a reference of reason codes, and a one-line reminder after the data
+    (the model follows instructions literally, and the later one wins). No
+    examples: the guide warns the model copies them, and both clients had
+    already got the same 40/30/30 split.
+  - **`analysis`**, a new first field of the answer: the model writes its
+    reasoning before its choices (JSON comes out in schema order). Saved in
+    `recommendations.json` for the advisor's audit.
+  - **Code hands over the numbers the model kept missing:** what the reductions
+    may reinvest this month, already in R$ 100 steps (22,000); the purchase
+    budget (77,300); how many purchases fit in the 5 moves (`max_purchases`: 3
+    with two reductions); each purchase's share range (`min_share_pct`,
+    `max_share_pct`).
+  - **New plan checks** (27 for Albert's plan): every class below its band gets
+    a purchase, and no money goes elsewhere while one stays under its floor; no
+    purchase in a class above the middle of its band, counted after the plan's
+    reductions; no product above 60% of the month's budget while its class has
+    another candidate with research as good (`movement.max_product_share_pct`
+    in both profile files, HYPOTHESIS); the reductions use what the month
+    allows. A product's name is no longer read as a number ("Tesouro IPCA+
+    2035", "WEGE3").
+  - **The why of each move comes from code:** `research_behind` (the research
+    rule, its theme and the XP report's sentence, word for word). The letter's
+    LLM gets the reasons in the client's words (`WHY_MOVE` in
+    `src/letter/brief.py`); the advisor sheet shows the quotes.
+  - **What the month leaves for the next letters** (`limits_after_plan`): a cap
+    still broken after the plan, with what is left and about how many letters
+    at the monthly limit. A new block on the advisor sheet, and a new letter
+    check (26 in all): such a reduction is said to continue in the next letters.
+  - **Measurement:** `scripts/eval_recommend.py` runs five situations (both
+    clients; Albert with no reduction; Albert with research favoring only
+    stocks; Beatriz with a small budget), chosen with `--scenarios`.
+- **Why, and who decided:** *Guilherme* asked for research on the market's best
+  practices for agents (prompts, recommendation, context for investment agents)
+  to fix the problems found, and to start implementing. The research synthesis
+  and its sources are in `notes/pesquisa_boas_praticas.md` (local, not in git):
+  OpenAI's GPT-4.1 guide; Anthropic on context engineering and agents; studies
+  of LLM investment advice (product bias, arXiv 2503.08750: prompting barely
+  moved it; "One Size Fits None", ICLR 2026: portfolios alike across clients;
+  "Biased echoes", PLOS ONE 2025); CVM Resolution 30 (art. 3, §5: costs; art.
+  5: lock-up periods); the SEC's Reg BI care bulletin; Vanguard on rebalancing.
+  So the rules that matter are checks in code, and the prompt only explains
+  them. **Hypotheses proposed by Claude, for Guilherme to confirm or veto:** the
+  60% cap per product, "the reductions use what the month allows", and "no
+  purchase in a class above the middle of its band".
+- **Found by measuring, in this order** (each became a rule or a number from
+  code):
+  1. Our own check read the year in "Tesouro IPCA+ 2035" and the digit in
+     "WEGE3" as numbers: a rationale naming a bond or a stock failed even after
+     the correction (Beatriz: 0 of 3 before).
+  2. 6 moves (2 reductions + 4 purchases), kept after the correction: code now
+     gives `max_purchases`.
+  3. 79% of the budget (R$ 61,100) in one bond; its `analysis` said why: "to
+     keep the plan simple and within 5 moves", read from the prompt's "merge the
+     smallest". Reworded, and the 60% check.
+  4. Beatriz reduced PETR4 by R$ 13,000 when R$ 19,000 was allowed: the
+     reductions check.
+  5. A split in R$ 9,042 / 9,040, not R$ 100 steps: the reinvestable amount now
+     comes rounded.
+  6. Shares above a product's maximum, and "split between them" read as "split
+     among all" (6 moves again): code now gives the share range, and the prompt
+     says one more product per class is enough.
+  7. A stock bought while stocks were above the middle of their band: the
+     band-middle check (it then caught 2 WEGE3 purchases in Beatriz's small
+     budget, both fixed by the correction).
+- **Measured** (gpt-4.1, five situations):
+
+  | Prompt | Runs | Passed on 1st try | Accepted (≤ 2 tries) |
+  |---|---|---|---|
+  | Before | 15 (3 each) | 4 | 7 |
+  | After | 25 (5 each) | 23 | 25 |
+
+  The check fix and the prompt changed together, so the gain is not the
+  prompt's alone. Plans still vary between runs (up to 5 distinct in 5); every
+  one passes the same checks. Where the research favored only stocks, no plan
+  bought one. About 5,000 tokens per plan.
+- **Albert:** reduce Brave by R$ 12,000 and Riza by R$ 10,000 (before: R$ 11,000
+  each); R$ 77,300 into a large bank's CDB 48%, Tesouro IPCA+ 2029 32%, Ibiuna
+  20% (before: 40/30/30). Fixed income 54.2% → 64.5% (before 62.5%), multimarket
+  3.0% → 7.0% (before 9.0%), cash 19.3% → 5.0%. Left for the next letters:
+  private credit 37.93% (cap 30%, R$ 30,688.51, about one letter) and Riza
+  22.28% (cap 20%, R$ 8,806.97); the letter says the reduction continues. 26
+  checks, 799 words, 2 pages; judge average 4.5, clarity 3 ("CDB", "Tesouro
+  IPCA+", "multimercado", "crédito privado" unexplained).
+- **Beatriz:** reduce PETR4 by R$ 19,000 (all its excess); R$ 31,900 into the CDB
+  48%, Tesouro IPCA+ 2035 32%, WEGE3 20% (stocks fall under their middle after
+  the reduction, so a stock may be bought). 26 checks, 702 words, 2 pages; judge
+  average 4.5, clarity 3.
+- **Report:** a bullet on the plan's rules and the measurement; counts (29
+  checks, 216 tests); Albert's new plan. To stay in 2 pages, four lines went: the
+  plan variants of "Hybrid by design", "a cheaper model wherever it measures
+  equal" (section 4), the profile names in "Real recommendations", and the edge
+  cases listed in "Evaluation at scale".
+- **Checked:** 216 tests; ruff; the eval above; both clients end to end; Albert's
+  letter read, and his advisor sheet seen in the browser (the quotes under each
+  suggestion, "O que fica para as próximas cartas"); report rebuilt, 2 pages.
+- **Next, not done:** a glossary from code, so the letter explains each term
+  (clarity 3 in both letters); the judge as pass/fail with a critique per
+  criterion, measured for true and false positives, and a judge model other
+  than the writer's; fund costs and redemption terms from the CVM fund sheet
+  (needs a decision: a reduction paid in 30 days cannot pay this month's
+  purchase).
+
+### 18:04 · fde9652 · Brave's month from the CVM monthly report: 30/04 for 07/04, 31/05 for 07/05
 
 - **What:** Brave I has no daily quota since it became a FIDC (05/11/2024), so
   until now it had no month return, and Albert's month covered only 63.8% of the

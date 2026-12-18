@@ -23,6 +23,28 @@ WHY_NO_RETURN = {
 }
 
 
+# Why code suggests a move (candidates.json reason codes), in the client's words; {cls} is the
+# asset class. The LLM writes the "why" from these, not from its own idea of the move.
+WHY_MOVE = {
+    "private_credit_above_limit": "a parte em crédito privado (dívida de empresas) passa do limite do perfil",
+    "single_position_above_limit": "este investimento sozinho passa do limite que o perfil aceita para um só ativo",
+    "class_band_above_limit": "a parte em {cls} passa da faixa do perfil",
+    "unconfirmed_R2": "não há confirmação da nota de crédito que o perfil exige para este fundo",
+    "research_unfavorable": "o cenário do relatório da XP é desfavorável para este tipo de investimento",
+    "class_below_band": "a parte em {cls} está abaixo da faixa do perfil",
+    "class_has_room": "a parte em {cls} tem espaço dentro da faixa do perfil",
+    "no_universe_product_for_class": (
+        "a lista de compra não tem outro produto de {cls}, então a sugestão é um que você já tem"
+    ),
+}
+
+
+def move_reasons(move: dict) -> list[str]:
+    """A move's reasons in the client's words (WHY_MOVE), with its asset class named."""
+    cls = CLASSES.get(move["asset_class"], ("outra classe",))[0]
+    return [WHY_MOVE[r].format(cls=cls) for r in move["reasons"] if r in WHY_MOVE]
+
+
 def scenario(candidates: dict, macro: MacroView | None, hidden: set[str], reduced: set[str]) -> list[dict]:
     """Each theme of the macro view, with what it means for this portfolio (config/research_mapping.yaml).
 
@@ -78,6 +100,7 @@ def brief(
     The advisor's note (advisor.yaml) is added only when there is one, for wording.
     """
     hidden = {h["asset"] for h in ctx.hidden}
+    continues = set(ctx.continues)
     note = {"advisor_note": advisor_note} if advisor_note else {}
     return {
         "profile": {
@@ -114,6 +137,12 @@ def brief(
                     "amount": br.brl(m["amount_brl"]),
                     "share_of_purchases": f"{m['share_pct']}%" if m["share_pct"] else None,
                     "why": m["rationale"],
+                    "because": move_reasons(m),
+                    "research_behind": [
+                        f"{b['theme']} {b['direction']}: {b['effect']} ({b['why']})"
+                        for b in m.get("research_behind", [])
+                    ],
+                    "continues_in_next_letters": short_name(m["asset"]) in continues,
                     "description": m["description"],
                 }
                 for m in plan["moves"]

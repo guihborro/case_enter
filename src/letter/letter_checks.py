@@ -72,6 +72,8 @@ QUOTE = re.compile(r"[\"“]([^\"“”]{12,}?)[\"”]")
 ELLIPSIS = re.compile(r"\.\.\.|…|\[\.\.\.\]")
 # Words that say a scenario is good for an asset; the scenario must not say them of one the plan reduces.
 # Words that speak of what was left out of the month's return (on the text without accents).
+# Words that say a reduction goes on after this month (the monthly limit holds it back).
+NEXT_LETTER_WORDS = ["proxima carta", "proximas cartas", "proximo mes", "proximos meses", "nos proximos"]
 LEFT_OUT_WORDS = ["de fora", "fora do calculo", "fora desse calculo", "fora deste calculo", "restante", "sem retorno"]
 FAVOR_WORDS = ["favorec", "favoravel", "benefici", "impulsion", "vantag", "positivo para", "bom para", "ganhar com"]
 CHART = re.compile(r"\bgrafico", re.I)  # on the text without accents
@@ -238,6 +240,10 @@ def coherence_checks(written_sections: dict[str, str], ctx: LetterContext) -> li
             for s in sentences(written_sections.get("month", ""))
             if any(w in plain(s) for w in LEFT_OUT_WORDS)
         ]
+    # The monthly limit keeps the change gradual: Albert's plan leaves private credit at 37.9%
+    # (cap 30%) after this month, and the letter must not read as if one month fixed it.
+    suggestions = plain(written_sections.get("suggestions", ""))
+    continues_said = not ctx.continues or any(w in suggestions for w in NEXT_LETTER_WORDS)
     loss = ctx.largest_loss
     month = plain(written_sections.get("month", ""))
     loss_named = loss is None or (
@@ -258,6 +264,14 @@ def coherence_checks(written_sections: dict[str, str], ctx: LetterContext) -> li
             "the month speaks of what was left out only when the letter may name it",
             not left_out_talk,
             "; ".join(f'"{s}"' for s in left_out_talk) or "none",
+        ),
+        Check(
+            "a reduction the monthly limit holds back is said to continue in the next letters",
+            continues_said,
+            "nothing to continue"
+            if not ctx.continues
+            else f"limits still above after this month: {', '.join(ctx.continues)}; "
+            + ("said" if continues_said else "the suggestions do not say it continues"),
         ),
         Check(
             "the month names its largest loss and its size",

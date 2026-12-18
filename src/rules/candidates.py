@@ -480,6 +480,7 @@ def build_candidates(
             "monthly_turnover_max_brl": _money(monthly_limit),
             "monthly_turnover_max_pct": movement["monthly_turnover_max_pct"],
             "min_ticket_brl": float(movement["min_ticket_brl"]),
+            "max_product_share_pct": movement["max_product_share_pct"],
             "deployable_cash_brl": _money(deployable_cash),
             "note": "Suggested purchases add up to at most the monthly limit, and must be paid for "
             "with deployable cash plus suggested reductions.",

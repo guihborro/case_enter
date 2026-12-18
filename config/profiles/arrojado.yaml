@@ -51,6 +51,7 @@ caps:
 movement:
   monthly_turnover_max_pct: 25
   min_ticket_brl: 1000
+  max_product_share_pct: 60      # HYPOTHESIS, as in moderado.yaml
 
 # "Horizonte de longo prazo, de mais de 10 anos": the government bond maturing closest
 # to 10 years. HYPOTHESIS.

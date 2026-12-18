@@ -96,7 +96,8 @@ def good_letter() -> dict:
             f"Vale considerar reduzir Riza Lotus Plus em {amount('Riza')} e Brave I em {amount('Brave')}. "
             f"Sugerimos avaliar aplicar {amount('Tesouro Selic')} em Tesouro Selic 2031, "
             f"{amount('Tesouro IPCA+')} em Tesouro IPCA+ 2029 e {amount('Ibiuna')} em Ibiuna Hedge ST. "
-            f"Assim, o saldo em conta passaria a {V['after_cash']} do patrimônio."
+            f"Assim, o saldo em conta passaria a {V['after_cash']} do patrimônio. A redução de Riza Lotus Plus "
+            "e Brave I continua nas próximas cartas, porque a mudança é gradual."
         ),
         "talk_points": (
             f"Vale conversarmos sobre MRFG3, que caiu {V['return_MRFG3'].lstrip('-')} no mês e não pagou "
@@ -206,6 +207,21 @@ def test_with_nothing_it_may_name_as_left_out_the_month_says_nothing_about_it():
     assert [c.name for c in checks if not c.passed] == [
         "the month speaks of what was left out only when the letter may name it"
     ]
+
+
+def test_a_reduction_the_monthly_limit_holds_back_is_said_to_continue():
+    # Albert's plan leaves private credit above its cap after this month (recommendations.json).
+    assert CTX.continues == ["Brave I", "Riza Lotus Plus"]
+    brief_moves = brief(CTX, METRICS, CANDIDATES, PLAN, MACRO, PROFILE)["plan"]["moves"]
+    riza = next(m for m in brief_moves if m["asset"] == "Riza Lotus Plus")
+    assert riza["continues_in_next_letters"] is True
+    assert "a parte em crédito privado (dívida de empresas) passa do limite do perfil" in riza["because"]
+    answer = good_letter()
+    answer["suggestions"] = answer["suggestions"].split(" A redução de Riza")[0]
+    assert failed(answer) == ["a reduction the monthly limit holds back is said to continue in the next letters"]
+    # With nothing left above a limit, the letter need not say it.
+    checks = check_text(full_text(answer), {s: answer[s] for s in SECTIONS}, dataclasses.replace(CTX, continues=[]))
+    assert [c.name for c in checks if not c.passed] == []
 
 
 def test_a_doubled_sign_after_a_plural_or_a_comma_is_caught():

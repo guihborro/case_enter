@@ -65,8 +65,8 @@ def test_a_kept_holding_is_no_longer_reduced():
     result = apply_advisor(CANDIDATES, keep=("Brave I",))
     assert BRAVE not in [c["id"] for c in result["candidates"]]
     assert result["advisor"]["kept"] == [{"asset": "Brave I FIC FIM CP", "reduction_left_out": BRAVE}]
-    # The plan no longer has to reduce Brave; the budget is the cash plus Riza's reduction.
-    answer = plan([reduce("Riza", 10000)], [buy("Tesouro Selic", 51), buy("Tesouro IPCA+", 38), buy("Ibiuna", 11)])
+    # The plan no longer has to reduce Brave; Riza takes what the month allows (R$ 22,000).
+    answer = plan([reduce("Riza", 22000)], [buy("Tesouro Selic", 51), buy("Tesouro IPCA+", 38), buy("Ibiuna", 11)])
     assert failed(answer, result) == []
 
 
@@ -123,6 +123,7 @@ def test_a_decision_that_matches_nothing_stops_the_run(remove: tuple, keep: tupl
 def test_with_nothing_to_buy_the_reductions_wait_in_cash():
     only_reductions = plan([reduce("Riza", 10000), reduce("Brave", 12000)])
     assert failed(only_reductions, CANDIDATES) == [  # purchases were possible
+        "every class below its band gets a purchase",
         "fixed_income: not further from its band",
         "cash: not further from its band",
     ]

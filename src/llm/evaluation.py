@@ -41,11 +41,13 @@ class ModelStats:
     errors: int  # runs that did not finish (API or Rivet error)
 
 
-def parse_args(description: str) -> argparse.Namespace:
-    """--models and --runs, the same for every evaluation script."""
+def parse_args(description: str, scenarios: list[str] | None = None) -> argparse.Namespace:
+    """--models and --runs, the same for every evaluation script; --scenarios for a script that has them."""
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--models", nargs="+", default=DEFAULT_MODELS)
     parser.add_argument("--runs", type=int, default=5)
+    if scenarios:
+        parser.add_argument("--scenarios", nargs="+", choices=scenarios, default=scenarios)
     return parser.parse_args()
 
 

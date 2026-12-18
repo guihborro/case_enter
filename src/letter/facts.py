@@ -98,6 +98,8 @@ class LetterContext:
     funds: list[dict] = field(default_factory=list)
     # names the letter may give as left out of the month (a hidden asset is never one)
     left_out: list[str] = field(default_factory=list)
+    # assets whose profile limit is still broken after this month's plan (recommendations.json)
+    continues: list[str] = field(default_factory=list)
     known_tickers: set[str] = field(default_factory=set)
     legal_notice: str = ""
 
@@ -579,6 +581,7 @@ def build_context(
     reviewed = {r["asset"] for r in candidates["reviews"] if r["action"] == "review"}
     hidden = hidden_assets(candidates, master)
     hidden_names = {h["asset"] for h in hidden}
+    reducing = {m["asset"] for m in plan["moves"] if m["action"] == "reduce"}
     return LetterContext(
         client_first_name=statement["client_name"].split()[0],
         advisor_name=statement["advisor_name"],
@@ -599,6 +602,9 @@ def build_context(
             for x in metrics["month"]["all_with_data"]["without_return"]
             if x["name"] not in hidden_names
         ],
+        continues=sorted(
+            {short_name(a) for row in plan.get("limits_after_plan", []) for a in row["assets"] if a in reducing}
+        ),
         funds=[
             {"asset": short_name(p["name"]), "anchors": anchors_for(p["name"]), "asset_class": p["asset_class"]}
             for p in metrics["positions"]

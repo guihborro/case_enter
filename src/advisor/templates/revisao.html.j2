@@ -69,7 +69,8 @@
     <tr>
       <td><strong>{{ s.action }}</strong> {{ s.asset }}<div class="id">{{ s.id }}</div></td>
       <td class="num">{{ s.amount }}{% if s.share %}<div class="id">{{ s.share }}</div>{% endif %}</td>
-      <td>{{ s.why | join('; ') }}<div class="id">Research: {{ s.research }}</div></td>
+      <td>{{ s.why | join('; ') }}<div class="id">Research: {{ s.research }}</div>
+        {%- for q in s.quotes %}<div class="id">{{ q }}</div>{% endfor %}</td>
       <td class="decision">
         {%- if s.decision.required %}<span class="required">Obrigatória</span><div class="id">{{ s.decision.required }}</div>
         {%- elif s.decision.keep %}<label><input type="checkbox" data-keep="{{ s.decision.keep }}"> Não reduzir neste mês</label>
@@ -79,6 +80,11 @@
     {% endfor %}
     </tbody>
   </table></div>
+  {% if after_plan %}
+  <h3>O que fica para as próximas cartas</h3>
+  <p>O limite mensal deixa a mudança gradual: depois deste plano, a carteira ainda passa destes limites do perfil. A carta diz que a redução continua.</p>
+  <ul class="plain">{% for a in after_plan %}<li>{{ a }}</li>{% endfor %}</ul>
+  {% endif %}
   {% if advisor.removed or advisor.kept %}
   <h3>Fora desta versão por decisão sua</h3>
   <ul class="plain">

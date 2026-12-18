@@ -7,6 +7,11 @@ The LLM gives only candidate ids, numbers it can judge and one sentence per move
     it wrong (in our tests gpt-4.1 missed the total by R$ 10,000 again and again).
 The asset, the action and the limits come from candidates.json, joined by code,
 so the LLM can neither rename an asset nor turn a purchase into a sale.
+
+'analysis' comes first: JSON fields are written in schema order, so the model
+works through the prompt's reasoning steps before it chooses. gpt-4.1 is not a
+reasoning model, and OpenAI's prompting guide for it recommends asking for the
+steps (docs/pipeline.md, step 5).
 """
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -35,6 +40,10 @@ class Purchase(BaseModel):
 class Plan(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    analysis: str = Field(
+        description="Written first: the reasoning steps of the prompt, in a few short English sentences. "
+        "For the advisor's audit; numbers are allowed here."
+    )
     summary: str = Field(description="One sentence in English, without numbers: the idea of the whole plan.")
     reductions: list[Reduction] = Field(description="Reductions, the most important first.")
     purchases: list[Purchase] = Field(description="Purchases, the most important first.")

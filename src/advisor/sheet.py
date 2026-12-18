@@ -181,10 +181,34 @@ def suggestion_rows(plan: dict, candidates: dict, facts: list[dict]) -> list[dic
             "share": f"{m['share_pct']}% do valor a aplicar" if m["share_pct"] else "",
             "why": [REASONS.get(r, r) for r in m["reasons"]],
             "research": RESEARCH.get(m["research"], m["research"]),
+            # The sentence of the XP report behind the research label, word for word.
+            "quotes": [
+                f"{RESEARCH.get(b['effect'], b['effect'])}: “{b['quote']}”" for b in m.get("research_behind", [])
+            ],
             "decision": decision(by_id[m["candidate_id"]], limits),
         }
         for m in plan["moves"]
     ]
+
+
+LIMIT_NAMES = {"private_credit": "Crédito privado", "single_position": "Um só ativo"}
+
+
+def after_plan_rows(plan: dict) -> list[str]:
+    """The profile limits still broken after this month's plan, and how many more letters they take."""
+    rows = []
+    for row in plan.get("limits_after_plan", []):
+        if row["limit"] == "class_band":
+            what = f"{CLASS_NAMES[row['assets'][0]]} acima da faixa"
+        else:
+            what = f"{LIMIT_NAMES[row['limit']]} ({', '.join(row['assets'])})"
+        letters = _count(row["more_letters"], "carta", "cartas")
+        rows.append(
+            f"{what}: {br.pct(row['share_after_pct'])} do patrimônio depois deste plano, limite de "
+            f"{br.pct(row['limit_pct'], 0)}. Faltam {br.brl(row['excess_after_brl'])}: cerca de {letters} a mais "
+            "no limite mensal, se não sobrar dinheiro parado."
+        )
+    return rows
 
 
 def other_rows(plan: dict, candidates: dict) -> list[dict]:
@@ -300,6 +324,7 @@ def sheet_html(out_dir: Path, monthly_dir: Path, command: str) -> str:
         alerts=alert_rows(letter),
         suggestions=suggestion_rows(plan, candidates, letter["facts"]),
         others=other_rows(plan, candidates),
+        after_plan=after_plan_rows(plan),
         limit_notes=limit_notes(candidates),
         limit_groups=limit_groups(candidates),
         advisor=letter["advisor"],

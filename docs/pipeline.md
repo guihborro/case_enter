@@ -277,47 +277,130 @@ list left (`advisor.limits`), and the advisor sheet shows them.
 
 Code has already decided what is allowed (the candidates, each with a minimum
 and a maximum in BRL). The LLM (graph `recommend`, gpt-4.1, temperature 0)
-chooses the plan: how much to reduce, how to split the month's purchases, and
-one sentence per move. It sees only the allocation against the bands, the limits,
-the macro view and the candidates: no name, no statement, no item under review.
+chooses the plan: how to split the reductions when the month does not allow
+them all, which products to buy and in what shares, and one sentence per move.
+It sees only the allocation against the bands, the limits, the macro view and
+the candidates: no name, no statement, no item under review.
 
 - **Code does the math.** The LLM gives reductions in BRL and purchases as
   shares of the month's budget. Code computes the budget (cash above its band
   plus reductions, up to the monthly limit, rounded down to R$ 100) and each
   amount, so purchases always add up to it. When the LLM gave amounts in BRL,
-  gpt-4.1 missed the total by R$ 10,000 in 5 of 5 runs, even after the
-  correction showed the right number.
+  gpt-4.1 missed the total by R$ 10,000 in 5 of 5 runs. Since 18/12/2026 code
+  also hands over the numbers the model kept missing: the reinvestable limit
+  already in R$ 100 steps, the budget, how many purchases fit in the 5 moves
+  (`max_purchases`), and each purchase's share range (`min_share_pct`,
+  `max_share_pct`).
 - **Checks** (`src/recommend/plan_checks.py`): 1 to 5 moves; each one a
   candidate of the right kind, chosen once, within its minimum and maximum;
   every reduction code asked for is in the plan (a profile limit the portfolio
-  breaks: the LLM chooses how much, not whether); purchase shares add up to
-  100%; no asset class ends further from its band; no numbers in the text, so
-  every number in the letter comes from code.
+  breaks: the LLM chooses how much, not whether); the reductions use what the
+  month allows; purchase shares add up to 100%; classes below their band come
+  first (each gets a purchase, and no money goes elsewhere while one stays
+  under its floor); no purchase in a class above the middle of its band,
+  counted after the plan's reductions (buying what is already above the
+  profile's target is the opposite of rebalancing); no product takes more than the profile's
+  `max_product_share_pct` (60%, a hypothesis) of the budget while its class
+  has another candidate with research as good; no asset class ends further
+  from its band; no numbers in the text (a product's name, such as "Tesouro
+  IPCA+ 2035" or "WEGE3", is not a number), so every number in the letter
+  comes from code.
 - **One exception.** When the profile's rules leave nothing to buy, the
   reductions still go (they fix a risk limit, such as the private credit cap)
   and their money waits in cash, so the band check allows it. The advisor
   cannot cause this: while there is money to invest, a purchase always stays
   (step 4).
+- **The why of each move is code's, not the LLM's.** Each move carries its
+  reason codes (the profile rule) and `research_behind`: the research rules
+  that labeled it, each with its theme and the XP report's sentence, word for
+  word. The letter gets the reasons in the client's words
+  (`src/letter/brief.py`, `WHY_MOVE`); the advisor sheet shows the quotes.
+- **What the month leaves for the next letters** (`limits_after_plan`). The
+  monthly limit keeps the change gradual, so a cap may still be broken after
+  the plan. Albert: private credit ends at 37.9% (cap 30%, R$ 30,688.51 left)
+  and Riza at 22.3% (cap 20% per asset), each about one more letter at the
+  monthly limit if no cash is idle. The advisor sheet lists it, and the letter
+  must say the reduction continues (a letter check).
+- **`analysis`, written before the choices.** JSON fields come out in schema
+  order, so the model works through the prompt's reasoning steps before it
+  chooses; it is saved in `recommendations.json` for the advisor's audit. It
+  already explained one bad plan: "to keep the plan simple and within 5
+  moves", the model put 79% of the budget in one bond because the prompt told
+  it to merge moves.
 - The items to review (MRFG3, HAPV3, the matured CDB) are not the LLM's: they
   go to the advisor exactly as code wrote them.
 
-Measured with `scripts/eval_recommend.py` (5 runs each, 14/12/2026; there is no
-golden plan, choosing is judgment):
+**How the prompt was rebuilt (18/12/2026), and from what.** Guilherme asked for
+the market's best practices for agents in investments; the sources and what
+each changed are in `notes/pesquisa_boas_praticas.md` (local). In short:
 
-| Model | Passed on 1st try | Accepted (≤ 2 tries) | Distinct plans |
+- OpenAI's GPT-4.1 prompting guide: the model follows instructions literally,
+  and the one nearer the end wins a conflict. The prompt now has the guide's
+  sections (role and objective, rules by topic, numbered reasoning steps,
+  reference) and a one-line reminder after the brief. No examples: the guide
+  warns that the model copies them, and both clients already got the same
+  40/30/30 split.
+- Studies of LLM investment advice (product bias, arXiv 2503.08750; "One Size
+  Fits None", ICLR 2026; "Biased echoes", PLOS ONE 2025): models concentrate
+  on a few products, and prompt-only debiasing barely moved it. So the rules
+  that matter are checks in code (the priority, concentration and reductions
+  checks above), and the prompt only explains them.
+- CVM Resolution 30 (art. 3, §5: direct and indirect costs; art. 5: lock-up
+  periods) and the SEC's Reg BI care bulletin (costs, reasonably available
+  alternatives): the sheet already lists the alternatives the plan did not
+  use; costs and redemption terms of each fund (CVM fund sheet) are a next step
+  that needs a decision (a reduction paid in 30 days cannot pay a purchase this
+  month).
+- Vanguard on rebalancing (trigger, destination, frequency): the trigger is the
+  band, the destination is inside it (the middle is a preference, not a rule),
+  the frequency is the monthly letter with its limit.
+
+**Measured** with `scripts/eval_recommend.py`, gpt-4.1, in five situations: the
+two clients' real months and three changed copies (no reduction, only idle
+cash; research favoring only stocks while fixed income and multimarket are
+below their bands; a small budget). There is no golden plan: choosing is
+judgment, and the checks guarantee the limits.
+
+| Prompt | Runs | Passed on 1st try | Accepted (≤ 2 tries) |
 |---|---|---|---|
-| gpt-4.1 | 5/5 | 5/5 | 2 |
-| gpt-4.1-mini | 0/5 | 0/5 | - |
+| Before (18/12/2026) | 15 (3 per situation) | 4 | 7 |
+| After | 25 (5 per situation) | 23 | 25 |
 
-gpt-4.1-mini put more into stocks than the equity class has room for, and wrote
-numbers in the text. gpt-4.1 uses about 3,600 tokens (US$ 0.01) per client.
+Most of the "before" failures were our own check: it read the year in
+"Tesouro IPCA+ 2035" and the digit in "WEGE3" as numbers, so a rationale that
+named a bond or a stock failed even after the correction (Beatriz: 0 of 3).
+The fix and the prompt changed together, so the gain is not the prompt's
+alone. The plan still varies between runs (up to 5 distinct accepted plans in
+5 runs): every variant passes the same checks, and the run's plan is cached.
+The two first-try failures were the band-middle check catching a WEGE3
+purchase in Beatriz's small budget (stocks above their middle); the correction
+fixed both. Where the research favored only stocks, no plan bought one. About
+5,000 tokens per client.
 
-Albert's plan: reduce Riza and Brave by R$ 11,000 each (what can be reinvested
-this month: more would only add to idle cash), and put R$ 77,300 into a large
-bank's CDB (40%), Tesouro IPCA+ 2029 (30%) and Ibiuna (30%). Cash goes from
-19.3% to 5.0% of equity, fixed income from 54.2% to 62.5% and multimarket from
-3.0% to 9.0%, all inside their bands. The split varies between runs (40/40/20
-before the bonds were named); every variant passes the same checks.
+Each rule above came from reading a failure, in this order: the digits in
+names (our check), more than 5 moves (the model counted wrong: code now gives
+`max_purchases`), 79% of the budget in one bond (the concentration check),
+reductions below what the month allowed (the reductions check), a split in
+R$ 9,042 (code now gives the R$ 100 steps), shares above a product's maximum
+(code now gives the share range), "split between them" read as "split among
+all" (one more product per class is enough), and stocks bought above their
+middle (the band-middle check).
+
+On 14/12/2026, before the bonds were named, gpt-4.1 passed 5 of 5 on Albert
+and gpt-4.1-mini 0 of 5 (more stocks than the class has room for, and numbers
+in the text).
+
+Albert's plan (18/12/2026): reduce Brave by R$ 12,000 and Riza by R$ 10,000
+(R$ 22,000 is what the month lets be reinvested), and put R$ 77,300 into a
+large bank's CDB (48%), Tesouro IPCA+ 2029 (32%) and Ibiuna (20%). Cash goes
+from 19.3% to 5.0% of equity, fixed income from 54.2% to 64.5% and multimarket
+from 3.0% to 7.0%, all inside their bands. Fixed income passes the middle of
+its band (62.5%): the model prefers the products the research favors to the
+multimarket fund it rates neutral, and the middle is a preference, not a rule,
+for a class that was below it. Beatriz: reduce PETR4 by R$ 19,000 (all its
+excess) and put R$ 31,900 into the CDB (48%), Tesouro IPCA+ 2035 (32%) and
+WEGE3 (20%); with PETR4 reduced, stocks are under their middle, so a stock may
+be bought.
 
 ## Step 6: the letter
 
@@ -363,8 +446,10 @@ The LLM writes; code decides what may be said and checks every word.
   it never refers to a chart, since a chart may be left out to fit two pages;
   a sentence that says "multimercado" names only multimarket funds; with
   nothing the letter may name as left out of the month (the matured CDB stays
-  hidden), the month says nothing about what was left out;
-  Portuguese; at most 550 words written by the LLM. 25 checks in all.
+  hidden), the month says nothing about what was left out; when the plan
+  leaves a profile limit broken for the next letters, the suggestions say the
+  reduction continues; Portuguese; at most 550 words written by the LLM. 26
+  checks in all.
 
 **A second client, to test what Albert's month cannot show** (18/12/2026,
 decided by Guilherme: "very different" and "the opposite: if Albert gained,

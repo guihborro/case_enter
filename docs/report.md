@@ -5,7 +5,7 @@
 **In one line.** v1 asked an LLM to write the whole letter from summaries of the
 inputs, so nothing in it could be trusted. v2 gives the LLM only the work that
 needs language, computes every number in code, and checks every answer before
-the advisor sees it. Albert's v2 letter passes 28 checks: 25 on its text and 3 on
+the advisor sees it. Albert's v2 letter passes 29 checks: 26 on its text and 3 on
 its PDF. v1's letter fails the text checks.
 
 ## 1. Issues found in v1
@@ -55,8 +55,8 @@ an issue above, and each choice of model was measured.
 | 2 · Month metrics | Code, with public data (CVM, Banco Central, Yahoo) | Returns, benchmarks and each asset's share of the result must be exact and sourced |
 | 3 · Research view | LLM, once a month: closed list of directions + literal quote | Code checks every quote and number against the report |
 | 4 · Profile rules | Code: rules written once in YAML; Tesouro bonds at the day's rate | Suitability is compliance: the same answer for every moderate client |
-| 5 · Plan | LLM chooses among the candidates code allows (22 checks) | Judgment goes to the LLM; limits and amounts go to code |
-| 6 · Letter | LLM writes from a fact sheet (25 checks) | Every number is formatted by code, has a source and sits next to a word that names it; the letter suggests, never orders |
+| 5 · Plan | LLM chooses among the candidates code allows (27 checks) | Judgment goes to the LLM; limits and amounts go to code |
+| 6 · Letter | LLM writes from a fact sheet (26 checks) | Every number is formatted by code, has a source and sits next to a word that names it; the letter suggests, never orders |
 | 7 · PDF | Code: HTML, its own font, 3 SVG charts, Chromium (3 checks) | Two pages on any computer: past that a chart is left out, never text; an email draft carries it |
 | 8 · Judge | A second LLM scores how the letter reads | Clarity, tone, pressure and a reason per move: what code cannot check |
 | 9 · Advisor sheet | Code | What to confirm, why each suggestion, where each number comes from |
@@ -75,9 +75,13 @@ an issue above, and each choice of model was measured.
     mixes a 2025 and a 2024 close (+76.4% in a month; +9.2% at the B3). So a
     stock's month comes from the B3 close, as a fund's from the CVM quota; the
     file stays as it came, and the advisor confirms each gap before sending.
-- **Reading letters teaches the checks.** A letter said a higher Selic helps
-    Riza, then suggested reducing it (over the private-credit cap). A check now
-    rejects a scenario that praises what the plan reduces.
+- **Reading answers teaches the checks.** A letter said a higher Selic helps
+    Riza, then suggested reducing it: a check now rejects that. Studies find
+    LLM advisers crowd into a few products and prompting barely helps, so code
+    checks the plan's order (classes below their band first) and spread (at
+    most 60% of the month in one product while its class has another as good);
+    the prompt follows OpenAI's GPT-4.1 guide. First try, in five situations:
+    4 of 15 before, 23 of 25 after.
 - **Models chosen by measurement**, against hand-made golden files with 5–10
     runs each. gpt-4.1 won all four steps; gpt-4.1-mini failed the plan in 5 of
     5 runs, and in 4 of 5 letters did not compare the month with the CDI.
@@ -94,23 +98,23 @@ an issue above, and each choice of model was measured.
     reaches the plan.
 - **Hybrid by design.** Prompts live in Rivet graphs (versioned, English,
     temperature 0, JSON schema, locked by a test); Python does the rest.
-    Answers are cached by inputs and graph: a rerun costs nothing, and as the
-    model varies even at temperature 0 (40/40/20 in one run, 50/30/20 in
-    another), the advisor gets one checked letter.
+    Answers are cached by inputs and graph, so a rerun costs nothing.
 
 **Result for Albert.**
 
 - **The month:** +5.33% on the assets with public data (87% of the invested
     total), against the CDI's 1.00%; stocks +17.34% against the Ibovespa's
     +6.22%, rebounding from the tariff fall of early April. No asset lost.
-- **The plan:** reduce Riza and Brave by R$ 11,000 each, and invest R$ 77,300
-    (CDB 40%, Tesouro IPCA+ 2029 at IPCA + 7.47% 30%, Ibiuna 30%). Idle cash
+- **The plan:** reduce Brave by R$ 12,000 and Riza by R$ 10,000 (to go on
+    next month), and invest R$ 77,300 (CDB 48%, Tesouro IPCA+ 2029 at
+    IPCA + 7.47% 32%, Ibiuna 20%). Idle cash
     goes from 19.3% to 5.0%, the top of its band, and every other class ends
     inside its band. The two stocks outside the profile (MRFG3, HAPV3) become
     "let's talk", never "sell".
 - **Cost:** about US$ 0.07 per letter with the judge, plus US$ 0.03 a month
-    for the research view, shared by all clients. 206 automated tests; a
-    made-up aggressive client with a month of losses ran with only a new profile file.
+    for the research view, shared by all clients. 216 automated tests; a
+    made-up aggressive client with a month of losses ran with just a new
+    profile.
 
 ## 3. Rollout and impact
 
@@ -135,15 +139,14 @@ an issue above, and each choice of model was measured.
     This removes most of today's alerts.
 - **Real recommendations.** Tesouro bonds are already named with the day's
     rate; CDBs and funds need XP's product shelf and model portfolios. Add the
-    other profiles (conservative, aggressive) as YAML reviewed by compliance.
+    other profiles as YAML reviewed by compliance.
 - **Advisor queue.** Today a sheet and a YAML file per letter; next, a queue of
     letters ordered by alerts and judge score, whose buttons write the same
     decisions. The advisors' decisions feed the evaluation.
-- **Evaluation at scale.** A golden set of 30–50 clients with edge cases (a
-    negative month, no stocks, nothing to adjust) on every prompt or model
-    change, with the judge calibrated on advisors' ratings.
-- **Operations.** A batch runner with retries and rate limits, an audit log for
-    every letter, an LGPD review of what leaves XP, and a cheaper model wherever
-    it measures equal.
-- **Memory across months.** What was suggested last month and what the client
-    did, so the next letter follows up.
+- **Evaluation at scale.** From five plan situations to 30–50 clients with
+    edge cases on every prompt or model change; the judge calibrated on
+    advisors' ratings.
+- **Operations.** A batch runner with retries and rate limits, an audit log per
+    letter, an LGPD review of what leaves XP.
+- **Memory across months.** What was suggested and what the client did, so
+    the next letter follows up.

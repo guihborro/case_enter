@@ -53,6 +53,9 @@ caps:
 movement:
   monthly_turnover_max_pct: 20   # total suggested purchases in one letter, in % of equity. HYPOTHESIS
   min_ticket_brl: 1000           # below this a suggestion is not worth the client's attention
+  # One product takes at most this share of a letter's purchases while its class offers another
+  # product with research as good: LLMs concentrate on a few products (docs/pipeline.md, step 5).
+  max_product_share_pct: 60      # HYPOTHESIS
 
 # Which government bond to suggest. "Manter um horizonte de investimento de médio a longo
 # prazo": read as about 5 years (HYPOTHESIS). Among the bonds of the suggested type on sale

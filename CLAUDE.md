@@ -141,6 +141,19 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
 - Folha do assessor: formulário sóbrio (preto e cinza, estado em palavras). As caixas marcadas
   viram o texto do `advisor.yaml` (um script na página, sem servidor); o assessor copia,
   salva e roda de novo.
+- Agente de sugestões pela pesquisa de boas práticas (18/12/2026, pedido do Guilherme; síntese
+  e fontes em `notes/pesquisa_boas_praticas.md`). Prompt no formato do guia do GPT-4.1 (papel,
+  regras, passos numerados, lembrete depois dos dados; sem exemplos, que o modelo copia) e
+  `analysis` escrito antes das escolhas. Estudos mostram que LLM concentra em poucos produtos e
+  que o prompt quase não muda isso: as regras viram conferências em código. O código entrega os
+  números que o modelo errava (reinvestível em passos de R$ 100, orçamento, `max_purchases`,
+  faixa de % de cada compra). Hipóteses do Claude, a confirmar pelo Guilherme: no máximo 60% do
+  mês num produto se a classe tem outro tão bom (`max_product_share_pct` no YAML do perfil);
+  nenhuma compra em classe acima do meio da faixa, contada depois das reduções; as reduções usam
+  o que o mês permite reinvestir. Classe abaixo da faixa vem primeiro.
+- O que o mês deixa para depois (`limits_after_plan`): teto ainda estourado depois do plano vai
+  para a folha (quanto falta, cerca de quantas cartas), e a carta diz, sem número, que a
+  redução continua (conferência).
 
 ## Fatos verificados dos dados
 - Patrimônio R$ 386.858,82 = investido R$ 312.186,20 + saldo R$ 74.672,62.
@@ -290,3 +303,11 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
    conferência, 25 no total), datas do rodapé viraram fatos, sinal dobrado com plural ou vírgula
    ("caíram -2,48%", "perda, de -R$") passa a ser pego, rótulos dos rendimentos de "todos os
    fundos" e "só as ações" ficaram explícitos. Plano igual; 761 palavras; 2 páginas. 206 testes.
+16. Agente de sugestões pela pesquisa (18/12/2026, ver Decisões). Medição em 5 situações
+   (`scripts/eval_recommend.py`, `--scenarios`): 1ª tentativa 4/15 → 23/25; aceitos 7/15 → 25/25.
+   A medição achou: nossa conferência lia "2035" e "WEGE3" como número; 6 movimentos; 79% num
+   título; redução menor que a permitida; R$ 9.042. Albert: reduz Brave 12.000 e Riza 10.000;
+   R$ 77.300 em CDB 48%, IPCA+ 2029 32%, Ibiuna 20%; depois do plano o crédito privado ainda
+   fica em 37,93% (≈1 carta a mais). Carta: 26 conferências, 799 palavras, 2 páginas; juiz 4,5
+   (clareza 3). Beatriz: reduz PETR4 19.000; CDB 48%, IPCA+ 2035 32%, WEGE3 20%. 216 testes.
+   Próximo: glossário em código (clareza 3) e juiz pass/fail medido.
