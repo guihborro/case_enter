@@ -335,6 +335,7 @@ case_enter/
 │   └── advisor/            Step 9: sheet.py (revisao.html) · templates/ (page, style, the one script)
 ├── scripts/                eval_*.py: measure each LLM step (and the judge) · build_report.py · rivet_demo.py
 ├── tests/                  191 tests; fixtures/ holds the hand-made golden files
+├── CHANGELOG.md            Every change, newest first: what, why, who decided, how it was checked
 ├── docs/
 │   ├── pipeline.md          Each step in detail, with its measurements
 │   └── report.md            The case's short report (report.css, report.pdf)

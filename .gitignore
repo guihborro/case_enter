@@ -17,3 +17,6 @@ output/
 
 # Local Claude Code settings (machine-specific)
 .claude/settings.local.json
+
+# Local working notes, not part of the delivery (see notes/README.md)
+notes/

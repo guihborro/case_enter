@@ -16,6 +16,11 @@ Contexto do projeto para o Claude. Resumo verificado contra os arquivos do case 
 - O Guilherme precisa explicar e defender tudo sozinho: código simples e legível,
   e o "porquê" de cada decisão documentado.
 - Prazo de entrega: 21/12/2026.
+- Tudo fica registrado (pedido do Guilherme, 17/12/2026): toda mudança ganha entrada no
+  `CHANGELOG.md` (o quê, por quê, quem decidiu, como foi conferido, efeito na carta do Albert),
+  commit e push. A entrada mais nova diz "this commit"; o commit seguinte põe o hash.
+  Análises que não são código (ex.: repositórios de outros candidatos) ficam em `notes/`,
+  fora do git, com índice em `notes/README.md`.
 
 ## O case
 A XP quer que cada assessor atenda 3x mais clientes com menos de R$ 1 mi. A carta

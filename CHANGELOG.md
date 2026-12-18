@@ -1,0 +1,202 @@
+# Change log
+
+Every change to this repository, newest first: what changed, why, who decided,
+how it was checked, and what it did to Albert's letter. The letter itself is not
+versioned (`output/` holds client data), so each entry records its key numbers.
+
+How this file is kept: every commit adds or extends an entry here. The newest
+entry says "this commit"; the next commit replaces that with its hash. Times are
+Brasília time. Decisions marked *Guilherme* were his call; the rest followed
+rules already agreed (`CLAUDE.md`, "Decisões").
+
+## 2026-12-17
+
+### 23:51 · this commit · A change log for everything
+
+- **What:** this file, rebuilt from the whole git history; a working rule in
+  `CLAUDE.md`: every change gets an entry here, a commit and a push.
+- **Why:** *Guilherme* asked for everything done and changed to be saved and
+  tracked, to study the project before the presentation.
+- **Checked:** every entry below matches its commit (`git show <hash>`).
+
+### 23:35 · 4f9425b · Stocks take their month from the B3 close
+
+- **What:** a stock's month return is now the B3 daily close (Yahoo Finance,
+  `yahoo_symbol` in `config/asset_master.csv`) on the first and last day of the
+  window, applied to the value in the statement: the same rule as the funds and
+  their CVM quota. The case price file is read only to compare: the alert
+  `price_file_differs` lists each stock whose month differs by more than 1 point,
+  and the advisor confirms it. New alert `stock_close_missing`; the old
+  `price_file_mismatch` and `stock_not_in_price_file` are gone. `run.py` runs
+  without a price file. The letter's "Como calculamos" says where stocks come from.
+- **Why:** the case calls the price file "unfinished", and it matches no month.
+  Its "current price" is the statement's price (closes of 05/04/2024), its "last
+  month price" matches no close, and for HAPV3 it puts 2,25, the real close of
+  07/05/2025, in the wrong column, so the file shows +76.44% in a month. The real
+  month (07/04 → 07/05/2025): HAPV3 +9.22%, LREN3 +18.56%, MRFG3 +10.89%,
+  ARZZ3 +30.06% (file: +76.44%, +8.94%, −16.38%, +0.05%).
+- **Decided by:** *Guilherme*, between fixing only HAPV3 and taking all four
+  stocks from the B3. He chose all four.
+- **Albert:** stocks +3.30% → +17.34% (Ibovespa +6.22%); assets with data
+  +3.02% → +6.88% (CDI +1.00%); HAPV3's share of the gain 45.6% → 4.0%; LREN3
+  now brings 34.0%; no asset lost. Candidates unchanged; MRFG3 no longer "fell
+  16%", so it stays under review for its dividends only. ARZZ3's +30.06% raises
+  the large-move alert. The plan was asked again: CDB 40%, Tesouro IPCA+ 2029
+  30%, Ibiuna 30% (was 40/40/20), still R$ 77,300. Letter: 23 checks passed,
+  698 words, 2 pages. Judge: clarity 3 ("multimercados" not explained), rest 5.
+  Advisor sheet: 5 points to confirm.
+- **Checked:** 191 tests (the letter tests keep a made-up MRFG3 fall, labeled as
+  such, so the rules about a loss still have one to check); ruff; the full run;
+  the PDF read page by page; the short report still 2 pages.
+- **Docs:** `docs/pipeline.md` step 2 (with the comparison table), `data/README.md`,
+  `README.md`, `CLAUDE.md`, `docs/report.md`.
+
+### 16:47 · 6be50a9 · The advisor's decisions stay inside the profile; a sober review form
+
+- **What:** `advisor_limits` in step 4. The advisor chooses how the portfolio
+  goes back to the profile, never whether. Refused before any model call, with
+  every reason: dropping a reduction that fixes a cap or a band (Riza); taking
+  out the last purchase of a class below its band (fixed income keeps one of
+  C3/C4/C5; multimarket keeps C6); taking out every purchase while there is money
+  to invest. A scenario reduction (Brave: rating not confirmed and research
+  unfavorable) is judgment and may be kept. A reduction leaves only through
+  `keep`, a purchase only through `remove`. `revisao.html` redesigned: black and
+  grays, the state in words, four steps, a box per alert and suggestion,
+  "obrigatória" where the profile requires it, the limits under the table, and
+  one script that writes the `advisor.yaml` text and warns at once of a refusal.
+- **Why:** *Guilherme*: an advisor removing too much could take the letter away
+  from the client's profile; the earlier sheet had too many colors and it was not
+  clear what to accept or refuse.
+- **Also verified (no code change):** the 5 graphs run gpt-4.1 at temperature 0,
+  with `useModelInput: false`; spend recorded across every measurement ≈ US$ 1.50;
+  one letter ≈ 21 thousand tokens ≈ US$ 0.06.
+- **Checked:** keep Riza + remove C3–C5 stopped at step 4 with both reasons and
+  no model call; the form's states in the browser; 189 tests.
+
+### 00:30 · 2f246fb · Trust and advisor help
+
+- **What:** the letter always fits two pages (if it needs a third, it is printed
+  again without a chart, one at a time; text is never cut). Letter checks go to
+  23: no order language (imperative, obligation, first person that would trade,
+  urgency), no reference to a chart, and the month names its largest loss and its
+  size. Every fact records its source. Step 8, the judge (graph `judge_letter`):
+  a second LLM scores clarity, tone, no pressure and the why of each suggestion,
+  quoting the weakest passage, which code checks; it never edits or blocks a
+  letter. Step 9, the advisor sheet (`revisao.html`) and `advisor.yaml` (remove,
+  keep, confirmed, note).
+- **Why:** *Guilherme* chose these five after a review of what was missing.
+- **Measured:** the judge caught 4 of 4 letters spoiled with words apart from its
+  rules, 12/12 answers accepted first try; an "honesty about losses" criterion
+  caught 0 of 4 and became the code check above.
+- **Checked:** 181 tests; remove C3 gave a new valid plan and letter.
+
+## 2026-12-16
+
+### 00:53 · 5e6045d · The case's three suggested improvements
+
+- **What:** returns: each asset's gain or loss in reais and its share of the
+  month's gain, as a chart. Trend Investback found on the CVM; Brave I's CNPJ
+  became a FIDC with no daily quota, so its alert asks the advisor to check with
+  the manager. Buy and sell: a Tesouro suggestion names the bond closest to the
+  profile's 5-year horizon (a hypothesis) with the day's rate (Tesouro
+  Transparente). Formatting: the letter's own font (DejaVu Sans), labels measured
+  with it, "R$" never split from its amount, `email.eml` with the PDF attached.
+  Coherence: a check rejects a scenario that praises a holding the plan reduces.
+- **Why:** the case lists these three improvements; the coherence check came from
+  a letter that praised Riza and then suggested reducing it.
+- **Checked:** 132 tests; report still 2 pages.
+
+## 2026-12-15
+
+### 10:51 · a591ddf · The model can vary even at temperature 0
+
+- A run from a fresh clone, following the README with no caches, passed every
+  step in about 50 seconds. Its plan split R$ 77,300 as 50/30/20 instead of
+  40/40/20; both pass the same checks. Noted in the report.
+
+### 10:49 · cc018f3 · The graphs run in the Rivet app with a run's inputs
+
+- Every LLM step saves the inputs its graph received
+  (`graph_inputs/<graph>.json`), and `scripts/rivet_demo.py` writes a copy of the
+  project with them as default values, so Run in the Rivet app works.
+- `.claude/settings.local.json` is no longer tracked (machine settings).
+
+### 10:31 · 2e3f0b5 · The case's short report
+
+- `docs/report.md` (English, like the case brief) and `scripts/build_report.py`,
+  which prints it with the letter's Chromium and fails past two pages.
+
+### 00:23 · 9634de6 · Step 7: the letter as a checked PDF
+
+- Jinja2 template and stylesheet; Chromium (Playwright) prints A4; two SVG charts
+  drawn by our code with labels that are facts. The PDF is read back: at most 2
+  pages, every piece of the checked letter present, every number known. 117 tests.
+
+## 2026-12-14
+
+### 23:59 · 444b35c · One package shape per step
+
+- Each step: `*_schema.py` (contract with the LLM), `*_checks.py` (pure
+  functions), `<step>.py` (glue). Shared modules for paths, files, config and
+  text; docstrings, type hints, ruff. README rewritten; details moved to
+  `docs/pipeline.md`. Albert's outputs identical before and after; 100 tests.
+
+### 23:12 · 28b842b · Step 6: the letter, written from a fact sheet
+
+- Code writes every number the letter may use, in PT-BR, with the words that
+  name it; the LLM (gpt-4.1) writes five paragraphs and sees no name, account or
+  statement. Code adds the fixed parts and checks every number, sign, direction,
+  period, quote and the legal notice. The v1 letter fails these checks.
+- Measured: gpt-4.1 5/5 first try; gpt-4.1-mini 5/5 but skipped the CDI in 4 of 5.
+
+### 22:51 · 765fa9b · Step 5: the plan, LLM chooses and code counts
+
+- The LLM chooses reductions in BRL and purchases as shares of the month's
+  budget; code computes the budget and every amount (with amounts in BRL,
+  gpt-4.1 missed the total in 5 of 5). Every LLM step now follows
+  `src/llm/checked_call.py`: call, check, one correction, stop.
+- Measured: gpt-4.1 5/5; gpt-4.1-mini 0/5.
+
+### 22:19 · d0c1263 · Step 3: the research view, with quotes checked
+
+- Six themes, one direction each from a closed list, a quote as evidence, checked
+  word for word; once a month for every client. With it, Brave I moves from
+  review to reduce. Measured: gpt-4.1 5/5; gpt-4.1-mini 4/5.
+
+### 22:06 · 5f5b7e0 · Review of steps 1–3
+
+- Old CVM files (column `CNPJ_FUNDO`) and month-turn holidays handled; clearer
+  errors; findings recorded in `CLAUDE.md` (the statement's fund "rentabilidade"
+  is since purchase, not the month).
+
+### 21:56 · fa1725c · Step 4: the risk profile as rules
+
+- `config/profiles/moderado.yaml`: rules R1–R5, every hypothesis marked; four
+  lenses per asset (suitability, weight, research, facts); a large drop asks for
+  a review, never a sale.
+
+### 20:59 · 2cb0040 · Step 2: the month in code
+
+- Window 07/04 → 07/05/2025; funds from the CVM daily quota by CNPJ; CDI,
+  Ibovespa and the IPCA already published on the letter's date; allocation,
+  concentration, idle cash; alerts for the advisor. (Stocks came from the case
+  price file until 4f9425b.)
+
+### 19:30 · 0671850 · Step 1: the statement, extracted and checked
+
+- gpt-4.1 extracts to a strict schema; 50 checks (totals, allocations, quantity ×
+  price, every value written in the statement); one correction, then stop.
+  Measured: gpt-4.1 10/10; gpt-4.1-mini 8/10.
+
+### 19:10 · ed29f46 · The case files are versioned
+
+- *Guilherme* made the repository private, so the case files live in `data/`
+  (never make it public: the XP report forbids redistribution).
+
+### 19:10 · 41100da · Rivet from code
+
+- `@ironclad/rivet-node` runs the graphs; the v1 project loads.
+
+### 18:57 · b6b7f40 · Project skeleton
+
+- `run.py`, requirements, `data/README.md`, `CLAUDE.md`, `.env.example`.
