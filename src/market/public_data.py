@@ -4,7 +4,8 @@ Sources (all official or the usual public source):
   - Banco Central (SGS API): CDI daily rate (series 12), IPCA monthly (433)
     and IPCA over 12 months (13522).
   - Yahoo Finance (yfinance): Ibovespa daily closes (^BVSP).
-  - CVM open data: daily quota of every fund (inf_diario_fi_YYYYMM.zip).
+  - CVM open data: daily quota of every fund (inf_diario_fi_YYYYMM.zip), and the
+    monthly report of every FIDC, which publishes no daily quota (inf_mensal_fidc_YYYYMM.zip).
   - Tesouro Transparente: the buy rate of each Tesouro Direto bond, every day
     (PrecoTaxaTesouroDireto.csv).
 
@@ -95,6 +96,53 @@ def cvm_quotas(cnpjs: set[str], months: set[str]) -> dict[str, dict[date, float]
                         if cnpj in quotas and not row.get("ID_SUBCLASSE"):
                             quotas[cnpj][date.fromisoformat(row["DT_COMPTC"])] = float(row["VL_QUOTA"])
     return quotas
+
+
+def _fidc_table(archive: zipfile.ZipFile, table: str, month: str, cnpjs: set[str]) -> list[dict]:
+    """The rows of one table of a FIDC monthly report that belong to the given funds."""
+    with archive.open(f"inf_mensal_fidc_tab_{table}_{month}.csv") as raw:
+        rows = csv.DictReader(io.TextIOWrapper(raw, encoding="latin-1"), delimiter=";")
+        return [row for row in rows if (row.get("CNPJ_FUNDO_CLASSE") or row.get("CNPJ_FUNDO")) in cnpjs]
+
+
+def cvm_fidc_month(cnpjs: set[str], month: str) -> dict[str, dict]:
+    """The monthly report of each FIDC (CNPJ as 00.000.000/0000-00) for one month (YYYYMM).
+
+    A FIDC publishes no daily quota. Once a month it reports, for each sub-class,
+    how many quotas there are (table X_2) and the month's return in % (table X_3).
+    The fund has 15 days after the month to send it, so a month not published yet
+    answers 404 and returns {}: the fund is then left without a month return.
+
+    Returns CNPJ -> {"date": last day of the month (ISO),
+                     "subclasses": [{"name", "quotas", "return_pct"}, ...]}.
+    """
+    path = CACHE / "cvm" / f"inf_mensal_fidc_{month}.zip"
+    if not path.exists():
+        url = f"https://dados.cvm.gov.br/dados/FIDC/DOC/INF_MENSAL/DADOS/inf_mensal_fidc_{month}.zip"
+        try:
+            content = _download(url, timeout=300)
+        except requests.HTTPError as error:
+            if error.response is not None and error.response.status_code == 404:
+                return {}
+            raise
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+    with zipfile.ZipFile(path) as archive:
+        quotas = _fidc_table(archive, "X_2", month, cnpjs)
+        returns = _fidc_table(archive, "X_3", month, cnpjs)
+    cnpj_of = lambda row: row.get("CNPJ_FUNDO_CLASSE") or row.get("CNPJ_FUNDO")  # noqa: E731
+    reports = {}
+    for row in quotas:
+        report = reports.setdefault(cnpj_of(row), {"date": row["DT_COMPTC"], "subclasses": []})
+        month_return = next(
+            float(r["TAB_X_VL_RENTAB_MES"])
+            for r in returns
+            if cnpj_of(r) == cnpj_of(row) and r["TAB_X_CLASSE_SERIE"] == row["TAB_X_CLASSE_SERIE"]
+        )
+        report["subclasses"].append(
+            {"name": row["TAB_X_CLASSE_SERIE"], "quotas": float(row["TAB_X_QT_COTA"]), "return_pct": month_return}
+        )
+    return reports
 
 
 def yahoo_stock_facts(symbol: str) -> dict:

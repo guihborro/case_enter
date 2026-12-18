@@ -28,6 +28,7 @@ class MarketData:
     ipca_month: list[tuple[date, float]]  # (first day of month, IPCA of the month in %)
     ipca_12m: list[tuple[date, float]]  # (first day of month, IPCA over 12 months in %)
     price_file: dict[str, tuple[float, float]] = field(default_factory=dict)  # case file, to compare only
+    fidc_reports: dict[str, dict] = field(default_factory=dict)  # CNPJ -> FIDC monthly report (fidc_report_month)
 
 
 def load_price_file(path: Path) -> dict[str, tuple[float, float]]:
@@ -49,6 +50,17 @@ def quota_months(window: Window) -> set[str]:
     }
 
 
+def fidc_report_month(window: Window) -> str:
+    """The month (YYYYMM) whose FIDC monthly report stands in for the window.
+
+    A FIDC has no daily quota, so the window's two days have no value. Decision of
+    Guilherme (18/12/2026): each day moves to the end of its own month, so 30/04
+    stands in for 07/04 and 31/05 for 07/05, and the fund's month is the one it
+    reported for the month the window ends in (May, for the letter of 07/05/2025).
+    """
+    return f"{window.end:%Y%m}"
+
+
 def load_market_data(window: Window, master: dict[str, dict], price_file: Path | None) -> MarketData:
     """Everything the month's calculation needs, from the public sources.
 
@@ -58,6 +70,7 @@ def load_market_data(window: Window, master: dict[str, dict], price_file: Path |
         price_file: the case price file for the reference date, if there is one (only compared).
     """
     cnpjs = {row["cnpj"] for row in master.values() if row["cnpj"]}
+    fidcs = {row["cnpj"] for row in master.values() if row["cnpj"] and row.get("cvm_report") == "fidc_monthly"}
     stocks = [name for name, row in master.items() if row["kind"] == "stock" and row["yahoo_symbol"]]
     symbols = {name: master[name]["yahoo_symbol"] for name in stocks}
     lookback = window.start - timedelta(days=10)  # room for holidays at the window edges
@@ -71,4 +84,5 @@ def load_market_data(window: Window, master: dict[str, dict], price_file: Path |
         ipca_month=public_data.bcb_series(public_data.SGS_IPCA_MONTH, ipca_from, window.end),
         ipca_12m=public_data.bcb_series(public_data.SGS_IPCA_12M, ipca_from, window.end),
         price_file=load_price_file(price_file) if price_file else {},
+        fidc_reports=public_data.cvm_fidc_month(fidcs, fidc_report_month(window)) if fidcs else {},
     )

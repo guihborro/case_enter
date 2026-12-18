@@ -76,9 +76,31 @@ cached in `data/external/` (`src/market/public_data.py`).
   once and reviewed (see `config/README.md`). A fund without a confirmed CNPJ
   gets no return and an alert: a guessed CNPJ would put a wrong number in the letter.
   A second search (16/12/2026) found Trend Investback (registered as TREND INB).
-  Brave I's CNPJ became a FIDC in 11/2024, and a FIDC publishes no daily quota,
-  so its alert tells the advisor to ask the manager (`advisor_note` in the
-  asset master).
+  Brave I's CNPJ became a FIDC in 11/2024, and a FIDC publishes no daily quota:
+  see "A fund with no daily quota" below.
+- **A fund with no daily quota (Brave I, a FIDC since 05/11/2024).** Decided by
+  Guilherme on 18/12/2026: "se a gente não tem informação, vamos considerar o
+  que a gente tem. Considera 31/5 como dia 7/5 e 30/4 como dia 7/4." A FIDC
+  sends the CVM one report a month (`inf_mensal_fidc_AAAAMM.zip`): the number of
+  quotas of each sub-class (table X_2) and the month's return (table X_3). Each
+  day of the window moves to the end of its own month, so the fund's month is
+  the return it reported for May 2025: **+1.29%, 30/04 → 31/05/2025, in place of
+  07/04 → 07/05/2025** (`cvm_report: fidc_monthly` in the asset master;
+  `public_data.cvm_fidc_month`, `market_data.fidc_report_month`, `month._fidc`).
+  - The reported return is used, not the quotas: the report rounds the quota to
+    2 decimals (1,78 → 1,80 would be +1.12%).
+  - Only the sub-class with quotas counts (the senior one; the subordinated has
+    none). With two sub-classes holding quotas, code cannot know the client's,
+    so the fund gets no return and an alert.
+  - On the letter's real date the May report did not exist (a fund has 15 days
+    after the month to send it). Run on 07/05/2025, the CVM answers 404 and the
+    fund goes back to "no month return" with an alert. The case's letter uses it
+    because we run in 2026.
+  - The window has 23 days of April and 7 of May; under this rule May counts
+    (April reported +1.19%, May's CDI was 1.14%).
+  - The letter's footer says it, the fact's source says it, and the advisor
+    confirms it (alert `fund_monthly_report`), along with what the client holds
+    today: the statement is from before the fund changed.
 - **The case price file is only compared** (decided on 17/12/2026; before, the
   stocks' month came from it). The case calls it "an unfinished Excel", and it
   matches no month: its "current price" is the statement's price (the closes of
@@ -119,12 +141,14 @@ cached in `data/external/` (`src/market/public_data.py`).
   a stock moving 30% or more in a month, a stock without a B3 close, the case
   price file against the B3, a fund without CNPJ or quota, a ticker that changed.
 
-Albert, 07/04 to 07/05/2025: assets with data (63.8% of the invested amount)
-+6.88% (R$ 12,821.30), against CDI +1.00% and Ibovespa +6.22%; stocks +17.34%
-(R$ 8,913.57); LREN3 brought 34.0% of the gain (R$ 4,354.70), HAPV3 4.0%
-(R$ 518.75); no asset lost; idle cash is 19.3% of equity and missed about
-R$ 749; 6 alerts (ARZZ3 +30.1% at the B3, the price file gap, Brave I without
-quota, the matured CDB, stale fund quotas, and ARZZ3 now AZZA3). The window
+Albert, 07/04 to 07/05/2025: assets with data (87.0% of the invested amount)
++5.33% (R$ 13,745.50), against CDI +1.00% and Ibovespa +6.22%; stocks +17.34%
+(R$ 8,913.57); LREN3 brought 31.7% of the gain (R$ 4,354.70), Brave I 6.7%
+(+1.29%, R$ 924.20, from its monthly report); no asset lost; idle cash is 19.3%
+of equity and missed about R$ 749; 6 alerts (ARZZ3 +30.1% at the B3, the price
+file gap, Brave I by its monthly report, the matured CDB, stale fund quotas,
+and ARZZ3 now AZZA3). Before Brave had a month (until 18/12/2026): 63.8%,
++6.88%, R$ 12,821.30, LREN3 34.0%. The window
 starts after the Ibovespa fell 4.3% in three sessions on the US tariff news
 (131,190 on 02/04 → 125,588 on 07/04/2025): part of this strong month is the
 rebound.
@@ -333,12 +357,14 @@ The LLM writes; code decides what may be said and checks every word.
   to talk about (a fall asks for a talk, never a sale); no word about the
   matured CDB; only known tickers; every move and talk point present; quotes
   copied exactly from the report; plain paragraphs; no sign that doubles a fall
-  ("perda de -R$"); the scenario does not say a theme favors a holding the
+  ("perda de -R$", "caíram -2,48%", "a maior perda, de -R$"); the scenario does not say a theme favors a holding the
   plan reduces; the month names its largest loss and its size; it suggests and
   never orders (no "compre", "você deve vender", "vamos aplicar", no urgency);
   it never refers to a chart, since a chart may be left out to fit two pages;
-  a sentence that says "multimercado" names only multimarket funds;
-  Portuguese; at most 550 words written by the LLM. 24 checks in all.
+  a sentence that says "multimercado" names only multimarket funds; with
+  nothing the letter may name as left out of the month (the matured CDB stays
+  hidden), the month says nothing about what was left out;
+  Portuguese; at most 550 words written by the LLM. 25 checks in all.
 
 **A second client, to test what Albert's month cannot show** (18/12/2026,
 decided by Guilherme: "very different" and "the opposite: if Albert gained,
@@ -360,6 +386,10 @@ flaws, each now fixed and tested:
 | "Ganho no mês" for a negative number | the label | "Resultado ... (negativo é perda)" |
 
 Her letter: 24 checks, 721 words, 2 pages with the 3 charts (the losses in red).
+Later the same day, with Brave's month from its report, the check list grew to
+25 and two more flaws were fixed: "Os fundos multimercado caíram -2,48%" (the
+return of all funds, with a doubled sign) and Albert's "ações e fundos de ações
++17,34%" (the stocks' return only); the labels of both now say what they cover.
 Plan: reduce PETR4 by R$ 19,000 (20.0% of equity, over the 15% cap per asset:
 obligatory), then CDB 40%, Tesouro IPCA+ 2035 30%, Tesouro Selic 2031 30%;
 MGLU3's fall asks for a talk, never a sale. Judge: clarity 3 ("multimercado"
@@ -368,7 +398,7 @@ not explained), average 4.5.
   17,4%, Selic at 9%), "Prezado João" for a client called Albert, no legal
   notice, the matured C6 CDB, and none of the moves the profile asks for.
 - What the advisor must check before sending (the case price file against the
-  B3, a stock moving 30%, the funds without quota, the matured CDB, stale fund
+  B3, a stock moving 30%, a fund read from its monthly report or without quota, the matured CDB, stale fund
   quotas) goes to `letter.json`, not to the
   letter: each alert with an id, split into "to confirm" and "confirmed" by
   the advisor's `confirmed` list.
@@ -384,6 +414,7 @@ LLM never sees it (it would only cost tokens). The advisor sheet lists them all.
 | Cash, class and private credit shares | Code on the statement; classes and credit funds from `config/asset_master.csv` | Statement date |
 | A stock's month return | B3 daily close (Yahoo Finance), applied to the statement value; the case price file is only compared (step 2) | 07/04 → 07/05/2025 (hypothesis: the case gives no month) |
 | A fund's month return | CVM daily quota of the fund's CNPJ | 07/04 → 07/05/2025 |
+| Brave I's month return (a FIDC) | CVM monthly FIDC report, the return reported for the senior sub-class (decision of 18/12/2026) | 30/04 → 31/05/2025, in place of 07/04 → 07/05 |
 | Each asset's gain or loss, the largest one's share | Code: value at the start of the month × the month return | Same as the return |
 | CDI, and what idle cash missed | Banco Central, SGS series 12; code multiplies the cash by it | Same window |
 | Ibovespa | Yahoo Finance, ^BVSP daily close | Same window |

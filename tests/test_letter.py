@@ -7,6 +7,7 @@ canned letters take their numbers from the fact sheet, so they follow the data;
 each test then breaks one rule and expects one check to fail.
 """
 
+import dataclasses
 import json
 import re
 import tempfile
@@ -30,7 +31,16 @@ from src.llm import rivet
 from src.metrics.month import compute_metrics
 from src.recommend import plan as plan_step
 from tests.test_candidates import FULL_MASTER, MACRO, PROFILE, ROOT, UNIVERSE
-from tests.test_month import B3_CLOSES, FALL_MONTH, MASTER, REFERENCE, STATEMENT, fake_market
+from tests.test_month import (
+    B3_CLOSES,
+    BRAVE_CNPJ,
+    BRAVE_MAY_2025,
+    FALL_MONTH,
+    MASTER,
+    REFERENCE,
+    STATEMENT,
+    fake_market,
+)
 from tests.test_plan import CANDIDATES
 from tests.test_plan import GOOD as GOOD_PLAN
 
@@ -185,6 +195,27 @@ def test_a_fund_called_multimarket_when_it_is_not_is_caught():
     assert failed(answer) == []
 
 
+def test_with_nothing_it_may_name_as_left_out_the_month_says_nothing_about_it():
+    # Found when Brave got its month from the FIDC report: only the hidden matured CDB was left
+    # out, and the letter said "Não houve ativos sem retorno divulgado neste mês".
+    answer = good_letter()
+    answer["month"] += " Não houve ativos sem retorno divulgado neste mês."
+    assert failed(answer) == []  # Brave I is left out in this month, so the letter may speak of it
+    ctx = dataclasses.replace(CTX, left_out=[])
+    checks = check_text(full_text(answer), {s: answer[s] for s in SECTIONS}, ctx)
+    assert [c.name for c in checks if not c.passed] == [
+        "the month speaks of what was left out only when the letter may name it"
+    ]
+
+
+def test_a_doubled_sign_after_a_plural_or_a_comma_is_caught():
+    # Found with the test client beatriz: "Os fundos caíram -2,48%" and "a maior perda, de -R$ 7.225,00".
+    for wrong in (" As ações caíram -2,48% no mês.", " MRFG3 teve a maior perda, de -R$ 1.515,53."):
+        answer = good_letter()
+        answer["month"] += wrong
+        assert "no sign that doubles or contradicts a fall or rise ('caiu -16,38%')" in failed(answer)
+
+
 def test_brief_has_no_client_data_and_no_matured_bond():
     text = json.dumps(brief(CTX, METRICS, CANDIDATES, PLAN, MACRO, PROFILE), ensure_ascii=False)
     for secret in ("Albert", "792854", "Antonio", "C6", "CONSIGNADO"):
@@ -223,11 +254,25 @@ def test_each_investment_left_out_of_the_month_has_its_own_why_and_a_bond_is_not
     left_out = brief(CTX, metrics, CANDIDATES, PLAN, MACRO, PROFILE)["month"]["without_month_return"]
 
     assert left_out == [
-        {"asset": "Brave I", "why": "fundo sem cota diária pública na CVM no período"},
+        {"asset": "Brave I", "why": "fundo que só publica o rendimento uma vez por mês, ainda sem o deste mês"},
         {"asset": "CDB BANCO BTG PACTUAL S.A.", "why": "título sem preço diário público"},
     ]  # the matured C6 CDB stays hidden from the letter's LLM
     notes = data_notes(metrics, MACRO, hidden=set())
     assert "Sem cota ou preço diário público" in notes and "S.A.." not in notes
+
+
+def test_a_fidc_month_from_its_monthly_report_has_its_source_and_is_told_in_the_footer():
+    market = fake_market()
+    market.fidc_reports = {BRAVE_CNPJ: BRAVE_MAY_2025}
+    metrics = compute_metrics(STATEMENT, MASTER, market, REFERENCE)
+    facts = build_facts(metrics, PLAN, MACRO, FULL_MASTER)
+    assert {"30/04/2025", "31/05/2025"} <= {f.value for f in facts}  # the footer's dates are facts, so they pass
+    brave = next(f for f in facts if f.key == "return_Brave I FIC FIM CP")
+    assert brave.value == "+1,29%"
+    assert "informe mensal do FIDC" in brave.source and "30/04/2025 a 31/05/2025" in brave.source
+    assert "07/04/2025 a 07/05/2025" in brave.source  # the window it stands in for
+    notes = data_notes(metrics, MACRO, hidden=set())
+    assert "Brave I só divulga o rendimento uma vez por mês" in notes and "30/04/2025 a 31/05/2025" in notes
 
 
 # ---------- the checks on the text ----------

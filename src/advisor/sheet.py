@@ -55,6 +55,7 @@ REASONS = {
 ALERTS = {
     "large_monthly_move": "Variação grande no mês",
     "fund_quota_missing": "Fundo sem cota pública no mês",
+    "fund_monthly_report": "Fundo com rendimento só mensal (FIDC)",
     "fund_without_cnpj": "Fundo sem CNPJ confirmado",
     "matured_bond": "Título vencido no extrato",
     "stale_statement_quote": "Cotas do extrato desatualizadas",

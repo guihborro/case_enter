@@ -62,7 +62,8 @@ statement writes it.
 | `cnpj` | Fund CNPJ in the CVM registry, used to read the daily quotas; empty when not confirmed |
 | `current_ticker` | Ticker the stock trades under today, when it changed |
 | `yahoo_symbol` | Symbol on Yahoo Finance: the B3 closes of the month (step 2) and the dividend history (R1) |
-| `advisor_note` | In Portuguese, added to the advisor's alert when the month return cannot be computed |
+| `advisor_note` | In Portuguese, added to the advisor's alert about the fund's month |
+| `cvm_report` | Empty: the daily quota (`inf_diario_fi`). `fidc_monthly`: a FIDC, read from its monthly report (`inf_mensal_fidc`), docs/pipeline.md step 2 |
 | `note` | Why a value is what it is |
 
 How the fund CNPJs were found (14/12/2026): search by name in the CVM registry
@@ -77,9 +78,11 @@ Two funds needed a second search (16/12/2026):
   INB stands for Investback, XP's card cashback, which is invested in this fund.
   It has daily quotas, so its month is computed.
 - **Brave I FIC FIM CP** (35.726.300/0001-37) became BRAVE 90 FIC FIDC, with the
-  same CNPJ, on 05/11/2024. A FIDC reports no daily quota, so its month is not
-  computed and the advisor is told why. The statement still calls it by its old
-  name, one more sign that it is older than the letter date.
+  same CNPJ, on 05/11/2024. A FIDC reports no daily quota, only a monthly
+  report, so it has `cvm_report: fidc_monthly`: its month is the return it
+  reported for the month the window ends in (decision of 18/12/2026,
+  docs/pipeline.md step 2). The statement still calls it by its old name, one
+  more sign that it is older than the letter date.
 
 Classification choices to review:
 - Brave I is a private credit fund (FIM CP in the statement, FIDC since

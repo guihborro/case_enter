@@ -60,16 +60,19 @@ ORDER_PATTERNS = [
 # A sign that doubles or contradicts the word before it. "caiu -16,38%" reads as a
 # double negative (a rise?), "subiu -2%" contradicts itself. "subiu +6,22%" is only
 # redundant, so it passes.
-# The same for an amount: "perda de -R$ 3.023,04".
-FALL_WORDS = r"caiu|cai|queda de|recuou|recuo de|perdeu|perda de|desvalorizou"
-RISE_WORDS = r"subiu|sobe|alta de|avançou|avanço de|valorizou|valorização de|ganho de"
+# The same for an amount: "perda de -R$ 3.023,04", and with a comma: "a maior perda, de -R$ 7.225,00".
+# Plurals came with the test client beatriz ("Os fundos caíram -2,48%").
+FALL_WORDS = r"caiu|caíram|cairam|cai|caem|queda|recuou|recuaram|recuo|perdeu|perderam|perda|desvalorizou"
+RISE_WORDS = r"subiu|subiram|sobe|alta|avançou|avançaram|avanço|valorizou|valorização|ganho"
 CONFUSING_SIGN = re.compile(
-    rf"\b(?:(?:{FALL_WORDS})\s+(?:de\s+)?[+\-\u2212]|(?:{RISE_WORDS})\s+(?:de\s+)?[\-\u2212])\s?(?:R\$\s?)?\d",
+    rf"\b(?:(?:{FALL_WORDS}),?\s+(?:de\s+)?[+\-\u2212]|(?:{RISE_WORDS}),?\s+(?:de\s+)?[\-\u2212])\s?(?:R\$\s?)?\d",
     re.I,
 )
 QUOTE = re.compile(r"[\"“]([^\"“”]{12,}?)[\"”]")
 ELLIPSIS = re.compile(r"\.\.\.|…|\[\.\.\.\]")
 # Words that say a scenario is good for an asset; the scenario must not say them of one the plan reduces.
+# Words that speak of what was left out of the month's return (on the text without accents).
+LEFT_OUT_WORDS = ["de fora", "fora do calculo", "fora desse calculo", "fora deste calculo", "restante", "sem retorno"]
 FAVOR_WORDS = ["favorec", "favoravel", "benefici", "impulsion", "vantag", "positivo para", "bom para", "ganhar com"]
 CHART = re.compile(r"\bgrafico", re.I)  # on the text without accents
 MARKUP = re.compile(r"\||\*\*|^#|^\s*[-*•]\s|\n", re.M)
@@ -194,7 +197,8 @@ def style_checks(written_sections: dict[str, str], ctx: LetterContext) -> list[C
 
 def coherence_checks(written_sections: dict[str, str], ctx: LetterContext) -> list[Check]:
     """The scenario does not cheer an asset that the suggestions then ask to reduce, a fund
-    is never put in a class it is not in, and the month's paragraph names the month's largest loss.
+    is never put in a class it is not in, the month speaks of what was left out only when
+    there is something it may name, and the month's paragraph names the month's largest loss.
 
     A fund can be both CDI-linked (a higher Selic helps it) and private credit
     (reduced for the profile's cap). Saying the first and then reducing it, with
@@ -224,6 +228,16 @@ def coherence_checks(written_sections: dict[str, str], ctx: LetterContext) -> li
                 if f["asset_class"] != "multimarket"
                 and any(re.search(rf"\b{re.escape(plain(a))}\b", lowered) for a in f["anchors"])
             ]
+    # With nothing the letter may name as left out (the matured CDB stays hidden until the
+    # advisor confirms it), any word on what was left out is made up: Albert's letter said
+    # "Não houve ativos sem retorno divulgado" while the month covered 87% of the invested total.
+    left_out_talk = []
+    if not ctx.left_out:
+        left_out_talk = [
+            s.strip()[:120]
+            for s in sentences(written_sections.get("month", ""))
+            if any(w in plain(s) for w in LEFT_OUT_WORDS)
+        ]
     loss = ctx.largest_loss
     month = plain(written_sections.get("month", ""))
     loss_named = loss is None or (
@@ -239,6 +253,11 @@ def coherence_checks(written_sections: dict[str, str], ctx: LetterContext) -> li
             "a sentence that says multimercado names only multimarket funds",
             not misclassed,
             "; ".join(misclassed) or "none",
+        ),
+        Check(
+            "the month speaks of what was left out only when the letter may name it",
+            not left_out_talk,
+            "; ".join(f'"{s}"' for s in left_out_talk) or "none",
         ),
         Check(
             "the month names its largest loss and its size",

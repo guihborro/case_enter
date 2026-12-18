@@ -126,7 +126,16 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
   não de entrega.
 - Mês de perda: só os ativos que perderam ganham participação, e é da perda. Rótulo do
   resultado é "Resultado ... (negativo é perda)", nunca "Ganho".
-- O total investido em R$ não é fato da carta; a cobertura (63,8%) só se nomeia por
+- Brave pelo informe mensal da CVM (18/12/2026, decisão do Guilherme: "se a gente não tem
+  informação, vamos considerar o que a gente tem. Considera 31/5 como dia 7/5 e 30/4 como dia
+  7/4"): FIDC não tem cota diária, então cada dia da janela vai para o fim do próprio mês e
+  entra o rendimento informado de maio (30/04→31/05/2025, +1,29%). Usa o rendimento, não a
+  cota (2 casas). Na data real da carta o informe de maio não existia (sai até meados de
+  junho): rodando em 07/05/2025 a CVM dá 404 e o Brave volta a ficar sem rendimento. O rodapé
+  da carta, a fonte do número e a folha do assessor dizem isso.
+- Com nada que a carta possa citar como "fora do mês" (o CDB vencido fica escondido), o
+  parágrafo do mês não fala do que ficou de fora (conferência).
+- O total investido em R$ não é fato da carta; a cobertura (87,0%) só se nomeia por
   "investido" (o patrimônio inclui o caixa). A classe de cada ativo vai pronta ao LLM, e
   uma conferência reprova "multimercado" numa frase com fundo de outra classe.
 - Folha do assessor: formulário sóbrio (preto e cinza, estado em palavras). As caixas marcadas
@@ -163,11 +172,12 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
   Truxt 30.830.162/0001-18, STK 12.282.747/0001-69, Constellation 34.462.109/0001-62,
   Ibiuna 30.493.349/0001-73, Trend Investback 37.910.132/0001-60 (registrado como TREND INB
   FIC RF Simples; achado em 16/12/2026). Brave I = 35.726.300/0001-37, que virou BRAVE 90
-  FIC FIDC em 05/11/2024: FIDC não publica cota diária, então fica sem rendimento do mês e
-  o alerta pede ao assessor que confirme com a gestora. Mês (cotas CVM): Riza +1,15%;
-  Truxt +9,16%; STK +8,80%; Constellation +11,91%; Ibiuna +0,63%. Ativos com dado (63,8%
-  do investido), com ações pela B3: +6,88%, ganho de R$ 12.821,30; LREN3 responde por 34%
-  dele e nenhum ativo perdeu (com o CSV eram +3,02% e a HAPV3 respondia por 45,6%).
+  FIC FIDC em 05/11/2024: FIDC não publica cota diária; o mês vem do informe mensal (ver
+  Decisões). Mês (cotas CVM): Riza +1,15%; Truxt +9,16%; STK +8,80%; Constellation +11,91%;
+  Ibiuna +0,63%; Brave +1,29% (informe, 30/04→31/05). Ativos com dado (87,0% do investido),
+  com ações pela B3: +5,33%, ganho de R$ 13.745,50; LREN3 responde por 31,7% dele e nenhum
+  ativo perdeu. Antes do Brave: 63,8%, +6,88%, R$ 12.821,30, LREN3 34% (com o CSV eram
+  +3,02% e a HAPV3 respondia por 45,6%).
 - Tesouro Direto em 07/05/2025 (Tesouro Transparente): IPCA+ 2029 a IPCA + 7,47%;
   IPCA+ 2035 a 7,34%; Selic 2029 e 2031.
 - IPCA público em 07/05/2025: março, 0,56% no mês e 5,48% em 12 meses (abril saiu em 09/05).
@@ -183,7 +193,7 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
   rendimento do mês 1,08% (mar/2025), 1,19% (abr), 1,29% (mai); CDI 0,96%, 1,06%, 1,14%.
   Cota publicada com 2 casas (1,76; 1,78; 1,80): só o rendimento informado serve. Prazo de
   entrega: 15 dias após o mês, então em 07/05/2025 o de abril podia não estar publicado.
-  Não usado na carta (ver `notes/brave_fidc.md`, fora do git).
+  Usado na carta desde 18/12/2026: o de maio (ver Decisões e `notes/brave_fidc.md`).
 
 ## Status do essencial
 (Numeração das entregas do plano; os passos do pipeline são os de "Arquitetura".)
@@ -275,3 +285,8 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
    número negativo); todas corrigidas e testadas. Carta: 24 conferências (Beatriz 721 palavras,
    Albert 761), 2 páginas; juiz média 4,5 nos dois. Plano do Albert igual. 199 testes.
    Segue sem correção: "multimercado" sem explicação (clareza 3 no juiz).
+15. Brave pelo informe mensal da CVM (18/12/2026, ver Decisões): Albert cobre 87,0% do investido
+   (+5,33%, R$ 13.745,50). Na conferência: frase falsa "não houve ativos sem retorno" (nova
+   conferência, 25 no total), datas do rodapé viraram fatos, sinal dobrado com plural ou vírgula
+   ("caíram -2,48%", "perda, de -R$") passa a ser pego, rótulos dos rendimentos de "todos os
+   fundos" e "só as ações" ficaram explícitos. Plano igual; 761 palavras; 2 páginas. 206 testes.

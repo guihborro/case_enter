@@ -11,7 +11,61 @@ rules already agreed (`CLAUDE.md`, "Decisões").
 
 ## 2026-12-18
 
-### this commit · A second client: Beatriz, aggressive profile, a month with losses
+### this commit · Brave's month from the CVM monthly report: 30/04 for 07/04, 31/05 for 07/05
+
+- **What:** Brave I has no daily quota since it became a FIDC (05/11/2024), so
+  until now it had no month return, and Albert's month covered only 63.8% of the
+  invested total. Now its month is the return the fund reported to the CVM in its
+  monthly report (`inf_mensal_fidc_AAAAMM.zip`, table X_3, senior sub-class, the
+  only one with quotas) for May 2025: **+1.29%, from 30/04 to 31/05/2025, in place
+  of 07/04 to 07/05/2025**. New column `cvm_report` in `config/asset_master.csv`
+  (`fidc_monthly` for Brave); `public_data.cvm_fidc_month` reads the report;
+  `market_data.fidc_report_month` picks the month; `month._fidc` computes it.
+- **Why, and who decided:** *Guilherme*: "se a gente não tem informação, vamos
+  considerar o que a gente tem. Considera 31/5 como dia 7/5 e 30/4 como dia 7/4."
+  The rule in code: each day of the window moves to the end of its own month.
+- **What this does not hide:**
+  - The reported return is used, not the quotas: the report gives the quota with
+    2 decimals (1,78 → 1,80 is +1.12%, the fund reported +1.29%).
+  - On the letter's real date (07/05/2025) the May report did not exist yet: it
+    came out by mid-June. Run on that day, the CVM answers 404 and Brave goes back
+    to "no month return" with an alert. The letter of the case uses it because we
+    run in 2026.
+  - The window has 23 days of April and 7 of May; under this rule May counts.
+    April reported +1.19%.
+  - The letter says so in its footer ("Brave I só divulga o rendimento uma vez por
+    mês, no informe da CVM: entra o de 30/04/2025 a 31/05/2025, no lugar deste
+    mês"), the fact's source says it, and the advisor sheet asks to confirm it
+    (alert `fund_monthly_report`, replacing `fund_quota_missing` for Brave).
+- **Found while checking, and fixed:**
+  1. With Brave in, the only asset left out was the matured CDB, which the letter
+     hides until the advisor confirms it. The LLM then wrote "Não houve ativos sem
+     retorno divulgado neste mês" (false: 13% is left out). New letter check (25 in
+     all): with nothing the letter may name as left out, the month says nothing
+     about what was left out; the prompt says the same.
+  2. The footer's dates (30/04/2025, 31/05/2025) were not facts, so the letter
+     failed "every number is in the fact sheet": they are facts now.
+  3. Doubled signs after a plural or a comma passed ("Os fundos caíram -2,48%",
+     "a maior perda, de -R$ 7.225,00"): the sign check now catches them.
+  4. "Os fundos multimercado caíram 2,48%" (Beatriz) gave the return of all funds
+     to multimarket funds; "ações e fundos de ações +17,34%" (Albert) gave the
+     stocks' return to stocks and equity funds. The two labels now say what they
+     cover ("todos os fundos juntos, de todas as classes"; "só as ações").
+- **Albert:** month +5.33% (R$ 13,745.50) on 87.0% of the invested total (before:
+  +6.88%, R$ 12,821.30, on 63.8%); Brave +1.29%, R$ 924.20; LREN3 31.7% of the gain
+  (before 34.0%); still no asset lost. The percentage falls because Brave earns
+  near the CDI while stocks rose 17%. Plan unchanged. 25 checks, 761 words, 2 pages;
+  judge clarity 3 ("multimercado"), average 4.5.
+- **Beatriz:** no FIDC, same month. Her letter was asked three times: two runs
+  stopped at the checks (one wrote "R$ 250 mil" for the FGC limit, a number not in
+  the facts; one "perda de -R$" twice). The third passed: 25 checks, 717 words,
+  2 pages; judge average 4.25.
+- **Checked:** 206 tests (the report read from a CVM-shaped file, a 404, Brave's
+  month and its dates, two sub-classes with quotas, the footer, the new checks);
+  ruff; both clients end to end; both letters read in full; Albert's PDF seen
+  (Brave in the chart).
+
+### 12:23 · 8bb51fb · A second client: Beatriz, aggressive profile, a month with losses
 
 - **What:** a made-up test client, `data/clients/beatriz/` (statement written by
   `scripts/build_test_client.py`, profile text written by us), and the rules of a

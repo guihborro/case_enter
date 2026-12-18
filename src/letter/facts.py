@@ -94,9 +94,10 @@ class LetterContext:
     talk_points: list[dict] = field(default_factory=list)  # {"asset", "anchors"}: never suggest selling
     hidden: list[dict] = field(default_factory=list)  # {"asset", "anchors"}: must not be mentioned
     largest_loss: dict | None = None  # {"asset", "anchors", "sizes"}: the month paragraph must name it and its size
-    funds: list[dict] = field(
-        default_factory=list
-    )  # {"asset", "anchors", "asset_class"}: a fund's class is not guessed
+    # {"asset", "anchors", "asset_class"}: a fund's class is never guessed
+    funds: list[dict] = field(default_factory=list)
+    # names the letter may give as left out of the month (a hidden asset is never one)
+    left_out: list[str] = field(default_factory=list)
     known_tickers: set[str] = field(default_factory=set)
     legal_notice: str = ""
 
@@ -121,15 +122,33 @@ def _window(metrics: dict) -> str:
 
 
 def _return_source(position: dict, window: str) -> str:
-    """Where one asset's month return comes from: the stock's B3 close or the fund's CVM quota."""
+    """Where one asset's month return comes from: the stock's B3 close or the fund's CVM quota or report."""
     if position["kind"] == "stock":
         return f"B3, fechamento diário da ação (Yahoo Finance), {window}"
+    if position.get("fidc_report"):
+        start, end = (br.day(date.fromisoformat(position["fidc_report"][k])) for k in ("start", "end"))
+        return (
+            f"CVM, informe mensal do FIDC (CNPJ {position['cnpj']}): rendimento de {start} a {end}, "
+            f"no lugar de {window} (o FIDC não publica cota diária; decisão de 18/12/2026)"
+        )
     return f"CVM, cota diária do fundo (CNPJ {position['cnpj']}), {window}"
 
 
 def _date_facts(metrics: dict) -> list[Fact]:
-    """The letter's date and the start of the month analyzed."""
+    """The letter's date, the start of the month analyzed, and the days of a FIDC's monthly report."""
     reference, start = date.fromisoformat(metrics["reference_date"]), date.fromisoformat(metrics["window"]["start"])
+    fidc = [
+        Fact(
+            f"fidc_{edge}_{p['name']}",
+            f"{short_name(p['name'])}: {'início' if edge == 'start' else 'fim'} do período do informe mensal da CVM",
+            br.day(date.fromisoformat(p["fidc_report"][edge])),
+            [],
+            "CVM, informe mensal do FIDC (o fundo não publica cota diária)",
+        )
+        for p in metrics["positions"]
+        if p.get("fidc_report")
+        for edge in ("start", "end")
+    ]
     return [
         Fact("reference_date", "Data da carta", br.day(reference), [], "Pedido da carta (data de referência)"),
         Fact(
@@ -139,7 +158,7 @@ def _date_facts(metrics: dict) -> list[Fact]:
             [],
             "Código: um mês antes da data da carta (hipótese: o case não diz qual mês)",
         ),
-    ]
+    ] + fidc
 
 
 def _total_facts(metrics: dict) -> list[Fact]:
@@ -202,28 +221,28 @@ def _month_facts(metrics: dict) -> list[Fact]:
         ),
         Fact(
             "stocks_return",
-            "Rendimento no mês das ações",
+            "Rendimento no mês das ações (só as ações: os fundos de ações estão nos fundos)",
             br.pct(month["stocks"]["return_pct"], 2, signed=True),
             ["ações"],
             stocks,
         ),
         Fact(
             "stocks_pnl",
-            "Resultado no mês das ações (negativo é perda)",
+            "Resultado no mês das ações, sem os fundos de ações (negativo é perda)",
             br.brl(month["stocks"]["pnl"]),
             ["ações"],
             stocks,
         ),
         Fact(
             "funds_return",
-            "Rendimento no mês dos fundos com cota pública",
+            "Rendimento no mês de todos os fundos juntos, de todas as classes (não só multimercado)",
             br.pct(month["funds"]["return_pct"], 2, signed=True),
             ["fundos"],
             funds,
         ),
         Fact(
             "funds_pnl",
-            "Resultado no mês dos fundos com cota pública (negativo é perda)",
+            "Resultado no mês de todos os fundos juntos, de todas as classes (negativo é perda)",
             br.brl(month["funds"]["pnl"]),
             ["fundos"],
             funds,
@@ -558,6 +577,8 @@ def build_context(
     tickers = set(stocks) | {master[s]["current_ticker"] for s in stocks if master.get(s, {}).get("current_ticker")}
     tickers |= {u["name"] for u in universe if u["kind"] == "stock"}
     reviewed = {r["asset"] for r in candidates["reviews"] if r["action"] == "review"}
+    hidden = hidden_assets(candidates, master)
+    hidden_names = {h["asset"] for h in hidden}
     return LetterContext(
         client_first_name=statement["client_name"].split()[0],
         advisor_name=statement["advisor_name"],
@@ -571,8 +592,13 @@ def build_context(
             for m in plan["moves"]
         ],
         talk_points=[{"asset": short_name(a), "anchors": anchors_for(a, master.get(a))} for a in sorted(reviewed)],
-        hidden=hidden_assets(candidates, master),
+        hidden=hidden,
         largest_loss=largest_loss(metrics, master),
+        left_out=[
+            short_name(x["name"])
+            for x in metrics["month"]["all_with_data"]["without_return"]
+            if x["name"] not in hidden_names
+        ],
         funds=[
             {"asset": short_name(p["name"]), "anchors": anchors_for(p["name"]), "asset_class": p["asset_class"]}
             for p in metrics["positions"]

@@ -51,7 +51,7 @@ v2 splits the work:
 - **If an answer fails its checks twice, the run stops.** No letter is better
   than a wrong letter.
 
-The v1 letter fails the v2 checks. The v2 letter passes all 24, and its PDF
+The v1 letter fails the v2 checks. The v2 letter passes all 25, and its PDF
 passes 3 more: two pages at most, nothing cut, no number that was not checked.
 Then a second LLM reads the finished letter and scores how it reads (it never
 changes it), and code writes a sheet for the advisor: what to confirm before
@@ -88,12 +88,12 @@ Client: albert | reference date: 2025-05-07 | output: output\albert\2025-05
     - selic rising, inflation above_target, activity slowing, brl weakening, commodity_prices falling, fiscal_risk rising
   [done] candidates  -> candidates.json (profile Moderado: 14 candidates, 3 items to review)
   [done] recommend   -> recommendations.json (5 moves: purchases R$ 77.300,00, reductions R$ 22.000,00)
-  [done] letter      -> letter.json (24 checks passed, 761 words; text in letter.txt)
+  [done] letter      -> letter.json (25 checks passed, 761 words; text in letter.txt)
     - confirm before sending [matured_bond]: CDB BANCO C6 CONSIGNADO S.A. - SET/2024 venceu em 05/09/2024 ...
   [done] render      -> letter.pdf (2 pages, 3 checks passed; the page itself in letter.html)
   [done] email       -> email.eml (PDF attached; the advisor adds the client's address and sends)
   [done] judge       -> judge.json (lowest 3, average 4.5: clarity 3, tone 5, no_pressure 5, explains_why 5)
-    - read: Clareza para quem não é do mercado: O termo 'CDI' não é explicado ...
+    - read: Clareza para quem não é do mercado: O termo 'multimercado' aparece sem explicação ...
   [done] advisor     -> revisao.html (open it to confirm, decide and send)
 ```
 
@@ -110,7 +110,7 @@ When the LLM answers are already cached, a run takes seconds and costs nothing.
 | `python scripts/build_report.py` | Print the short report (`docs/report.md`) to `docs/report.pdf`, failing past 2 pages |
 | `python scripts/eval_letter.py --models gpt-4.1 gpt-4.1-mini --runs 5` | Measure one LLM step across models (also `eval_extraction`, `eval_macro_view`, `eval_recommend`) |
 | `python scripts/eval_judge.py --models gpt-4.1 --runs 2` | Check that the judge scores low the letters spoiled on purpose |
-| `pytest` | Run the 199 tests (no network, no LLM) |
+| `pytest` | Run the 206 tests (no network, no LLM) |
 | `ruff check .` and `ruff format --check .` | Lint and check the formatting |
 
 ### What a run writes
@@ -123,7 +123,7 @@ In `output/<client>/<YYYY-MM>/`:
 | `metrics.json` | Month returns, benchmarks (CDI, IPCA, Ibovespa), allocation, and alerts for the advisor |
 | `candidates.json` | What the profile allows: each possible move with a minimum and maximum in BRL, and the items to review |
 | `recommendations.json` | The plan: moves, amounts, allocation after the moves, and 22 checks |
-| `letter.json` | The letter as blocks, the fact sheet it was written from (each number with its source), its 24 checks, the alerts to confirm (by id), the points to talk about, and the advisor's decisions in effect |
+| `letter.json` | The letter as blocks, the fact sheet it was written from (each number with its source), its 25 checks, the alerts to confirm (by id), the points to talk about, and the advisor's decisions in effect |
 | `letter.txt` | The letter as plain text |
 | **`letter.pdf`** | **The letter for the client: A4, at most 2 pages, with three charts** |
 | `email.eml` | The email that carries the letter, PDF attached and no recipient: the advisor opens it (Outlook opens it as a draft), adds the client's address and sends |
@@ -337,7 +337,7 @@ case_enter/
 │   ├── judge/              Step 8: judge_schema.py · judge_checks.py · judge.py
 │   └── advisor/            Step 9: sheet.py (revisao.html) · templates/ (page, style, the one script)
 ├── scripts/                eval_*.py: measure each LLM step (and the judge) · build_report.py · rivet_demo.py · build_test_client.py
-├── tests/                  199 tests; fixtures/ holds the hand-made golden files
+├── tests/                  206 tests; fixtures/ holds the hand-made golden files
 ├── CHANGELOG.md            Every change, newest first: what, why, who decided, how it was checked
 ├── docs/
 │   ├── pipeline.md          Each step in detail, with its measurements
@@ -439,7 +439,7 @@ total given to the wrong thing). Each became a fix and a test; the list is in
 ## Tests and code quality
 
 ```powershell
-pytest                    # 199 tests, a few seconds
+pytest                    # 206 tests, a few seconds
 ruff check .              # lint: errors, likely bugs, imports, docstrings
 ruff format --check .     # formatting
 ```
@@ -497,3 +497,4 @@ Lint and test settings are in `pyproject.toml`.
 | The case's three suggested improvements | Done: where the month's result came from (a chart per asset), Tesouro bonds named with the day's rate, the scenario never praising what the plan reduces, the letter's own font, and the email draft |
 | For the advisor and for trust (17/12/2026) | Done: always two pages, no order language, a source for every number, the LLM judge, the advisor sheet and `advisor.yaml` |
 | A second client (18/12/2026) | Done: Beatriz, made up, aggressive profile, a month with losses; six flaws found and fixed |
+| Brave I's month (18/12/2026) | Done: a FIDC has no daily quota, so its month is the return in its CVM monthly report, 30/04 → 31/05 in place of 07/04 → 07/05 (Guilherme's decision; [docs/pipeline.md](docs/pipeline.md), step 2) |

@@ -37,6 +37,14 @@ def business_days(start: date, end: date) -> list[date]:
 
 
 BRAVE_CNPJ = "35.726.300/0001-37"  # a FIDC since 11/2024: no daily quota at the CVM, as in the real data
+# Brave 90's CVM monthly report for May 2025, as published (tables X_2 and X_3).
+BRAVE_MAY_2025 = {
+    "date": "2025-05-31",
+    "subclasses": [
+        {"name": "Subclasse Senior Série 1", "quotas": 608679357.03, "return_pct": 1.29},
+        {"name": "Subclasse Subordinada Subordinada 1 |", "quotas": 0.0, "return_pct": 0.0},
+    ],
+}
 
 
 def fake_market(fund_growth: float = 1.01, closes: dict = B3_CLOSES, price_file: dict = PRICE_FILE) -> MarketData:
@@ -170,6 +178,37 @@ def test_in_a_month_with_a_loss_only_the_losers_get_a_share_of_the_loss():
     shared = [p for p in metrics["positions"] if "contribution_pct" in p]
     assert shared and all(p["month_pnl"] < 0 and p["contribution_pct"] > 0 for p in shared)
     assert sum(p["contribution_pct"] for p in shared) == pytest.approx(100, abs=0.01)
+
+
+def test_a_fidc_month_comes_from_its_monthly_report_in_place_of_the_window():
+    # Decision of 18/12/2026: 30/04 stands in for 07/04 and 31/05 for 07/05 (the May report).
+    market = fake_market()
+    market.fidc_reports = {BRAVE_CNPJ: BRAVE_MAY_2025}
+    metrics = compute_metrics(STATEMENT, MASTER, market, REFERENCE)
+    brave = next(p for p in metrics["positions"] if p["name"] == "Brave I FIC FIM CP")
+    assert brave["month_return_pct"] == 1.29  # the reported return, not the rounded quotas
+    assert brave["month_pnl"] == pytest.approx(brave["value"] - brave["value"] / 1.0129, abs=0.01)
+    assert brave["fidc_report"]["start"] == "2025-04-30" and brave["fidc_report"]["end"] == "2025-05-31"
+    assert brave["fidc_report"]["stands_in_for"] == {"start": "2025-04-07", "end": "2025-05-07"}
+    alert = next(a for a in metrics["alerts"] if a["code"] == "fund_monthly_report")
+    assert "30/04/2025 a 31/05/2025" in alert["message"] and "07/04/2025 a 07/05/2025" in alert["message"]
+    assert "fund_quota_missing" not in {a["code"] for a in metrics["alerts"]}
+    without = {p["name"] for p in metrics["month"]["all_with_data"]["without_return"]}
+    assert without == {"CDB BANCO C6 CONSIGNADO S.A. - SET/2024"}
+
+
+def test_a_fidc_with_no_report_yet_or_two_subclasses_held_has_no_month():
+    # On the letter's real date (07/05/2025) the May report did not exist yet: the CVM answers 404.
+    market = fake_market()
+    no_report = compute_metrics(STATEMENT, MASTER, market, REFERENCE)
+    market.fidc_reports = {
+        BRAVE_CNPJ: {"date": "2025-05-31", "subclasses": [dict(s, quotas=1.0) for s in BRAVE_MAY_2025["subclasses"]]}
+    }
+    two_held = compute_metrics(STATEMENT, MASTER, market, REFERENCE)
+    for metrics, why in ((no_report, "sem informe mensal"), (two_held, "mais de uma subclasse")):
+        brave = next(p for p in metrics["positions"] if p["name"] == "Brave I FIC FIM CP")
+        alert = next(a for a in metrics["alerts"] if a["code"] == "fund_quota_missing")
+        assert brave.get("month_pnl") is None and why in alert["message"]
 
 
 def test_missing_quota_is_an_alert():

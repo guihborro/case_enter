@@ -19,6 +19,7 @@ WHY_NO_RETURN = {
     "B3 close missing": "ação sem fechamento da B3 no período",
     "no public daily price for this bond": "título sem preço diário público",
     "matured before the reference date": "título que já venceu",
+    "FIDC monthly report missing": "fundo que só publica o rendimento uma vez por mês, ainda sem o deste mês",
 }
 
 

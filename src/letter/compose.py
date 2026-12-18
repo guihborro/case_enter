@@ -39,6 +39,13 @@ def data_notes(metrics: dict, macro: MacroView | None, hidden: set[str], plan: d
         "cota diária publicada na CVM, aplicados ao valor do extrato; CDI e IPCA do Banco Central; "
         "Ibovespa pelo fechamento diário."
     )
+    for p in metrics["positions"]:
+        if p.get("fidc_report") and p["name"] not in hidden:
+            fidc_start, fidc_end = (br.day(date.fromisoformat(p["fidc_report"][k])) for k in ("start", "end"))
+            text += (
+                f" {short_name(p['name'])} só divulga o rendimento uma vez por mês, no informe da CVM: "
+                f"entra o de {fidc_start} a {fidc_end}, no lugar deste mês."
+            )
     if missing:
         names = ", ".join(missing)  # a name may end in a period ("S.A."): never write two
         text += f" Sem cota ou preço diário público, ficaram fora do rendimento do mês: {names}"

@@ -9,7 +9,8 @@ What the month looked like, for the letter's first part ("how the portfolio did"
 Sources of the month return, applied to the value in the statement:
   - stocks: the B3 daily close (via Yahoo Finance) on the first and last day of the window;
   - funds: the daily quota published by the CVM, on the same two days
-    (the statement has no monthly figure for funds);
+    (the statement has no monthly figure for funds); a FIDC, which publishes no
+    daily quota, by the return in its monthly report (see _fidc);
   - bonds: no public daily price, so no monthly return.
 The case price file is only compared: the case calls it unfinished, and none of
 its rows matches the window (HAPV3 even mixes two years). The advisor sees the gap.
@@ -190,6 +191,8 @@ def _fund(p: Fund, master_row: dict | None, market: MarketData, window: Window, 
         )
         return {"return_source": None, "return_note": "no confirmed CNPJ"}
 
+    if master_row.get("cvm_report") == "fidc_monthly":
+        return _fidc(p, cnpj, master_row, market, window, alerts)
     quotas = market.fund_quotas.get(cnpj, {})
     start, end = _on_or_before(quotas, window.start), _on_or_before(quotas, window.end)
     if start is None or end is None:
@@ -215,6 +218,62 @@ def _fund(p: Fund, master_row: dict | None, market: MarketData, window: Window, 
         "quotas": {
             "start": {"date": start[0].isoformat(), "quota": start[1]},
             "end": {"date": end[0].isoformat(), "quota": end[1]},
+        },
+    }
+
+
+def _fidc(p: Fund, cnpj: str, master_row: dict, market: MarketData, window: Window, alerts: list) -> dict:
+    """Month of a FIDC from the return in its CVM monthly report: it publishes no daily quota.
+
+    Decision of Guilherme (18/12/2026): the report's month stands in for the window,
+    each day moved to the end of its own month (30/04 for 07/04, 31/05 for 07/05).
+    Only the reported return is used: the report rounds the quota to 2 decimals
+    (Brave: 1,78 -> 1,80 is +1,12%, and the fund reported +1,29%). With no report yet,
+    or more than one sub-class with quotas (which one does the client hold?), the fund
+    stays without a month return, as any fund without a quota.
+    """
+    report = market.fidc_reports.get(cnpj)
+    held = [s for s in report["subclasses"] if s["quotas"] > 0] if report else []
+    if len(held) != 1:
+        why = "sem informe mensal da CVM para o mês" if not report else "mais de uma subclasse com cotas no informe"
+        alerts.append(
+            _alert(
+                "fund_quota_missing",
+                "review",
+                [p.name],
+                f"{p.name}: FIDC (CNPJ {cnpj}) {why}. Rendimento do mês não calculado. "
+                f"{master_row.get('advisor_note', '')}".strip(),
+            )
+        )
+        return {"cnpj": cnpj, "return_source": None, "return_note": "FIDC monthly report missing"}
+
+    sub = held[0]
+    end = date.fromisoformat(report["date"])
+    start = end.replace(day=1) - timedelta(days=1)  # the last day of the month before
+    start_value = p.position_value / (1 + sub["return_pct"] / 100)
+    alerts.append(
+        _alert(
+            "fund_monthly_report",
+            "review",
+            [p.name],
+            f"{p.name} é um FIDC e não tem cota diária na CVM. O rendimento do mês "
+            f"({br.pct(sub['return_pct'], 2, signed=True)}) é o do informe mensal da CVM de {br.day(start)} a "
+            f"{br.day(end)} ({sub['name']}), usado no lugar de {br.day(window.start)} a {br.day(window.end)}. "
+            f"{master_row.get('advisor_note', '')}".strip(),
+        )
+    )
+    return {
+        "cnpj": cnpj,
+        "month_start_value": _money(start_value),
+        "month_pnl": _money(p.position_value - start_value),
+        "month_return_pct": sub["return_pct"],
+        "return_source": "CVM FIDC monthly report",
+        "fidc_report": {
+            "start": start.isoformat(),
+            "end": end.isoformat(),
+            "subclass": sub["name"],
+            "stands_in_for": {"start": window.start.isoformat(), "end": window.end.isoformat()},
+            "rule": "Each window day moves to the end of its own month (decision of 18/12/2026).",
         },
     }
 
