@@ -45,7 +45,7 @@ statement writes it.
 | `credit_grade` | `sovereign`, `investment_grade` or empty when not confirmed (R2) |
 | `cnpj` | Fund CNPJ in the CVM registry, used to read the daily quotas; empty when not confirmed |
 | `current_ticker` | Ticker the stock trades under today, when it changed |
-| `yahoo_symbol` | Symbol used for prices and dividends on Yahoo Finance |
+| `yahoo_symbol` | Symbol on Yahoo Finance: the B3 closes of the month (step 2) and the dividend history (R1) |
 | `advisor_note` | In Portuguese, added to the advisor's alert when the month return cannot be computed |
 | `note` | Why a value is what it is |
 

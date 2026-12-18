@@ -14,7 +14,7 @@ from src.config import client_profile_name, load_asset_master, load_profile
 from src.metrics.month import compute_metrics
 from src.research.macro_schema import MacroView
 from src.rules.candidates import bond_product, build_candidates, stock_suitability
-from tests.test_month import MASTER, REFERENCE, STATEMENT, fake_market
+from tests.test_month import FALL_MONTH, MASTER, REFERENCE, STATEMENT, fake_market
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = load_profile("moderado")
@@ -56,7 +56,7 @@ def fake_offers(day: date) -> list[dict]:
 
 
 def run(macro=None, metrics=None):
-    metrics = metrics or compute_metrics(STATEMENT, MASTER, fake_market(), REFERENCE)
+    metrics = metrics or compute_metrics(STATEMENT, MASTER, fake_market(closes=FALL_MONTH), REFERENCE)
     return build_candidates(metrics, FULL_MASTER, UNIVERSE, PROFILE, MAPPING, macro, REFERENCE, fake_facts, fake_offers)
 
 
@@ -150,7 +150,7 @@ def test_research_lens_uses_the_mapping():
 
 
 def test_a_large_drop_never_triggers_a_sale():
-    metrics = compute_metrics(STATEMENT, MASTER, fake_market(), REFERENCE)
+    metrics = compute_metrics(STATEMENT, MASTER, fake_market(closes=FALL_MONTH), REFERENCE)
     metrics = copy.deepcopy(metrics)
     riza = next(p for p in metrics["positions"] if p["name"].startswith("Riza"))
     riza["month_return_pct"] = -20.0  # caps are exceeded, but the drop wins: review only

@@ -35,8 +35,9 @@ def data_notes(metrics: dict, macro: MacroView | None, hidden: set[str], plan: d
         short_name(x["name"]) for x in metrics["month"]["all_with_data"]["without_return"] if x["name"] not in hidden
     ]
     text = (
-        f"Como calculamos: o mês vai de {start} a {end}. Ações pelos preços do extrato; fundos pela cota "
-        "diária publicada na CVM; CDI e IPCA do Banco Central; Ibovespa pelo fechamento diário."
+        f"Como calculamos: o mês vai de {start} a {end}. Ações pelo fechamento diário na B3 e fundos pela "
+        "cota diária publicada na CVM, aplicados ao valor do extrato; CDI e IPCA do Banco Central; "
+        "Ibovespa pelo fechamento diário."
     )
     if missing:
         text += f" Sem cota pública, ficaram fora do rendimento do mês: {', '.join(missing)}."

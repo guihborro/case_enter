@@ -29,7 +29,7 @@ Restrições: carta de até 2 páginas, PT-BR, formato carta; data de referênci
 `python run.py --client albert --date 2025-05-07` → saídas em `output/<cliente>/<AAAA-MM>/`.
 1. Extrato → `portfolio.json`: LLM extrai; código confere as somas, a coerência de cada
    linha e se cada valor está escrito no extrato. Uma correção; se falhar de novo, para.
-2. Cálculo do mês → `metrics.json`: código.
+2. Cálculo do mês → `metrics.json`: código (ações pelo fechamento da B3, fundos pela cota da CVM).
 3. Research → `output/_monthly/<AAAA-MM>/macro_view.json`: LLM, uma vez por mês para todos
    os clientes; direção de lista fechada por tema + citação; código confere citações e números.
 4. Regras do perfil → `candidates.json`: código (`config/`).
@@ -57,8 +57,13 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
 
 ## Decisões
 - Uma execução = um cliente + uma data = uma carta.
-- Janela do mês: 07/04/2025 → 07/05/2025 (hipótese: o CSV não diz a data do "last month price").
+- Janela do mês: 07/04/2025 → 07/05/2025 (hipótese: o case não diz qual mês).
 - Os dados do case são a verdade da carta; anomalias viram alertas para o assessor.
+  Exceção (17/12/2026, decisão do Guilherme): o arquivo de preços do case ("unfinished") não
+  bate com nenhum mês, e na HAPV3 mistura 2025 e 2024. Ações passam a usar o fechamento da B3
+  (Yahoo) na janela, aplicado ao valor do extrato, como os fundos com a cota da CVM. O arquivo
+  fica intacto em `data/`, só é comparado (alerta `price_file_differs`, que o assessor confirma)
+  e deixou de ser obrigatório para rodar.
 - Referência principal: IPCA (o perfil quer preservar o poder de compra); depois CDI;
   Ibovespa só para a parte em ações.
 - Perfil vira regras escritas uma vez (YAML). O LLM não reinterpreta o perfil.
@@ -117,17 +122,19 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
 ## Fatos verificados dos dados
 - Patrimônio R$ 386.858,82 = investido R$ 312.186,20 + saldo R$ 74.672,62.
   Classes: ações 60.311,79; fundos 211.395,66; renda fixa (CDB) 40.478,75. Todas batem.
-- Ações no mês (CSV): +3,30%, +R$ 1.925,97 (LREN3 +8,94%, MRFG3 −16,38%,
-  ARZZ3 +0,05%, HAPV3 +76,44%).
+- Ações no mês pela B3 (07/04→07/05/2025, Yahoo, conferido em 17/12/2026): +17,34%,
+  +R$ 8.913,57 (LREN3 12,12→14,37 +18,56%; MRFG3/MBRF3 18,55→20,57 +10,89%;
+  ARZZ3/AZZA3 24,22→31,50 +30,06%; HAPV3 2,06→2,25 +9,22%). Pelo CSV do case eram +3,30%
+  (LREN3 +8,94%, MRFG3 −16,38%, ARZZ3 +0,05%, HAPV3 +76,44%). O Ibovespa caiu 4,3% de 02/04
+  a 07/04/2025 (tarifaço dos EUA): parte do mês forte é a volta.
 - O extrato é, na prática, de abril/2024: os preços das 4 ações são os fechamentos
   reais de 05/04/2024 (LREN3 16,94; ARZZ3 56,58; HAPV3 3,97; MRFG3 10,26) e a cota
   dos fundos é de 04–05/04/2024.
 - HAPV3 no CSV mistura anos: 2,25 = fechamento real de 07/05/2025 (na coluna "Last month
   price"); 3,97 = 05/04/2024 (na coluna "Current price"). Daí o +76,44%.
-  Mês real (07/04→07/05/2025): 2,06 → 2,25. MRFG3 a 12,27 não bate com nenhuma data.
-  A HAPV3 responde por 46% do ganho do mês: sem ela, ações −1,34% (não +3,30%) e
-  ativos com dado +1,67% (não +3,02%). O Yahoo ajusta preços pelo grupamento (07/05/2025
-  aparece como 33,75 = 2,25 × 15).
+  Mês real (07/04→07/05/2025): 2,06 → 2,25. A coluna "Last month price" das outras não
+  bate com nenhum fechamento de fev–abr/2024 (MRFG3 a 12,27 nunca negociou ali). O Yahoo
+  ajusta preços pelo grupamento (07/05/2025 aparece como 33,75 = 2,25 × 15).
 - "Rentabilidade" dos fundos no extrato = valor / aplicado − 1 (confere em todos). Não
   bate com a cota da CVM no mesmo período (ex.: STK −14,51% no extrato, +10,21% na cota),
   e Riza e Brave têm aplicação em 22/04/2021, antes de a classe Advisory da Riza ter cota.
@@ -145,7 +152,8 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
   FIC FIDC em 05/11/2024: FIDC não publica cota diária, então fica sem rendimento do mês e
   o alerta pede ao assessor que confirme com a gestora. Mês (cotas CVM): Riza +1,15%;
   Truxt +9,16%; STK +8,80%; Constellation +11,91%; Ibiuna +0,63%. Ativos com dado (63,8%
-  do investido): +3,02%, ganho de R$ 5.833,70; HAPV3 responde por 45,6% dele.
+  do investido), com ações pela B3: +6,88%, ganho de R$ 12.821,30; LREN3 responde por 34%
+  dele e nenhum ativo perdeu (com o CSV eram +3,02% e a HAPV3 respondia por 45,6%).
 - Tesouro Direto em 07/05/2025 (Tesouro Transparente): IPCA+ 2029 a IPCA + 7,47%;
   IPCA+ 2035 a 7,34%; Selic 2029 e 2031.
 - IPCA público em 07/05/2025: março, 0,56% no mês e 5,48% em 12 meses (abril saiu em 09/05).
@@ -228,3 +236,8 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
    (formulário com caixas, "obrigatória", aviso imediato de recusa). Modelo conferido: os 5
    grafos em gpt-4.1, temperatura 0, `useModelInput: false`; gasto registrado com todas as
    medições ≈ US$ 1,50; uma carta ≈ 21 mil tokens ≈ US$ 0,06. 189 testes.
+12. Ações pelo fechamento da B3 (17/12/2026; ver Decisões): o CSV do case vira conferência.
+   Candidatos iguais; a MRFG3 deixa de cair (sai o motivo R5, segue em revisão pelo R1).
+   O plano foi gerado de novo (CDB 40%, IPCA+ 30%, Ibiuna 30%; ainda R$ 77.300) e a carta
+   também: 23 conferências, 2 páginas; juiz: clareza 3 ("multimercados" sem explicação).
+   Folha: 5 pontos a confirmar (+ arquivo de preços × B3, + ARZZ3 +30,1%). 191 testes.

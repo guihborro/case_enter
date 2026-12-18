@@ -39,7 +39,7 @@ def letter(out_dir) -> dict:
 
 def test_the_status_says_what_is_left_to_confirm(out_dir):
     pending = sheet.status(letter(out_dir), None, {"pages": 2})
-    assert not pending["ready"] and pending["label"] == "Pendente: confirme 3 pontos antes do envio"
+    assert not pending["ready"] and pending["label"] == "Pendente: confirme 4 pontos antes do envio"
     done = {**letter(out_dir), "alerts": {"to_confirm": [], "confirmed": []}}
     judge = {"lowest": 3, "average": 4.6, "to_read": ["clarity"], "scores": {"clarity": {"label": "Clareza"}}}
     ready = sheet.status(done, judge, {"pages": 2})
@@ -84,7 +84,7 @@ def test_the_decisions_text_is_a_valid_advisor_file(out_dir):
 def test_the_sheet_is_written_with_every_part(out_dir, tmp_path):
     page = sheet.build_sheet(out_dir, tmp_path / "monthly", COMMAND).read_text(encoding="utf-8")
     for part in (
-        "Pendente: confirme 3 pontos antes do envio",
+        "Pendente: confirme 4 pontos antes do envio",
         'data-confirm="large_monthly_move">',  # a box to tick, not ticked yet
         'data-confirm="matured_bond" checked>',  # confirmed in advisor.yaml
         "Variação grande no mês",

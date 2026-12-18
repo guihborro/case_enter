@@ -7,8 +7,8 @@ checks that every number in the letter is a fact and sits in a sentence with
 one of its anchors, so a right number cannot be given to the wrong thing.
 
 Each fact also says where it comes from (source): the statement, a public
-series and its window, the case's price file, the plan, or a calculation of
-code on those. The LLM does not see it; letter.json keeps it for the advisor.
+series and its window, the plan, or a calculation of code on those. The LLM
+does not see it; letter.json keeps it for the advisor.
 
 The LLM sees no name, no account and no statement: code adds the greeting and
 the signature. It does not see the matured bond either: the advisor must
@@ -118,13 +118,9 @@ def _window(metrics: dict) -> str:
 
 
 def _return_source(position: dict, window: str) -> str:
-    """Where one asset's month return comes from: the case's price file or the fund's CVM quota."""
+    """Where one asset's month return comes from: the stock's B3 close or the fund's CVM quota."""
     if position["kind"] == "stock":
-        prices = position["prices"]
-        return (
-            f"Arquivo de preços de ações do case: {br.brl(prices['last_month'])} no mês anterior, "
-            f"{br.brl(prices['current'])} agora"
-        )
+        return f"B3, fechamento diário da ação (Yahoo Finance), {window}"
     return f"CVM, cota diária do fundo (CNPJ {position['cnpj']}), {window}"
 
 
@@ -138,7 +134,7 @@ def _date_facts(metrics: dict) -> list[Fact]:
             "Início do mês analisado (o mês vai até a data da carta)",
             br.day(start),
             [],
-            "Código: um mês antes da data da carta (hipótese: o arquivo de preços não diz a data do mês anterior)",
+            "Código: um mês antes da data da carta (hipótese: o case não diz qual mês)",
         ),
     ]
 
@@ -172,8 +168,8 @@ def _month_facts(metrics: dict) -> list[Fact]:
     month = metrics["month"]
     all_data = month["all_with_data"]
     window = _window(metrics)
-    both = f"Cálculo do código, {window}: ações pelo arquivo de preços do case, fundos pela cota diária da CVM"
-    stocks = f"Cálculo do código, {window}: arquivo de preços de ações do case"
+    both = f"Cálculo do código, {window}: ações pelo fechamento diário da B3, fundos pela cota diária da CVM"
+    stocks = f"Cálculo do código, {window}: fechamento diário de cada ação na B3 (Yahoo Finance)"
     funds = f"Cálculo do código, {window}: cota diária de cada fundo na CVM"
     return [
         Fact(

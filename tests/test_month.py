@@ -19,7 +19,12 @@ STATEMENT = Statement.model_validate(
     json.loads((ROOT / "tests/fixtures/albert_statement.json").read_text(encoding="utf-8"))
 )
 MASTER = load_asset_master()
-PRICES = load_price_file(ROOT / "data/market/stock_prices_2025-05-07.csv")
+PRICE_FILE = load_price_file(ROOT / "data/market/stock_prices_2025-05-07.csv")
+# B3 closes on 07/04/2025 and 07/05/2025 (Yahoo Finance, checked by hand on 17/12/2026). HAPV3 is
+# adjusted for its 15:1 reverse split of June 2025 (2,06 -> 2,25 on the day): the month is the same.
+B3_CLOSES = {"LREN3": (12.12, 14.37), "MRFG3": (18.55, 20.57), "ARZZ3": (24.22, 31.50), "HAPV3": (30.90, 33.75)}
+# The same month, but MRFG3 falls 16.4% (the case file's move): the rules for a fall need one to test.
+FALL_MONTH = {**B3_CLOSES, "MRFG3": (12.27, 10.26)}
 
 
 def business_days(start: date, end: date) -> list[date]:
@@ -34,16 +39,17 @@ def business_days(start: date, end: date) -> list[date]:
 BRAVE_CNPJ = "35.726.300/0001-37"  # a FIDC since 11/2024: no daily quota at the CVM, as in the real data
 
 
-def fake_market(fund_growth: float = 1.01) -> MarketData:
+def fake_market(fund_growth: float = 1.01, closes: dict = B3_CLOSES, price_file: dict = PRICE_FILE) -> MarketData:
     days = business_days(date(2025, 3, 28), REFERENCE)
     cnpjs = {row["cnpj"] for row in MASTER.values() if row["cnpj"]} - {BRAVE_CNPJ}
     return MarketData(
-        stock_prices=PRICES,
+        stock_closes={ticker: {date(2025, 4, 7): start, REFERENCE: end} for ticker, (start, end) in closes.items()},
         fund_quotas={cnpj: {date(2025, 4, 7): 100.0, REFERENCE: 100.0 * fund_growth} for cnpj in cnpjs},
         cdi_daily=[(d, 0.05) for d in days if d >= date(2025, 4, 7)],
         ibovespa={date(2025, 4, 7): 100.0, REFERENCE: 106.0},
         ipca_month=[(date(2025, 3, 1), 0.56), (date(2025, 4, 1), 0.43)],
         ipca_12m=[(date(2025, 3, 1), 5.48), (date(2025, 4, 1), 5.53)],
+        price_file=price_file,
     )
 
 
@@ -79,12 +85,32 @@ def test_cdi_compounds_from_start_and_excludes_the_end_day():
     assert result["return_pct"] == pytest.approx(2.01)
 
 
-def test_stock_month_matches_the_verified_numbers(metrics):
-    # Verified by hand earlier: +3.30% and +R$ 1,925.97 from the case price file.
+def test_stock_month_comes_from_the_b3_closes(metrics):
+    # Like a fund: the month return of the closes, applied to the value in the statement.
+    hapv = next(p for p in metrics["positions"] if p["name"] == "HAPV3")
+    assert hapv["month_return_pct"] == pytest.approx(9.2233, abs=1e-4)  # 2,06 -> 2,25, not the file's +76.44%
+    assert hapv["value"] == 6143.14
+    assert hapv["month_pnl"] == pytest.approx(6143.14 - 6143.14 / (33.75 / 30.90), abs=0.01)
     stocks = metrics["month"]["stocks"]
-    assert stocks["return_pct"] == pytest.approx(3.2989, abs=1e-4)
-    assert stocks["pnl"] == pytest.approx(1925.97)
-    assert stocks["start_value"] == pytest.approx(58382.08)
+    assert stocks["return_pct"] == pytest.approx(17.3422, abs=1e-4)
+    assert stocks["value"] == pytest.approx(60311.79)
+
+
+def test_the_case_price_file_is_only_compared(metrics):
+    gaps = next(a for a in metrics["alerts"] if a["code"] == "price_file_differs")
+    assert gaps["severity"] == "review" and gaps["assets"] == ["LREN3", "MRFG3", "ARZZ3", "HAPV3"]
+    assert "HAPV3 +76,4% no arquivo (de R$ 2,25 para R$ 3,97), +9,2% na B3" in gaps["message"]
+    same = compute_metrics(STATEMENT, MASTER, fake_market(price_file={}), REFERENCE)
+    assert same["month"] == metrics["month"]
+    assert "price_file_differs" not in {a["code"] for a in same["alerts"]}
+
+
+def test_a_stock_without_closes_has_no_month_and_an_alert():
+    closes = {t: c for t, c in B3_CLOSES.items() if t != "HAPV3"}
+    metrics = compute_metrics(STATEMENT, MASTER, fake_market(closes=closes), REFERENCE)
+    hapv = next(p for p in metrics["positions"] if p["name"] == "HAPV3")
+    assert "month_pnl" not in hapv and hapv["return_note"] == "B3 close missing"
+    assert next(a for a in metrics["alerts"] if a["code"] == "stock_close_missing")["assets"] == ["HAPV3"]
 
 
 def test_fund_month_comes_from_the_quotas(metrics):
@@ -111,8 +137,9 @@ def test_data_problems_become_alerts_not_fixes(metrics):
     codes = sorted(a["code"] for a in metrics["alerts"])
     assert codes == [
         "fund_quota_missing",
-        "large_monthly_move",
+        "large_monthly_move",  # ARZZ3 +30.1% at the B3
         "matured_bond",
+        "price_file_differs",
         "stale_statement_quote",
         "ticker_changed",
     ]

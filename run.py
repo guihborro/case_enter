@@ -76,15 +76,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return args
 
 
-def input_files(client: str, reference: date) -> tuple[Path, Path]:
-    """The client's folder and the price file of the date; stops the run if either is missing."""
+def input_files(client: str, reference: date) -> tuple[Path, Path | None]:
+    """The client's folder (the run stops without it) and the case price file of the date, if there is one.
+
+    The price file is only compared with the B3 closes (step 2), so a date without one still runs.
+    """
     client_dir = CLIENTS_DIR / client
     if not client_dir.is_dir():
         raise SystemExit(f"Client folder not found: {client_dir} (see data/README.md)")
     price_file = MARKET_DIR / f"stock_prices_{reference}.csv"
-    if not price_file.exists():
-        raise SystemExit(f"Price file not found for {reference}: {price_file}")
-    return client_dir, price_file
+    return client_dir, price_file if price_file.exists() else None
 
 
 def run_pipeline(args: argparse.Namespace) -> None:

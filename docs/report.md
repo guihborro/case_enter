@@ -17,8 +17,8 @@ its PDF. v1's letter fails the text checks.
 - **Numbers no input supports.** A 3.5% return, 0.2 p.p. below an unnamed
     benchmark, and funds at 17.4%. The statement's "rentabilidade" is the return
     since purchase, not the month's.
-- **Wrong facts.** HAPV3 and ARZZ3 "fell significantly", but in the month they
-    rose 76.44% and 0.05%; the stock that fell was MRFG3 (−16.38%). It praises a
+- **Wrong facts.** HAPV3 and ARZZ3 "fell significantly", but both rose in the
+    month, in the case's price file and at the B3 (+9.22% and +30.06%). It praises a
     CDB that matured eight months earlier. Its macro view is from another period
     (Selic "stabilizing at 9%", the real at 4.70); the XP report provided
     (06/02/2025) expects a Selic of 15.50% and IPCA of 6.1% in 2025.
@@ -69,8 +69,10 @@ an issue above, and each choice of model was measured.
     account or statement. A matured bond and data anomalies go to the advisor,
     not to the client.
 - **Anomalies become alerts, never silent fixes.** The statement's prices are
-    from April 2024, and the price file mixes years for HAPV3, which explains
-    46% of the month's gain. The advisor is asked to confirm before sending.
+    from April 2024, and the case price file matches no month: for HAPV3 it
+    mixes a 2025 and a 2024 close (+76.4% in a month; +9.2% at the B3). So a
+    stock's month comes from the B3 close, as a fund's from the CVM quota; the
+    file stays as it came, and the advisor confirms each gap before sending.
 - **Reading letters teaches the checks.** A letter said a higher Selic helps
     Riza, then suggested reducing it (over the private-credit cap). A check now
     rejects a scenario that praises what the plan reduces.
@@ -96,16 +98,16 @@ an issue above, and each choice of model was measured.
 
 **Result for Albert.**
 
-- **The month:** +3.02% on the assets with public data, against the CDI's
-    1.00%; stocks +3.30% against the Ibovespa's +6.22%. HAPV3 brought 45.6% of
-    the gain and MRFG3 lost R$ 3,023, shown in a chart of every asset.
+- **The month:** +6.88% on the assets with public data, against the CDI's
+    1.00%; stocks +17.34% against the Ibovespa's +6.22%, rebounding from the
+    tariff fall of early April. LREN3 brought 34% of the gain; no asset lost.
 - **The plan:** reduce Riza and Brave by R$ 11,000 each, and invest R$ 77,300
     (CDB 40%, Tesouro IPCA+ 2029 at IPCA + 7.47% 30%, Ibiuna 30%). Idle cash
     goes from 19.3% to 5.0%, the top of its band, and every other class ends
     inside its band. The two stocks outside the profile (MRFG3, HAPV3) become
     "let's talk", never "sell".
 - **Cost:** about US$ 0.07 per letter with the judge, plus US$ 0.03 a month
-    for the research view, shared by all clients. 189 automated tests.
+    for the research view, shared by all clients. 191 automated tests.
 
 ## 3. Rollout and impact
 

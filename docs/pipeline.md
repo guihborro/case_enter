@@ -62,21 +62,45 @@ statement (list price, retries included), once per client per month.
 ## Step 2: month calculation
 
 Code only, writing `metrics.json`: `src/metrics/window.py` (the month window),
-`src/metrics/market_data.py` (prices, quotas, CDI, IPCA, Ibovespa) and
+`src/metrics/market_data.py` (stock closes, quotas, CDI, IPCA, Ibovespa) and
 `src/metrics/month.py` (the calculation). Public data is downloaded once and
 cached in `data/external/` (`src/market/public_data.py`).
 
 - **Window:** 07/04/2025 to 07/05/2025, one month back from the reference date
-  (assumption: the price file does not say when its "last month price" is from).
-- **Month return:** stocks from the case price file, as the case asks; funds from
-  the daily quota the CVM publishes for each fund (the statement has no monthly
-  figure for funds). Funds are found by CNPJ in `config/asset_master.csv`, written
+  (assumption: the case does not say which month the letter covers).
+- **Month return:** the return of a public price over the window, applied to the
+  value in the statement. Stocks: the B3 daily close (Yahoo Finance, the
+  `yahoo_symbol` of `config/asset_master.csv`) on the first and last day. Funds:
+  the daily quota the CVM publishes for each fund on the same days (the
+  statement has no monthly figure for funds). Funds are found by CNPJ in `config/asset_master.csv`, written
   once and reviewed (see `config/README.md`). A fund without a confirmed CNPJ
   gets no return and an alert: a guessed CNPJ would put a wrong number in the letter.
   A second search (16/12/2026) found Trend Investback (registered as TREND INB).
   Brave I's CNPJ became a FIDC in 11/2024, and a FIDC publishes no daily quota,
   so its alert tells the advisor to ask the manager (`advisor_note` in the
   asset master).
+- **The case price file is only compared** (decided on 17/12/2026; before, the
+  stocks' month came from it). The case calls it "an unfinished Excel", and it
+  matches no month: its "current price" is the statement's price (the closes of
+  05/04/2024), and its "last month price" matches no close from February to
+  April 2024 (MRFG3 at 12,27 never traded there). For HAPV3 it is 2,25, the
+  real close of 07/05/2025, the letter's date, in the wrong column: the file
+  goes from a 2025 price to a 2024 price and shows +76.44% in a month. Against
+  the B3 closes of the window:
+
+  | Stock | Case price file | B3, 07/04 → 07/05/2025 |
+  |---|---|---|
+  | LREN3 | +8.94% (15,55 → 16,94) | +18.56% (12,12 → 14,37) |
+  | MRFG3 | −16.38% (12,27 → 10,26) | +10.89% (18,55 → 20,57) |
+  | ARZZ3 | +0.05% (56,55 → 56,58) | +30.06% (24,22 → 31,50) |
+  | HAPV3 | +76.44% (2,25 → 3,97) | +9.22% (2,06 → 2,25) |
+
+  So every stock follows the same rule as the funds, and the window is the same
+  for every number. The file stays in `data/` as it came; the alert
+  `price_file_differs` lists each stock where it differs from the B3 by more
+  than 1 point, and the advisor confirms it. Yahoo adjusts past closes for later
+  splits (HAPV3 grouped 15:1 on 06/06/2025, so it shows 30,90 → 33,75): the
+  month's return does not change. A date without a price file still runs.
 - **Where the result came from:** each asset's gain or loss in reais, and its
   share of the month's gain (`contribution_pct`). It feeds the letter's chart
   of every asset and the sentence on the largest contributors.
@@ -89,13 +113,18 @@ cached in `data/external/` (`src/market/public_data.py`).
   private credit share, and what the idle cash missed at 100% of the CDI.
 - **Alerts for the advisor:** anything odd is flagged, never silently fixed:
   a matured bond still in the statement, statement quotes older than the month,
-  a stock moving 30% or more in a month, a price that differs between statement
-  and price file, a fund without CNPJ or quota, a ticker that changed.
+  a stock moving 30% or more in a month, a stock without a B3 close, the case
+  price file against the B3, a fund without CNPJ or quota, a ticker that changed.
 
 Albert, 07/04 to 07/05/2025: assets with data (63.8% of the invested amount)
-+3.02%, against CDI +1.00% and Ibovespa +6.22%; stocks +3.30% (R$ 1,925.97);
-HAPV3 brought 45.6% of the gain (R$ 2,660.84) and MRFG3 took R$ 3,023.04;
-idle cash is 19.3% of equity and missed about R$ 749; 5 alerts.
++6.88% (R$ 12,821.30), against CDI +1.00% and Ibovespa +6.22%; stocks +17.34%
+(R$ 8,913.57); LREN3 brought 34.0% of the gain (R$ 4,354.70), HAPV3 4.0%
+(R$ 518.75); no asset lost; idle cash is 19.3% of equity and missed about
+R$ 749; 6 alerts (ARZZ3 +30.1% at the B3, the price file gap, Brave I without
+quota, the matured CDB, stale fund quotas, and ARZZ3 now AZZA3). The window
+starts after the Ibovespa fell 4.3% in three sessions on the US tariff news
+(131,190 on 02/04 → 125,588 on 07/04/2025): part of this strong month is the
+rebound.
 
 ## Step 3: research view
 
@@ -165,8 +194,9 @@ under their ceiling, from the universe. Every candidate carries a minimum and a
 maximum in BRL; purchases together are limited to 20% of equity per month (R4).
 
 Albert: R$ 55,329.68 of cash above its band can go to Tesouro Selic, Tesouro
-IPCA+ or a large bank's CDB; the matured CDB must be confirmed; MRFG3 (-16.4%,
-dividends in 3 of 5 years) and HAPV3 (7 years listed, dividends in 2 of 5
+IPCA+ or a large bank's CDB; the matured CDB must be confirmed; MRFG3
+(dividends in 3 of 5 years; with the case price file it also fell 16.4% and hit
+R5, but at the B3 it rose 10.9%) and HAPV3 (7 years listed, dividends in 2 of 5
 years) are outside R1 and go to review, with no sale suggested; Riza is above
 the private credit and single position caps, so part of it may be moved. With
 the research view, Brave I (credit grade not confirmed, and private credit
@@ -295,8 +325,9 @@ The LLM writes; code decides what may be said and checks every word.
 - **The v1 letter fails** these checks: numbers that are not in the data (3,5%,
   17,4%, Selic at 9%), "Prezado João" for a client called Albert, no legal
   notice, the matured C6 CDB, and none of the moves the profile asks for.
-- What the advisor must check before sending (the HAPV3 price, the funds without
-  CNPJ, the matured CDB, stale fund quotas) goes to `letter.json`, not to the
+- What the advisor must check before sending (the case price file against the
+  B3, a stock moving 30%, the funds without quota, the matured CDB, stale fund
+  quotas) goes to `letter.json`, not to the
   letter: each alert with an id, split into "to confirm" and "confirmed" by
   the advisor's `confirmed` list.
 
@@ -309,7 +340,7 @@ LLM never sees it (it would only cost tokens). The advisor sheet lists them all.
 |---|---|---|
 | Equity, invested, idle cash | The account statement, read by the LLM and checked by code (sums, and every value written in the statement) | Statement date |
 | Cash, class and private credit shares | Code on the statement; classes and credit funds from `config/asset_master.csv` | Statement date |
-| A stock's month return | The case's price file: last month's and current price | 07/04 → 07/05/2025 (hypothesis: the file gives no date) |
+| A stock's month return | B3 daily close (Yahoo Finance), applied to the statement value; the case price file is only compared (step 2) | 07/04 → 07/05/2025 (hypothesis: the case gives no month) |
 | A fund's month return | CVM daily quota of the fund's CNPJ | 07/04 → 07/05/2025 |
 | Each asset's gain or loss, the largest one's share | Code: value at the start of the month × the month return | Same as the return |
 | CDI, and what idle cash missed | Banco Central, SGS series 12; code multiplies the cash by it | Same window |
@@ -322,8 +353,8 @@ LLM never sees it (it would only cost tokens). The advisor sheet lists them all.
 | Report date and quotes | The XP Macro Mensal report; quotes checked word for word (step 3) | 06/02/2025 |
 
 A fact's own line is more precise, e.g. "CVM, cota diária do fundo (CNPJ
-43.917.493/0001-31), 07/04/2025 a 07/05/2025", or, for HAPV3, "Arquivo de
-preços de ações do case: R$ 2,25 no mês anterior, R$ 3,97 agora".
+43.917.493/0001-31), 07/04/2025 a 07/05/2025", or, for HAPV3, "B3, fechamento
+diário da ação (Yahoo Finance), 07/04/2025 a 07/05/2025".
 
 Measured with `scripts/eval_letter.py` (5 runs each, 14/12/2026; there is no
 golden letter, so the letters were also read):

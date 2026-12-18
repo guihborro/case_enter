@@ -6,11 +6,13 @@ What the month looked like, for the letter's first part ("how the portfolio did"
   - allocation by asset class, concentration, idle cash and what it missed;
   - data alerts for the advisor: anything odd is flagged, never silently fixed.
 
-Sources of the month return:
-  - stocks: the case price file (current and last month price), as the case asks;
-  - funds: the daily quota published by the CVM, on the first and last day of
-    the window (the statement has no monthly figure for funds);
+Sources of the month return, applied to the value in the statement:
+  - stocks: the B3 daily close (via Yahoo Finance) on the first and last day of the window;
+  - funds: the daily quota published by the CVM, on the same two days
+    (the statement has no monthly figure for funds);
   - bonds: no public daily price, so no monthly return.
+The case price file is only compared: the case calls it unfinished, and none of
+its rows matches the window (HAPV3 even mixes two years). The advisor sees the gap.
 
 Units: money in BRL; every *_pct field in percentage points (3.30 means 3.30%).
 """
@@ -26,7 +28,7 @@ from src.metrics.market_data import MAX_QUOTE_GAP_DAYS, MarketData, load_market_
 from src.metrics.window import Window, month_window
 
 LARGE_MOVE_PCT = 30.0  # a stock moving this much in a month is checked before the letter goes out
-PRICE_MISMATCH_PCT = 0.5  # statement price vs price file
+PRICE_FILE_GAP_PP = 1.0  # case price file vs B3 close: a larger gap in the month return is shown to the advisor
 IPCA_PUBLIC_FROM_DAY = 15  # IPCA of month M is treated as public from this day of month M+1
 KIND = {"stocks": "stock", "funds": "fund", "fixed_income": "bond"}
 
@@ -122,40 +124,31 @@ def latest_published_ipca(
 # ---------- positions ----------
 
 
-def _stock(p: Stock, master_row: dict | None, market: MarketData, alerts: list) -> dict:
-    """Month of a stock from the case price file, with alerts for odd prices and ticker changes."""
-    prices = market.stock_prices.get(p.ticker)
-    if prices is None:
+def _stock(p: Stock, master_row: dict | None, market: MarketData, window: Window, alerts: list) -> dict:
+    """Month of a stock from its B3 daily close at both window edges, applied to the statement value like a fund."""
+    closes = market.stock_closes.get(p.ticker, {})
+    start, end = _on_or_before(closes, window.start), _on_or_before(closes, window.end)
+    if start is None or end is None:
         alerts.append(
             _alert(
-                "stock_not_in_price_file",
+                "stock_close_missing",
                 "review",
                 [p.ticker],
-                f"{p.ticker} não está no arquivo de preços: variação do mês não calculada.",
+                f"{p.ticker}: fechamento da B3 não encontrado no início ou no fim do mês "
+                "(confira yahoo_symbol em config/asset_master.csv). Rendimento do mês não calculado.",
             )
         )
-        return {"return_source": None, "return_note": "not in the price file"}
+        return {"return_source": None, "return_note": "B3 close missing"}
 
-    current, last_month = prices
-    if abs(p.last_price / current - 1) * 100 > PRICE_MISMATCH_PCT:
-        alerts.append(
-            _alert(
-                "price_file_mismatch",
-                "review",
-                [p.ticker],
-                f"{p.ticker}: preço no extrato {br.brl(p.last_price)} e no arquivo de preços "
-                f"{br.brl(current)}. Confirmar qual vale.",
-            )
-        )
-    month_return = current / last_month - 1
+    month_return = end[1] / start[1] - 1
     if abs(month_return) * 100 >= LARGE_MOVE_PCT:
         alerts.append(
             _alert(
                 "large_monthly_move",
                 "review",
                 [p.ticker],
-                f"{p.ticker} {br.pct(_pp(month_return), 1, signed=True)} no mês pelo arquivo de "
-                f"preços (de {br.brl(last_month)} para {br.brl(current)}). Confirmar o preço antes de enviar.",
+                f"{p.ticker} {br.pct(_pp(month_return), 1, signed=True)} no mês pelo fechamento da B3 "
+                f"({br.day(start[0])} a {br.day(end[0])}). Confirmar antes de enviar.",
             )
         )
     if master_row and master_row["current_ticker"] and master_row["current_ticker"] != p.ticker:
@@ -164,14 +157,22 @@ def _stock(p: Stock, master_row: dict | None, market: MarketData, alerts: list) 
                 "ticker_changed", "info", [p.ticker], f"{p.ticker} hoje negocia como {master_row['current_ticker']}."
             )
         )
-    start, end = p.quantity * last_month, p.quantity * current
-    return {
-        "month_start_value": _money(start),
-        "month_pnl": _money(end - start),
+    start_value = p.position_value / (1 + month_return)
+    row = {
+        "month_start_value": _money(start_value),
+        "month_pnl": _money(p.position_value - start_value),
         "month_return_pct": _pp(month_return),
-        "return_source": "case price file",
-        "prices": {"last_month": last_month, "current": current},
+        "return_source": "B3 daily close (Yahoo Finance)",
+        "closes": {
+            "start": {"date": start[0].isoformat(), "close": start[1]},
+            "end": {"date": end[0].isoformat(), "close": end[1]},
+            "note": "Yahoo adjusts past closes for later splits; the month return is the same.",
+        },
     }
+    if p.ticker in market.price_file:
+        current, last_month = market.price_file[p.ticker]
+        row["price_file"] = {"last_month": last_month, "current": current, "return_pct": _pp(current / last_month - 1)}
+    return row
 
 
 def _fund(p: Fund, master_row: dict | None, market: MarketData, window: Window, alerts: list) -> dict:
@@ -261,7 +262,7 @@ def position_metrics(s: Statement, master: dict, market: MarketData, window: Win
                 "share_of_equity_pct": _pp(p.position_value / s.total_equity),
             }
             if section == "stocks":
-                row.update(_stock(p, master_row, market, alerts))
+                row.update(_stock(p, master_row, market, window, alerts))
             elif section == "funds":
                 row.update(_fund(p, master_row, market, window, alerts))
             else:
@@ -308,6 +309,32 @@ def _stale_quotes(s: Statement, window: Window) -> list[dict]:
     ]
 
 
+def _price_file_gaps(positions: list[dict], window: Window) -> list[dict]:
+    """One alert listing the stocks whose month in the case price file differs from the B3 close."""
+    gaps = [
+        p
+        for p in positions
+        if "price_file" in p and abs(p["price_file"]["return_pct"] - p["month_return_pct"]) > PRICE_FILE_GAP_PP
+    ]
+    if not gaps:
+        return []
+    listed = "; ".join(
+        f"{p['name']} {br.pct(p['price_file']['return_pct'], 1, signed=True)} no arquivo "
+        f"(de {br.brl(p['price_file']['last_month'])} para {br.brl(p['price_file']['current'])}), "
+        f"{br.pct(p['month_return_pct'], 1, signed=True)} na B3"
+        for p in gaps
+    )
+    return [
+        _alert(
+            "price_file_differs",
+            "review",
+            [p["name"] for p in gaps],
+            f"O arquivo de preços do case dá outro mês para as ações: {listed}. A carta usa o fechamento "
+            f"da B3 de {br.day(window.start)} a {br.day(window.end)}, como a cota dos fundos.",
+        )
+    ]
+
+
 # ---------- the whole month ----------
 
 
@@ -332,6 +359,7 @@ def compute_metrics(s: Statement, master: dict, market: MarketData, reference: d
             )
         )
     positions = position_metrics(s, master, market, window, alerts)
+    alerts += _price_file_gaps(positions, window)
     alerts += _stale_quotes(s, window)
 
     cdi = cdi_return(market.cdi_daily, window)
@@ -340,7 +368,7 @@ def compute_metrics(s: Statement, master: dict, market: MarketData, reference: d
     funds = _group([r for r in positions if r["kind"] == "fund"])
     covered = _group(positions)
     if covered is None:
-        raise ValueError("No asset has a month return: check the price file and the asset master")
+        raise ValueError("No asset has a month return: check the asset master and the public data")
     covered["share_of_invested_pct"] = _pp(covered["value"] / s.total_invested)
     # Where the month's gain came from: each asset's gain over the gain of everything with data.
     # Only for a month with a gain; a share of a loss reads backwards.
@@ -369,8 +397,7 @@ def compute_metrics(s: Statement, master: dict, market: MarketData, reference: d
         "window": {
             "start": window.start.isoformat(),
             "end": window.end.isoformat(),
-            "assumption": "One month back from the reference date; the price file does not "
-            "say the date of its 'last month price'.",
+            "assumption": "One month back from the reference date: the case does not say which month.",
         },
         "totals": {"equity": s.total_equity, "invested": s.total_invested, "cash": s.cash_available},
         "month": {"stocks": stocks, "funds": funds, "all_with_data": covered},
@@ -405,13 +432,13 @@ def compute_metrics(s: Statement, master: dict, market: MarketData, reference: d
     }
 
 
-def build_metrics(portfolio_file: Path, reference: date, price_file: Path, out_dir: Path) -> Path:
+def build_metrics(portfolio_file: Path, reference: date, price_file: Path | None, out_dir: Path) -> Path:
     """Read portfolio.json, gather the market data (cached) and write out_dir/metrics.json.
 
     Args:
         portfolio_file: portfolio.json of step 1.
         reference: the letter's date.
-        price_file: the case price file for that date.
+        price_file: the case price file for that date, if there is one (only compared).
         out_dir: the client's output folder for the month.
     """
     statement = Statement.model_validate(read_json(portfolio_file)["statement"])

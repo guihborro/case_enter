@@ -25,5 +25,11 @@ Open a file by ID at `https://drive.google.com/file/d/<ID>/view`.
 - `clients/<id>/` holds what is specific to one client (statement and risk profile).
   A new client is a new folder; the pipeline takes the folder name as `--client`.
 - `research/` and `market/` are shared by every client in the same month.
+- `market/stock_prices_2025-05-07.csv` stays as it came, but the letter does not
+  use it: the case calls it unfinished, and it matches no month (its "current
+  price" is the statement's, from April 2024; for HAPV3 its "last month price"
+  is the real close of 07/05/2025, so the file shows +76.44% in a month). Step 2
+  takes each stock's month from the B3 closes and shows the advisor where the
+  file differs (docs/pipeline.md, step 2).
 - `original/` keeps the first version of the workflow (v1) and its letter, used as the "before".
 - `external/` is a cache for public data downloaded by the pipeline (BCB, CVM, B3 prices).

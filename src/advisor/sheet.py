@@ -58,8 +58,8 @@ ALERTS = {
     "fund_without_cnpj": "Fundo sem CNPJ confirmado",
     "matured_bond": "Título vencido no extrato",
     "stale_statement_quote": "Cotas do extrato desatualizadas",
-    "stock_not_in_price_file": "Ação fora do arquivo de preços",
-    "price_file_mismatch": "Preço diferente entre extrato e arquivo",
+    "stock_close_missing": "Ação sem fechamento da B3",
+    "price_file_differs": "Arquivo de preços do case diferente da B3",
     "asset_not_in_master": "Ativo sem cadastro",
     "statement_date_differs": "Data do extrato diferente da carta",
 }

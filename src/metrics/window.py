@@ -15,9 +15,8 @@ class Window:
 def month_window(reference: date) -> Window:
     """Same day one month earlier, up to the reference date.
 
-    Assumption: the case price file does not say when its "last month price" is
-    from, so we take exactly one month back. 31 March goes back to the last day
-    of February.
+    Assumption: the case does not say which month the letter covers, so we take
+    exactly one month back. 31 March goes back to the last day of February.
     """
     year, month = (reference.year, reference.month - 1) if reference.month > 1 else (reference.year - 1, 12)
     day = reference.day

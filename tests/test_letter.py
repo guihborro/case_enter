@@ -1,9 +1,10 @@
 """Step 6 (everything -> letter.json), with the LLM replaced by canned letters.
 
-Albert's data as in test_plan.py: stock prices from the case, every fund +1% in
-the month, and the plan GOOD (reduce Riza and Brave; buy Tesouro Selic, Tesouro
-IPCA+ and Ibiuna). The canned letters take their numbers from the fact sheet, so
-they follow the data; each test then breaks one rule and expects one check to fail.
+Albert's data as in test_plan.py: the B3 closes with MRFG3 falling 16.4% (so the
+rules for a loss have one to check), every fund +1% in the month, and the plan
+GOOD (reduce Riza and Brave; buy Tesouro Selic, Tesouro IPCA+ and Ibiuna). The
+canned letters take their numbers from the fact sheet, so they follow the data;
+each test then breaks one rule and expects one check to fail.
 """
 
 import json
@@ -29,12 +30,12 @@ from src.llm import rivet
 from src.metrics.month import compute_metrics
 from src.recommend import plan as plan_step
 from tests.test_candidates import FULL_MASTER, MACRO, PROFILE, ROOT, UNIVERSE
-from tests.test_month import MASTER, REFERENCE, STATEMENT, fake_market
+from tests.test_month import FALL_MONTH, MASTER, REFERENCE, STATEMENT, fake_market
 from tests.test_plan import CANDIDATES
 from tests.test_plan import GOOD as GOOD_PLAN
 
 CONFIG = load_letter_config()
-METRICS = compute_metrics(STATEMENT, MASTER, fake_market(), REFERENCE)
+METRICS = compute_metrics(STATEMENT, MASTER, fake_market(closes=FALL_MONTH), REFERENCE)
 PORTFOLIO = {"statement": STATEMENT.model_dump()}
 
 
@@ -147,7 +148,7 @@ def test_every_fact_says_where_it_comes_from_and_the_llm_does_not_see_it():
     assert all(f.source for f in CTX.facts), [f.key for f in CTX.facts if not f.source]
     sources = {f.key: f.source for f in CTX.facts}
     assert "CNPJ 43.917.493/0001-31" in sources["return_Riza Lotus Plus Advisory FIC FIRF REF DI CP"]
-    assert sources["return_HAPV3"] == "Arquivo de preços de ações do case: R$ 2,25 no mês anterior, R$ 3,97 agora"
+    assert sources["return_HAPV3"] == "B3, fechamento diário da ação (Yahoo Finance), 07/04/2025 a 07/05/2025"
     assert "07/04/2025 a 07/05/2025" in sources["cdi"]
     the_brief = json.dumps(brief(CTX, METRICS, CANDIDATES, PLAN, MACRO, PROFILE), ensure_ascii=False)
     assert "SGS" not in the_brief and "CNPJ" not in the_brief

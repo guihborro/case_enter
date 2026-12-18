@@ -80,19 +80,20 @@ python run.py --client albert --date 2025-05-07
 ```
 Client: albert | reference date: 2025-05-07 | output: output\albert\2025-05
   [done] statement   -> portfolio.json
-  [done] metrics     -> metrics.json (5 alerts for the advisor)
-    - [review] HAPV3 +76,4% no mês pelo arquivo de preços (de R$ 2,25 para R$ 3,97). Confirmar o preço antes de enviar.
+  [done] metrics     -> metrics.json (6 alerts for the advisor)
+    - [review] ARZZ3 +30,1% no mês pelo fechamento da B3 (07/04/2025 a 07/05/2025). Confirmar antes de enviar.
+    - [review] O arquivo de preços do case dá outro mês para as ações: LREN3 +8,9% no arquivo ... HAPV3 +76,4% ...
     ...
   [done] macro_view  -> output\_monthly\2025-05\macro_view.json (report of 2025-02-06, 90 days before the letter)
     - selic rising, inflation above_target, activity slowing, brl weakening, commodity_prices falling, fiscal_risk rising
   [done] candidates  -> candidates.json (profile Moderado: 14 candidates, 3 items to review)
   [done] recommend   -> recommendations.json (5 moves: purchases R$ 77.300,00, reductions R$ 22.000,00)
-  [done] letter      -> letter.json (23 checks passed, 691 words; text in letter.txt)
+  [done] letter      -> letter.json (23 checks passed, 698 words; text in letter.txt)
     - confirm before sending [matured_bond]: CDB BANCO C6 CONSIGNADO S.A. - SET/2024 venceu em 05/09/2024 ...
   [done] render      -> letter.pdf (2 pages, 3 checks passed; the page itself in letter.html)
   [done] email       -> email.eml (PDF attached; the advisor adds the client's address and sends)
   [done] judge       -> judge.json (lowest 3, average 4.5: clarity 3, tone 5, no_pressure 5, explains_why 5)
-    - read: Clareza para quem não é do mercado: O termo 'CDI' aparece sem explicação, ...
+    - read: Clareza para quem não é do mercado: O termo 'multimercados' pode não ser claro ...
   [done] advisor     -> revisao.html (open it to confirm, decide and send)
 ```
 
@@ -107,7 +108,7 @@ When the LLM answers are already cached, a run takes seconds and costs nothing.
 | `python scripts/build_report.py` | Print the short report (`docs/report.md`) to `docs/report.pdf`, failing past 2 pages |
 | `python scripts/eval_letter.py --models gpt-4.1 gpt-4.1-mini --runs 5` | Measure one LLM step across models (also `eval_extraction`, `eval_macro_view`, `eval_recommend`) |
 | `python scripts/eval_judge.py --models gpt-4.1 --runs 2` | Check that the judge scores low the letters spoiled on purpose |
-| `pytest` | Run the 189 tests (no network, no LLM) |
+| `pytest` | Run the 191 tests (no network, no LLM) |
 | `ruff check .` and `ruff format --check .` | Lint and check the formatting |
 
 ### What a run writes
@@ -142,7 +143,7 @@ The research view is the same for every client in a month. It goes to
 ```mermaid
 flowchart LR
     statement[/"Account statement"/] --> s1
-    prices[/"Price file"/] --> s2
+    prices[/"Case price file (compared only)"/] -.-> s2
     public[/"Banco Central · CVM · Yahoo · Tesouro Direto"/] --> s2
     report[/"XP macro report"/] --> s3
     profile[/"Risk profile rules"/] --> s4
@@ -333,7 +334,7 @@ case_enter/
 │   ├── judge/              Step 8: judge_schema.py · judge_checks.py · judge.py
 │   └── advisor/            Step 9: sheet.py (revisao.html) · templates/ (page, style, the one script)
 ├── scripts/                eval_*.py: measure each LLM step (and the judge) · build_report.py · rivet_demo.py
-├── tests/                  189 tests; fixtures/ holds the hand-made golden files
+├── tests/                  191 tests; fixtures/ holds the hand-made golden files
 ├── docs/
 │   ├── pipeline.md          Each step in detail, with its measurements
 │   └── report.md            The case's short report (report.css, report.pdf)
@@ -426,7 +427,7 @@ details, and what reading the answers taught the checks, are in
 ## Tests and code quality
 
 ```powershell
-pytest                    # 189 tests, a few seconds
+pytest                    # 191 tests, a few seconds
 ruff check .              # lint: errors, likely bugs, imports, docstrings
 ruff format --check .     # formatting
 ```
@@ -463,10 +464,14 @@ Lint and test settings are in `pyproject.toml`.
 - **The repository is private.** It versions the case files in `data/`, and
   the XP report forbids redistribution. It must never become public with
   them. See [data/README.md](data/README.md).
-- **The case data are the truth of the letter.** Anomalies become alerts for
-  the advisor and are never fixed silently. The checks found that the
-  statement's prices are really from April 2024, and that the price file mixes
-  years for HAPV3.
+- **The case data are the truth of the letter, with one exception.** Anomalies
+  become alerts for the advisor and are never fixed silently. The checks found
+  that the statement's prices are really from April 2024 (the letter keeps its
+  values) and that the case price file matches no date: the case calls it
+  unfinished, and for HAPV3 it mixes a 2025 and a 2024 close (+76.4% in a
+  month; the real month was +9.2%). So a stock's month return comes from the
+  B3 closes, like a fund's from the CVM quota; the file is kept as it came, and
+  the advisor sees the gap for each stock.
 - **Public data** (Banco Central, CVM, Yahoo Finance, Tesouro Direto rates) is downloaded once and
   cached in `data/external/`, which is not versioned.
 
