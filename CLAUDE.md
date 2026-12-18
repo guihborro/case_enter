@@ -166,6 +166,15 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
 - Relatório macro (06/02/2025): PIB 2,0% (2025); IPCA 6,1%; Selic terminal 15,50%;
   câmbio 6,20; Fed sem cortes. Dívida bruta tem dois valores no próprio relatório
   (tabela 80,3/83,9; texto 79,9/83,6). Visão baixista para preço de commodities.
+- Projeto v1 (conferido no arquivo em 18/12/2026): 4 chamadas gpt-4o-mini, temperatura 0,5,
+  limite de 1.024 tokens; caminhos fixos de outro computador; "Prezado João" no prompt.
+  Os 3 resumos entram trocados no prompt final: o do perfil vai em `macro_outlook`, o da
+  carteira em `risk_profile`, o do cenário em `portfolio_results`.
+- Brave 90 no informe mensal de FIDC da CVM (subclasse sênior, a única com cotas):
+  rendimento do mês 1,08% (mar/2025), 1,19% (abr), 1,29% (mai); CDI 0,96%, 1,06%, 1,14%.
+  Cota publicada com 2 casas (1,76; 1,78; 1,80): só o rendimento informado serve. Prazo de
+  entrega: 15 dias após o mês, então em 07/05/2025 o de abril podia não estar publicado.
+  Não usado na carta (ver `notes/brave_fidc.md`, fora do git).
 
 ## Status do essencial
 (Numeração das entregas do plano; os passos do pipeline são os de "Arquitetura".)
@@ -246,3 +255,6 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
    O plano foi gerado de novo (CDB 40%, IPCA+ 30%, Ibiuna 30%; ainda R$ 77.300) e a carta
    também: 23 conferências, 2 páginas; juiz: clareza 3 ("multimercados" sem explicação).
    Folha: 5 pontos a confirmar (+ arquivo de preços × B3, + ARZZ3 +30,1%). 191 testes.
+13. Registro e conferências (18/12/2026): `CHANGELOG.md` com todo o histórico; teste que trava
+   os 5 grafos em gpt-4.1, temperatura 0, sem troca na execução (`tests/test_rivet.py`); a
+   troca dos 3 resumos na v1 entrou no relatório (ainda 2 páginas). Carta do Albert igual. 193 testes.

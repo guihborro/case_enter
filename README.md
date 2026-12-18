@@ -108,7 +108,7 @@ When the LLM answers are already cached, a run takes seconds and costs nothing.
 | `python scripts/build_report.py` | Print the short report (`docs/report.md`) to `docs/report.pdf`, failing past 2 pages |
 | `python scripts/eval_letter.py --models gpt-4.1 gpt-4.1-mini --runs 5` | Measure one LLM step across models (also `eval_extraction`, `eval_macro_view`, `eval_recommend`) |
 | `python scripts/eval_judge.py --models gpt-4.1 --runs 2` | Check that the judge scores low the letters spoiled on purpose |
-| `pytest` | Run the 191 tests (no network, no LLM) |
+| `pytest` | Run the 193 tests (no network, no LLM) |
 | `ruff check .` and `ruff format --check .` | Lint and check the formatting |
 
 ### What a run writes
@@ -334,7 +334,7 @@ case_enter/
 │   ├── judge/              Step 8: judge_schema.py · judge_checks.py · judge.py
 │   └── advisor/            Step 9: sheet.py (revisao.html) · templates/ (page, style, the one script)
 ├── scripts/                eval_*.py: measure each LLM step (and the judge) · build_report.py · rivet_demo.py
-├── tests/                  191 tests; fixtures/ holds the hand-made golden files
+├── tests/                  193 tests; fixtures/ holds the hand-made golden files
 ├── CHANGELOG.md            Every change, newest first: what, why, who decided, how it was checked
 ├── docs/
 │   ├── pipeline.md          Each step in detail, with its measurements
@@ -394,7 +394,7 @@ by `run.py`, and each step receives only its part as plain values (ids, names, a
 | Setting | Where | Notes |
 |---|---|---|
 | OpenAI API key | `.env` → `OPENAI_API_KEY` | Never in code, in the Rivet project or in git |
-| Model, prompt, temperature | Each graph in `rivet/monthly_letter.rivet-project` | gpt-4.1, temperature 0, chosen by measurement |
+| Model, prompt, temperature | Each graph in `rivet/monthly_letter.rivet-project` | gpt-4.1, temperature 0, chosen by measurement; `tests/test_rivet.py` fails if a graph's model or temperature changes or can be set at run time |
 | Risk profile | `config/profiles/<profile>.yaml` | Assumptions are marked in the file |
 | What may be bought | `config/universe.csv` | |
 | Research theme → segment | `config/research_mapping.yaml` | The XP report is macro only: this translation is ours, and reviewable |
@@ -428,7 +428,7 @@ details, and what reading the answers taught the checks, are in
 ## Tests and code quality
 
 ```powershell
-pytest                    # 191 tests, a few seconds
+pytest                    # 193 tests, a few seconds
 ruff check .              # lint: errors, likely bugs, imports, docstrings
 ruff format --check .     # formatting
 ```

@@ -34,10 +34,12 @@ its PDF. v1's letter fails the text checks.
 - **Returns the inputs do not contain.** The prompt asks for monthly and
     benchmark returns that are in no input, and its sample output ("1.2% in May,
     +0.4 p.p.") shows how to make them up.
-- **Summaries of summaries.** The letter is written from three summaries, so a
-    wrong number cannot be traced back to its source.
+- **Summaries of summaries, crossed.** The letter is written from three
+    summaries, so a wrong number cannot be traced to its source, and each one
+    fills the wrong slot of the final prompt (the profile is read as the macro
+    outlook, and so on). The letter still reads well: nothing would notice.
 - **No safeguards.** No structured output, no check, no recommendation logic;
-    temperature 0.5 gives a different letter on every run.
+    four gpt-4o-mini calls at temperature 0.5 give a different letter on every run.
 - **Not portable.** Inputs are read from absolute paths on another computer, and
     the output is plain text: any layout was done outside the workflow.
 
@@ -91,7 +93,7 @@ an issue above, and each choice of model was measured.
     below its band keeps a purchase. Every check runs again; free text never
     reaches the plan.
 - **Hybrid by design.** Prompts live in Rivet graphs (versioned, English,
-    temperature 0, JSON schema); Python handles data, rules, checks and the PDF.
+    temperature 0, JSON schema, locked by a test); Python does the rest.
     Answers are cached by inputs and graph: a rerun costs nothing, and as the
     model varies even at temperature 0 (40/40/20 in one run, 50/30/20 in
     another), the advisor gets one checked letter.
@@ -107,7 +109,7 @@ an issue above, and each choice of model was measured.
     inside its band. The two stocks outside the profile (MRFG3, HAPV3) become
     "let's talk", never "sell".
 - **Cost:** about US$ 0.07 per letter with the judge, plus US$ 0.03 a month
-    for the research view, shared by all clients. 191 automated tests.
+    for the research view, shared by all clients. 193 automated tests.
 
 ## 3. Rollout and impact
 

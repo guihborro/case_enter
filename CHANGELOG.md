@@ -9,9 +9,36 @@ entry says "this commit"; the next commit replaces that with its hash. Times are
 Brasília time. Decisions marked *Guilherme* were his call; the rest followed
 rules already agreed (`CLAUDE.md`, "Decisões").
 
+## 2026-12-18
+
+### this commit · A test locks the model; v1's crossed summaries go in the report
+
+- **What:** `tests/test_rivet.py` fails if any of the 5 graphs stops being
+  exactly gpt-4.1 at temperature 0, gets a model override, or lets a run set the
+  model or temperature (`useModelInput`, `useTemperatureInput`), or if a graph
+  is added or removed. A second test shows the eval scripts' model swap touches
+  only a copy, and that the check sees it. The short report now says that v1's
+  three summaries fill the wrong slots of its final prompt (profile → macro
+  outlook, portfolio → risk profile, macro → portfolio results) and that v1
+  makes four gpt-4o-mini calls at temperature 0.5. To keep the report at two
+  pages, two other bullets were shortened.
+- **Why:** both ideas came from reading other candidates' public repositories
+  (ideas only, no code). The lock proves in code what we checked by hand on
+  17/12; the crossed slots are a fact about v1 that nobody had shown in our report.
+- **Decided by:** *Guilherme* ("pode rodar o 1 e 2").
+- **Checked:** the v1 wiring read node by node from
+  `data/original/v1_enter_challenge.rivet-project`; the lock test catches a copy
+  with temperature 0.5 and `useModelInput: true`; 193 tests; ruff; report rebuilt,
+  2 pages.
+- **Albert:** letter unchanged (no step reran).
+- **Not done:** Brave's return from the CVM monthly FIDC report was analyzed
+  (March 1.08%, April 1.19%, May 2025 1.29%; the April report was due up to 15
+  days after the month, so it may not have existed on 07/05/2025). Waiting for
+  Guilherme's decision; recorded in `CLAUDE.md`.
+
 ## 2026-12-17
 
-### 23:51 · this commit · A change log for everything
+### 23:51 · 49edbf2 · A change log for everything
 
 - **What:** this file, rebuilt from the whole git history; a working rule in
   `CLAUDE.md`: every change gets an entry here, a commit and a push.
