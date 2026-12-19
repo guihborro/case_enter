@@ -337,4 +337,8 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
    os 4 critérios nas duas. Plano igual. 229 testes; relatório em 2 páginas.
    Achado do gpt-5.4-mini: a carta da Beatriz cita literalmente uma frase cheia de jargão
    ("Selic terminal", "p.p.", "política monetária"); a citação tem de ser literal e as palavras
-   dela não passam pela conferência do glossário. Próximo: escolher citações sem jargão.
+   dela não passam pela conferência do glossário.
+   Limite aceito (19/12/2026, decisão do Guilherme: "deixa assim"): o case não exige nem proíbe
+   citação; só pede, no contexto, tendências de mercado "in lay terms". A v1 não citava, mas
+   deixava todo termo sem explicação (benchmark, PIB, volatilidade...). A frase antes da
+   citação já diz o mesmo em palavras simples. Documentado em `docs/pipeline.md` (passo 6).

@@ -474,7 +474,11 @@ Two choices came from measuring. Words inside a quote are the report's and are
 not checked: asked to explain a term found in a quote, gpt-4.1 wrote the
 explanation inside the quote in 4 of 5 letters, and a changed quote fails its
 own check. The cost is known: a quote full of market terms still reaches the
-client (a gpt-5.4-mini judge flagged one, step 8). And an explanation may be
+client (a gpt-5.4-mini judge flagged one, step 8: "Selic terminal", "p.p.",
+"política monetária", in both letters). It is an accepted limit (Guilherme,
+19/12/2026): the case asks for no quotes and says nothing against them, the v1
+letter left every term unexplained, and the sentence before the quote already
+says the same in plain words. And an explanation may be
 written again later: a check for "once only" failed 8 of 10 first tries, and
 gpt-4.1 kept explaining CDB and Tesouro IPCA+ again in the suggestions even
 after the correction; a repeated explanation costs words, not clarity. The

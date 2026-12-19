@@ -11,9 +11,27 @@ rules already agreed (`CLAUDE.md`, "Decisões").
 
 ## 2026-12-19
 
-### this commit · Plain words checked in code (a glossary), and a judge that says pass or fail, measured on labeled letters
+### this commit · A quote full of market terms stays: an accepted limit
 
-Built on 18/12 (from 19:40) and 19/12 (to 00:30).
+- **What:** documentation only (`docs/pipeline.md`, step 6; `CLAUDE.md`). The
+  quote both letters take from the XP report ("Selic terminal", "p.p.",
+  "política monetária"), which the gpt-5.4-mini judge flagged, stays as it is.
+  The last entry's time is fixed ("to 00:30" was "to 00:05").
+- **Why, and who decided:** *Guilherme* ("deixa assim"), after asking what the
+  case says and how v1 was. The case asks for no quotes and says nothing
+  against them; only its context asks advisors to explain market trends "in lay
+  terms". The v1 letter quoted nothing but left every term unexplained
+  (benchmark, PIB, volatilidade, Federal Reserve...). The sentence before the
+  quote already says the same in plain words, and changing the quote would
+  break its own check (it must stay literal). Claude had proposed a check to
+  quote only sentences without market terms (about US$ 0.30 to measure): not
+  done.
+- **Albert:** letter unchanged.
+- **Checked:** no code changed; tests not rerun.
+
+### 00:05 · c376ad8 · Plain words checked in code (a glossary), and a judge that says pass or fail, measured on labeled letters
+
+Built on 18/12 (from 19:40) and 19/12 (to 00:05).
 
 - **What, part 1: a glossary the letter must follow** (step 6).
   - `config/letter.yaml` → `glossary`: 14 market terms (Tesouro IPCA+, Tesouro
