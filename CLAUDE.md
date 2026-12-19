@@ -102,6 +102,11 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
 - O IPCA publicado é de outro mês: nunca na mesma frase que um rendimento do mês.
 - A carta sugere, nunca manda: conferência reprova imperativo ("compre"), obrigação
   ("você deve vender"), 1ª pessoa que executa ("vamos aplicar") e urgência.
+- Promessa de retorno em qualquer palavra (19/12/2026, decisão do Guilherme: "Sim, amplie"):
+  sem risco ou sem perda, certeza, retorno certo/seguro/garantido, retorno que "vai subir" dito
+  como fato, garantia que não seja a do FGC. Passam: "deve subir", previsão de mercado ("a Selic
+  vai subir"), "mais segura", "para garantir que..." e o aviso legal. Antes era lista de frases e
+  "Os retornos são garantidos." passava.
 - A carta nunca cita gráfico: o gráfico pode sair para caber em 2 páginas.
 - O mês nomeia a maior perda e o tamanho dela (R$ ou %): o juiz não pegava perda escondida
   nem amenizada ("um leve recuo"), então virou conferência de código.
@@ -342,3 +347,8 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
    citação; só pede, no contexto, tendências de mercado "in lay terms". A v1 não citava, mas
    deixava todo termo sem explicação (benchmark, PIB, volatilidade...). A frase antes da
    citação já diz o mesmo em palavras simples. Documentado em `docs/pipeline.md` (passo 6).
+18. Conferência de promessa ampliada (19/12/2026, ver Decisões). Achado ao preparar o kit de
+   estudo (`notes/estudo/`): "Os retornos são garantidos." e a promessa da medição do juiz
+   passavam nas 28 conferências. Agora 5 jeitos de prometer, frase por frase. Medido nas 182
+   cartas guardadas: nenhuma marcada (o 1º rascunho marcava 30 por "para garantir que as ações
+   estejam alinhadas"). Albert e Beatriz iguais, ainda 28 conferências. 247 testes.

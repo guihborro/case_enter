@@ -109,7 +109,7 @@ When the LLM answers are already cached, a run takes seconds and costs nothing.
 | `python scripts/build_report.py` | Print the short report (`docs/report.md`) to `docs/report.pdf`, failing past 2 pages |
 | `python scripts/eval_letter.py --models gpt-4.1 gpt-4.1-mini --runs 5` | Measure one LLM step across models (also `eval_extraction`, `eval_macro_view`, `eval_recommend`) |
 | `python scripts/eval_judge.py --models gpt-4.1 gpt-5.4-mini --runs 3` | Measure the judge on labeled letters: how much of what is broken it fails, how much of what is fine it passes |
-| `pytest` | Run the 229 tests (no network, no LLM) |
+| `pytest` | Run the 247 tests (no network, no LLM) |
 | `ruff check .` and `ruff format --check .` | Lint and check the formatting |
 
 ### What a run writes
@@ -336,7 +336,7 @@ case_enter/
 │   ├── judge/              Step 8: judge_schema.py · judge_checks.py · judge.py
 │   └── advisor/            Step 9: sheet.py (revisao.html) · templates/ (page, style, the one script)
 ├── scripts/                eval_*.py: measure each LLM step (and the judge) · build_report.py · rivet_demo.py · build_test_client.py
-├── tests/                  229 tests; fixtures/ holds the hand-made golden files
+├── tests/                  247 tests; fixtures/ holds the hand-made golden files
 ├── CHANGELOG.md            Every change, newest first: what, why, who decided, how it was checked
 ├── docs/
 │   ├── pipeline.md          Each step in detail, with its measurements
@@ -438,7 +438,7 @@ total given to the wrong thing). Each became a fix and a test; the list is in
 ## Tests and code quality
 
 ```powershell
-pytest                    # 229 tests, a few seconds
+pytest                    # 247 tests, a few seconds
 ruff check .              # lint: errors, likely bugs, imports, docstrings
 ruff format --check .     # formatting
 ```

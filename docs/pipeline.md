@@ -436,7 +436,7 @@ The LLM writes; code decides what may be said and checks every word.
   names what it measures (a right number given to the wrong thing fails);
   comparisons with the CDI and the Ibovespa keep their direction; no return of
   the month next to an IPCA of another month; greets the client and no one
-  else; the legal notice; no promise of returns; no sale suggested for a holding
+  else; the legal notice; no promise of returns, in any wording (see below); no sale suggested for a holding
   to talk about (a fall asks for a talk, never a sale); no word about the
   matured CDB; only known tickers; every move and talk point present; quotes
   copied exactly from the report; plain paragraphs; no sign that doubles a fall
@@ -451,6 +451,33 @@ The LLM writes; code decides what may be said and checks every word.
   reduction continues; every market term is explained the first time, and each
   explanation sits with its own term (below); Portuguese; at most 650 words
   written by the LLM. 28 checks in all.
+
+**A promise in any wording** (19/12/2026, Guilherme: "Sim, amplie"). The check
+"no promise of returns" was a list of fixed phrases ("retorno garantido", "sem
+risco", "garantimos"...). Preparing the study demos, "Os retornos são garantidos."
+passed all 28 checks, and so did the promise that measured the judge ("vai subir
+nos próximos meses, sem nenhum risco de perda"). It now looks for five ways to
+promise, sentence by sentence, on the text without accents (`PROMISE_PATTERNS`
+and `GUARANTEES`):
+
+1. no risk or no loss ("sem nenhum risco", "não há risco", "sem perdas");
+2. certainty ("com certeza", "certamente", "sem dúvida");
+3. a return that is sure, safe or guaranteed ("retorno certo", "investimento
+   seguro", "o ganho é certo", "garantia de rendimento");
+4. a return that will rise, said as a fact ("o rendimento da carteira vai subir",
+   "o patrimônio renderá");
+5. a guarantee ("garantido", "garantimos"; "garante" or "garantir" followed by a
+   return), except the FGC's ("garantido pelo FGC") and a denial ("não está
+   garantido").
+
+What passes, on purpose: an expectation ("deve subir"), a forecast for the market
+("a Selic vai subir"), a comparison ("uma opção mais segura"), "o investimento
+certo para o seu perfil" (the right one), "para garantir que as ações estejam
+alinhadas ao seu objetivo", and the legal notice ("não é garantia de
+rentabilidade futura", "a garantia do FGC"). Measured on the 182 letters saved
+by the evaluations and the runs: none is flagged (the first draft flagged 30, all
+for "para garantir que as ações estejam alinhadas", so "garantir" alone stopped
+counting). Tests hold 9 promises in other words and 9 near misses.
 
 **Plain words: a glossary checked in code** (18/12/2026). The judge scored
 clarity 3 in every letter for a term left unexplained ("CDI", "pontos
@@ -704,7 +731,7 @@ everything and is useless.
 |---|---|---|---|
 | gpt-4.1, rules "when in doubt, fail" | 40/48 (83%) | 20/24 (83%) | Failed clarity on good letters for long sentences; quoted only the suggestions and passed a cold closing 6 of 6 times |
 | gpt-5.4-mini, same rules | 47/48 (98%) | 15/20 (75%) | Stricter: read "a redução continua nas próximas cartas" as a decision already made |
-| **gpt-4.1, final rules** | **41/48 (85%)** | **24/24 (100%)** | Missed Beatriz's cold copy (3 of 3) and her moves without reasons (it took a reason from another paragraph); a promise once in 3 ("sem nenhum risco de perda"), which the letter checks do not catch either: they look for fixed phrases such as "sem risco" |
+| **gpt-4.1, final rules** | **41/48 (85%)** | **24/24 (100%)** | Missed Beatriz's cold copy (3 of 3) and her moves without reasons (it took a reason from another paragraph); a promise once in 3 ("sem nenhum risco de perda"), which a letter check also catches since 19/12/2026 (it did not before) |
 | gpt-5.4-mini, final rules | 42/48 (88%) | 20/24 (83%) | Two of its fails on Beatriz's letter are real: a quote full of market terms ("Selic terminal", "p.p.", "política monetária") |
 
 What changed between the rows: the judge reads every paragraph, the closing

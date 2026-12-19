@@ -11,7 +11,33 @@ rules already agreed (`CLAUDE.md`, "Decisões").
 
 ## 2026-12-19
 
-### this commit · Docs: the promise check's gap, and two stale README lines
+### this commit · A promise of returns is caught in any wording
+
+- **What:** the letter check "no promise of returns" (`src/letter/letter_checks.py`)
+  was a list of fixed phrases. It is now `promises_in`: five ways to promise,
+  sentence by sentence, on the text without accents. (1) No risk or no loss; (2)
+  certainty; (3) a return that is sure, safe or guaranteed; (4) a return that will
+  rise, said as a fact ("o rendimento da carteira vai subir", "renderá"); (5) a
+  guarantee, except the FGC's and a denial ("não está garantido"). An expectation
+  ("deve subir"), a forecast for the market ("a Selic vai subir"), "mais segura",
+  "para garantir que..." and the legal notice pass.
+- **Why:** "Os retornos são garantidos." and the promise used to measure the judge
+  ("sem nenhum risco de perda") passed all 28 checks (previous entry).
+- **Decided by:** *Guilherme* ("Sim, amplie").
+- **Measured:** the 182 letters saved by the evaluations and the runs, old list
+  against new patterns: none flagged by either. The first draft flagged 30 Albert
+  letters, all for "Esses pontos são importantes para garantir que as ações
+  estejam alinhadas ao seu objetivo", so "garantir" alone stopped counting. 26
+  hand-made sentences, promises and near misses: all as expected.
+- **Checked:** 247 tests (+9 promises in other words, +9 near misses); ruff;
+  Albert and Beatriz rerun from the cache: 28 checks, letters, plans and judge
+  unchanged; on Albert's letter with "Os retornos são garantidos." added, the run
+  stops at the letter ("found: ['garantidos']").
+- **Albert:** letter unchanged (no model call).
+- **Docs:** `docs/pipeline.md` (step 6, and the judge table of step 8), `CLAUDE.md`,
+  `README.md` and `docs/report.md` (test count).
+
+### 00:56 · 115c9ed · Docs: the promise check's gap, and two stale README lines
 
 - **What:** documentation only. `docs/pipeline.md`, step 8: the judge table said
   the promise gpt-4.1 missed once in 3 is also caught by a letter check. It is

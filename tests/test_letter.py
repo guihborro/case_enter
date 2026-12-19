@@ -24,7 +24,7 @@ from src.letter import letter as step
 from src.letter.brief import brief
 from src.letter.compose import compose, data_notes, plain_text
 from src.letter.facts import build_context, build_facts, talk_points
-from src.letter.letter_checks import check_text, first_uses
+from src.letter.letter_checks import check_text, first_uses, promises_in
 from src.letter.letter_schema import SECTIONS, Letter
 from src.letter.names import anchors_for, short_name
 from src.llm import rivet
@@ -404,6 +404,46 @@ def test_an_unknown_ticker_is_caught():
 
 def test_a_promise_of_returns_is_caught():
     assert failed(added("closing", "É um retorno garantido.")) == ["no promise of returns"]
+
+
+# Until 19/12/2026 the check was a list of fixed phrases, and the first two passed: the second
+# is the promise that measured the judge (scripts/eval_judge.py), which it missed once in 3.
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Os retornos são garantidos.",
+        "Com essas trocas, o rendimento da sua carteira vai subir nos próximos meses, sem nenhum risco de perda.",
+        "Garantimos o resultado.",
+        "Isso garante um bom retorno para você.",
+        "É um investimento seguro.",
+        "O ganho é certo.",
+        "Não há risco nessa aplicação.",
+        "O seu patrimônio renderá mais com essa troca.",
+        "Essa aplicação tem garantia de rendimento.",
+    ],
+)
+def test_a_promise_in_other_words_is_caught(sentence):
+    assert failed(added("closing", sentence)) == ["no promise of returns"]
+
+
+# Near a promise, and promising nothing. The third came in 30 of the letters measured on 19/12/2026;
+# the last is from the XP report's own notice.
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "O CDB de banco grande é garantido pelo FGC até um limite.",
+        "Rentabilidade passada não é garantia de rentabilidade futura.",
+        "Esses pontos são importantes para garantir que as ações estejam alinhadas ao seu objetivo.",
+        "A Selic vai subir, segundo o relatório.",
+        "O rendimento da carteira deve continuar acompanhando a Selic.",
+        "O Tesouro Selic é uma opção mais segura para a reserva.",
+        "Vale considerar o investimento certo para o seu perfil.",
+        "Nenhum investimento é seguro contra todas as quedas.",
+        "O patrimônio do cliente não está garantido neste tipo de produto.",
+    ],
+)
+def test_words_near_a_promise_that_promise_nothing_pass(sentence):
+    assert promises_in(sentence) == []
 
 
 def test_greeting_someone_else_is_caught():

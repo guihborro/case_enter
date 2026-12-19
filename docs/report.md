@@ -112,7 +112,7 @@ an issue above, and each choice of model was measured.
     inside its band. The two stocks outside the profile (MRFG3, HAPV3) become
     "let's talk", never "sell".
 - **Cost:** about US$ 0.07 per letter with the judge, plus US$ 0.03 a month
-    for the research view, shared by all clients. 229 automated tests; a
+    for the research view, shared by all clients. 247 automated tests; a
     made-up aggressive client with a month of losses ran with just a new
     profile.
 

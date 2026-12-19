@@ -37,17 +37,57 @@ TICKER = re.compile(r"\b[A-Z]{4}\d{1,2}\b")
 ABBREVIATIONS = ("S.A.", "p.p.", "Ltda.")  # a period inside a name or a unit, not a sentence end
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-ZÀ-Ý\"“(])|\n+")
 GREETING = re.compile(r"\b(?:Prezad[oa](?:\(a\))?|Car[oa](?:\(a\))?|Olá,?)\s+([A-ZÀ-Ý][a-zà-ÿ]+)")
-PROMISES = [
-    "rentabilidade garantida",
-    "retorno garantido",
-    "ganho garantido",
-    "garantimos",
-    "sem risco",
-    "risco zero",
-    "com certeza",
-    "certamente vai",
-    "sem perdas",
+# A promise of returns, in any wording. Until 19/12/2026 this was a list of fixed phrases
+# ("retorno garantido", "sem risco"...), and "Os retornos são garantidos." or "sem nenhum
+# risco de perda" passed. Five ways a text promises, matched on the text without accents,
+# sentence by sentence:
+RETURNS = r"(?:retorno|rendimento|rentabilidade|ganho|lucro|carteira|patrimonio|investimento|aplicacao|dinheiro)s?"
+PROMISE_PATTERNS = [
+    # 1. No risk, no loss.
+    r"\b(?:sem|zero|livre de)\s+(?:nenhum\s+|qualquer\s+)?riscos?\b",
+    r"\b(?:nenhum|risco)\s+(?:risco|zero|nenhum)\b",
+    r"\bnao\s+(?:ha|existe|tem|havera|corre|correra)\s+(?:nenhum\s+|qualquer\s+)?riscos?\b",
+    r"\bsem\s+(?:nenhuma\s+|qualquer\s+)?perdas?\b",
+    # 2. Certainty.
+    r"\b(?:com\s+(?:toda\s+(?:a\s+)?)?certeza|certamente|sem\s+duvida)\b",
+    # 3. A return that is sure, safe or guaranteed ("retorno certo", "investimento seguro";
+    #    "uma opção mais segura" compares and passes; "o investimento certo" is the right one;
+    #    "nenhum investimento é seguro" denies).
+    r"\b(?:retorno|rendimento|rentabilidade|ganho|lucro)s?\s+cert[oa]s?\b",
+    rf"(?<!nenhum )(?<!nenhuma )\b{RETURNS}\s+(?:segur|garantid|assegurad)[oa]s?\b",
+    rf"(?<!nenhum )(?<!nenhuma )\b{RETURNS}\b(?:\s+\S+){{0,3}}?"
+    r"\s+(?<!nao )(?:e|sao|esta|estao|sera|serao)\s+(?:cert|segur)[oa]s?\b",
+    rf"(?<!nao e )(?<!nao ha )(?<!sem )\bgarantia\s+de\s+{RETURNS}",
+    # 4. A return that will rise, said as a fact ("o rendimento da carteira vai subir";
+    #    "deve subir" is an expectation and passes, and so is a forecast for the Selic).
+    rf"\b{RETURNS}\b(?:\s+\S+){{0,5}}?\s+(?:(?:vai|vao|ira|irao)\s+(?:se\s+)?"
+    r"(?:render|subir|crescer|aumentar|valorizar|ganhar|lucrar|dobrar)|"
+    r"(?:rendera|renderao|subira|subirao|crescera|crescerao|valorizara|valorizarao|aumentara|aumentarao))\b",
 ]
+# 5. A guarantee, except the FGC's, which does guarantee bank deposits up to a limit
+#    ("garantido pelo FGC"), and except a denial ("não está garantido", from the XP report's
+#    notice). "Garantido" and "garantimos" promise by themselves; "garantir" or "garante" only
+#    when a return follows: "para garantir que as ações estejam alinhadas ao seu objetivo" came
+#    in 30 of the letters we measured and promises nothing. The noun "garantia" is left to
+#    pattern 3, so the legal notice passes ("não é garantia de rentabilidade futura").
+GUARANTEES = [
+    r"(?<!nao e )(?<!nao esta )(?<!nao sao )(?<!nao estao )"
+    r"\b(?:garantid[oa]s?|garantimos|garantiremos|assegurad[oa]s?|asseguramos)\b",
+    r"\b(?:garant(?!ia)|assegur)\w*(?:\s+\S+){0,3}?\s+(?:retorno|rendimento|rentabilidade|ganho|lucro|valorizacao)s?\b",
+]
+
+
+def promises_in(text: str) -> list[str]:
+    """The words of the text that promise a return, sentence by sentence (an empty list if none)."""
+    found = []
+    for sentence in sentences(text):
+        lowered = plain(sentence)
+        found += [m.group(0) for p in PROMISE_PATTERNS for m in re.finditer(p, lowered)]
+        if "fgc" not in lowered:
+            found += [m.group(0) for p in GUARANTEES for m in re.finditer(p, lowered)]
+    return sorted(set(found))
+
+
 SELL_WORDS = ["vend", "reduz", "zerar", "resgat", "sair d", "desfaz", "se desfazer"]
 # The letter suggests; the client decides with the advisor, who does not manage
 # the money (item 6 of the XP report's legal notice). These are the ways a text
@@ -372,7 +412,7 @@ def people_checks(text: str, ctx: LetterContext) -> list[Check]:
 def compliance_checks(text: str, ctx: LetterContext) -> list[Check]:
     """Legal notice, no promise, no sale of a holding to talk about, no hidden asset, known tickers."""
     lowered = plain(text)
-    promises = [p for p in PROMISES if plain(p) in lowered]
+    promises = promises_in(text)
     orders = sorted({m.group(0).strip(" .!?") for p in ORDER_PATTERNS for m in re.finditer(p, lowered, re.M)})
     sells = []
     for point in ctx.talk_points:
