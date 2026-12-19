@@ -51,10 +51,10 @@ v2 splits the work:
 - **If an answer fails its checks twice, the run stops.** No letter is better
   than a wrong letter.
 
-The v1 letter fails the v2 checks. The v2 letter passes all 26, and its PDF
+The v1 letter fails the v2 checks. The v2 letter passes all 28, and its PDF
 passes 3 more: two pages at most, nothing cut, no number that was not checked.
-Then a second LLM reads the finished letter and scores how it reads (it never
-changes it), and code writes a sheet for the advisor: what to confirm before
+Then a second LLM reads the finished letter and gives a verdict, pass or fail,
+on how it reads (it never changes it), and code writes a sheet for the advisor: what to confirm before
 sending, why each suggestion, and how to change the letter.
 
 ## Quick start

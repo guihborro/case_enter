@@ -11,7 +11,25 @@ rules already agreed (`CLAUDE.md`, "Decisões").
 
 ## 2026-12-19
 
-### this commit · A quote full of market terms stays: an accepted limit
+### this commit · Docs: the promise check's gap, and two stale README lines
+
+- **What:** documentation only. `docs/pipeline.md`, step 8: the judge table said
+  the promise gpt-4.1 missed once in 3 is also caught by a letter check. It is
+  not. The check "no promise of returns" looks for fixed phrases (`PROMISES` in
+  `src/letter/letter_checks.py`: "retorno garantido", "sem risco",
+  "garantimos"...), so the measured promise ("sem nenhum risco de perda") and
+  "Os retornos são garantidos." both pass the 28 checks. `README.md`: the letter
+  passes 28 checks, not 26, and the judge gives a verdict, not a score.
+- **Why:** found by Claude while preparing Guilherme's study pack (git-ignored
+  `notes/estudo/`): the demos in it were run on Albert's cached letter.
+- **Not done:** widening the promise check. "garant" alone cannot be banned,
+  because a letter may say "garantido pelo FGC". Waiting for *Guilherme*.
+- **Albert:** letter unchanged (restored from a copy after each demo). The demo
+  letters that passed the checks went on to the judge: 4 calls, under US$ 0.05;
+  the judge's saved verdicts were put back (4 of 4 pass).
+- **Checked:** 229 tests; ruff.
+
+### 00:11 · 0fc24d7 · A quote full of market terms stays: an accepted limit
 
 - **What:** documentation only (`docs/pipeline.md`, step 6; `CLAUDE.md`). The
   quote both letters take from the XP report ("Selic terminal", "p.p.",

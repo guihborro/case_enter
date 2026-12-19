@@ -704,7 +704,7 @@ everything and is useless.
 |---|---|---|---|
 | gpt-4.1, rules "when in doubt, fail" | 40/48 (83%) | 20/24 (83%) | Failed clarity on good letters for long sentences; quoted only the suggestions and passed a cold closing 6 of 6 times |
 | gpt-5.4-mini, same rules | 47/48 (98%) | 15/20 (75%) | Stricter: read "a redução continua nas próximas cartas" as a decision already made |
-| **gpt-4.1, final rules** | **41/48 (85%)** | **24/24 (100%)** | Missed Beatriz's cold copy (3 of 3) and her moves without reasons (it took a reason from another paragraph); a promise once in 3, which a letter check also catches |
+| **gpt-4.1, final rules** | **41/48 (85%)** | **24/24 (100%)** | Missed Beatriz's cold copy (3 of 3) and her moves without reasons (it took a reason from another paragraph); a promise once in 3 ("sem nenhum risco de perda"), which the letter checks do not catch either: they look for fixed phrases such as "sem risco" |
 | gpt-5.4-mini, final rules | 42/48 (88%) | 20/24 (83%) | Two of its fails on Beatriz's letter are real: a quote full of market terms ("Selic terminal", "p.p.", "política monetária") |
 
 What changed between the rows: the judge reads every paragraph, the closing
