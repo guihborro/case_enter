@@ -25,10 +25,10 @@
     <tr><th>Conferências automáticas</th><td>Todas aprovadas ({% for c in checks %}{{ c.step }}: {{ c.passed }}{{ '; ' if not loop.last }}{% endfor %}).</td></tr>
     <tr><th>PDF</th><td>{{ status.pages }} {{ 'página' if status.pages == 1 else 'páginas' }}{% if status.left_out %}; para caber, saíram os gráficos: {{ status.left_out | join(', ') }}{% else %}, com todos os gráficos{% endif %}.</td></tr>
     <tr><th>Leitura automática</th><td>
-      {%- if status.judge %}Menor nota {{ status.judge.lowest }} de 5, média {{ status.judge.average }}.
-        {% if status.to_read %}Leia primeiro: {{ status.to_read | join('; ') }} (seção 4).{% else %}Nenhum critério abaixo de 4.{% endif %}
-      {%- elif judge_rejected %}Sem nota: o revisor automático não conseguiu avaliar esta carta. Leia o texto com atenção.
-      {%- else %}Sem nota.{% endif %}</td></tr>
+      {%- if status.judge %}{{ status.judge.passed }} de {{ status.judge.total }} critérios aprovados.
+        {% if status.to_read %}Leia primeiro: {{ status.to_read | join('; ') }} (seção 4).{% else %}Nenhum trecho apontado.{% endif %}
+      {%- elif judge_rejected %}Sem leitura: o revisor automático não conseguiu avaliar esta carta. Leia o texto com atenção.
+      {%- else %}Sem leitura.{% endif %}</td></tr>
   </table>
 </section>
 
@@ -131,12 +131,12 @@
 <section>
   <h2><span class="n">4</span>Leitura automática da carta</h2>
   {% if judge %}
-  <p class="lead">Um segundo modelo lê o texto e dá uma nota de 1 a 5 por critério, apontando o trecho mais fraco. A nota não aprova nem barra a carta: quem aprova são as conferências automáticas. Ela indica o que ler primeiro.</p>
+  <p class="lead">Um segundo modelo lê o texto e diz, para cada critério, se a carta passa ou não, apontando o trecho mais fraco e o que mudaria nele. Isso não aprova nem barra a carta: quem aprova são as conferências automáticas. Indica o que ler primeiro.</p>
   <div class="wide"><table>
-    <thead><tr><th>Critério</th><th class="num">Nota</th><th>Trecho mais fraco</th><th>Observação</th></tr></thead>
+    <thead><tr><th>Critério</th><th>Resultado</th><th>Trecho mais fraco</th><th>Observação</th></tr></thead>
     <tbody>
-    {% for name, s in judge.scores.items() %}
-    <tr><td>{{ s.label }}</td><td class="num{{ ' low' if s.score < 4 }}">{{ s.score }}</td><td class="quote">"{{ s.evidence }}"</td><td>{{ s.reason }}</td></tr>
+    {% for name, v in judge.verdicts.items() %}
+    <tr><td>{{ v.label }}</td><td class="{{ 'low' if v.verdict == 'fail' }}">{{ 'Reprovado' if v.verdict == 'fail' else 'Aprovado' }}</td><td class="quote">"{{ v.evidence }}"</td><td>{{ v.critique }}</td></tr>
     {% endfor %}
     </tbody>
   </table></div>

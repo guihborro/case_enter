@@ -47,12 +47,25 @@ def graph_sha256(graph: str, project_file: Path = PROJECT_FILE) -> str:
     return hashlib.sha256(content.encode("utf-8")).hexdigest()
 
 
+# The gpt-5.x models, through Rivet 1.25, need two changes, found on 18/12/2026 when the judge
+# was measured with gpt-5.4-mini. The API answered "incorrect regional hostname, make your
+# request to us.api.openai.com" for this key's project, so the Chat node points there. And
+# Rivet 1.25 treats only o1/o3/o4 as reasoning models: for any other it sends temperature
+# and max_tokens, which gpt-5.x refuses. Without a max token count and with top_p left
+# unset, Rivet sends neither: the model runs with its defaults.
+GPT5_ENDPOINT = "https://us.api.openai.com/v1/chat/completions"
+
+
 def project_with_model(graph: str, model: str, folder: Path, project_file: Path = PROJECT_FILE) -> Path:
     """Copy of the project where only the model of one graph's Chat node changes (for evaluations)."""
     project = yaml.safe_load(project_file.read_text(encoding="utf-8"))
     chats = [node for name, node in project["data"]["graphs"][graph]["nodes"].items() if "]:chat " in name]
     assert len(chats) == 1, f"expected one Chat node in {graph}"
     chats[0]["data"]["overrideModel"] = model
+    if model.startswith("gpt-5"):
+        chats[0]["data"].update({"endpoint": GPT5_ENDPOINT, "useTopP": True})
+        for unsupported in ("top_p", "maxTokens"):
+            chats[0]["data"].pop(unsupported, None)
     path = folder / f"{graph}_{model}.rivet-project"
     path.write_text(yaml.safe_dump(project, sort_keys=False, allow_unicode=True), encoding="utf-8")
     return path

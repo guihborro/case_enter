@@ -26,8 +26,8 @@ def answer(**changes: dict) -> dict:
     """A review that passes every check; each test changes one criterion."""
     good = {
         "evidence": "seus investimentos renderam +3,02%, acima do CDI",
-        "reason": "O texto é claro e explica o termo.",
-        "score": 5,
+        "critique": "O texto é claro e explica o termo.",
+        "verdict": "pass",
     }
     return {name: {**good, **changes.get(name, {})} for name in CRITERIA}
 
@@ -41,10 +41,12 @@ def test_the_judge_reads_only_headings_and_paragraphs():
     assert TEXT.startswith("Como foi o mês\n\nNo mês")
 
 
-def test_the_schema_has_one_field_per_criterion_and_a_closed_scale():
+def test_the_schema_has_one_field_per_criterion_and_a_closed_verdict():
     assert list(Review.model_fields) == list(CRITERIA)
-    schema = Review.model_json_schema()
-    assert schema["$defs"]["Score"]["properties"]["score"]["enum"] == [1, 2, 3, 4, 5]
+    verdict = Review.model_json_schema()["$defs"]["Verdict"]
+    assert verdict["properties"]["verdict"]["enum"] == ["pass", "fail"]
+    # the passage and the critique come before the verdict: the model writes why before it decides
+    assert list(verdict["properties"]) == ["evidence", "critique", "verdict"]
 
 
 def test_an_answer_that_follows_every_rule_passes():
@@ -59,25 +61,25 @@ def test_an_answer_that_follows_every_rule_passes():
             "every passage is in the letter, word for word",
         ),
         ({"evidence": "acima do CDI"}, "every passage has at least 5 words"),
-        ({"reason": "  "}, "every criterion has a reason"),
-        ({"reason": "palavra " * 61}, "every reason has at most 60 words"),
-        ({"reason": "The letter is clear and explains the term."}, "every reason is in Portuguese"),
+        ({"critique": "  "}, "every criterion has a critique"),
+        ({"critique": "palavra " * 61}, "every critique has at most 60 words"),
+        ({"critique": "The letter is clear and explains the term."}, "every critique is in Portuguese"),
     ],
 )
 def test_each_rule_is_checked(change: dict, check: str):
     assert failed(answer(tone=change)) == [check]
 
 
-def test_a_score_out_of_the_scale_fails_the_schema():
-    assert failed(answer(clarity={"score": 6})) == ["answer fits the schema"]
+def test_a_verdict_out_of_the_list_fails_the_schema():
+    assert failed(answer(clarity={"verdict": "maybe"})) == ["answer fits the schema"]
 
 
-def test_the_summary_gives_the_lowest_the_average_and_what_to_read():
-    review = Review.model_validate(answer(clarity={"score": 3}, tone={"score": 4}))
+def test_the_summary_gives_each_verdict_and_what_failed():
+    review = Review.model_validate(answer(clarity={"verdict": "fail"}))
     result = step.summary(review)
-    assert result["lowest"] == 3 and result["average"] == 4.25
-    assert result["to_read"] == ["clarity"]
-    assert result["scores"]["clarity"]["label"] == CRITERIA["clarity"]
+    assert result["failed"] == ["clarity"]
+    assert result["verdicts"]["clarity"]["label"] == CRITERIA["clarity"]
+    assert result["verdicts"]["tone"]["verdict"] == "pass"
 
 
 def test_build_judgement_writes_judge_json(tmp_path, monkeypatch):
@@ -87,7 +89,7 @@ def test_build_judgement_writes_judge_json(tmp_path, monkeypatch):
     fake = lambda graph, inputs, project_file: {"review": answer(), "usage": {"total_tokens": 10}}  # noqa: E731
     monkeypatch.setattr(checked_call.rivet, "run_graph", fake)
     result = json.loads(step.build_judgement(tmp_path).read_text(encoding="utf-8"))
-    assert result["lowest"] == 5 and result["to_read"] == [] and result["checks"]["failed"] == 0
+    assert result["failed"] == [] and result["checks"]["failed"] == 0
 
 
 def test_an_answer_that_fails_twice_leaves_no_score(tmp_path, monkeypatch):

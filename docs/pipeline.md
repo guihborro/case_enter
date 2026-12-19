@@ -444,12 +444,64 @@ The LLM writes; code decides what may be said and checks every word.
   plan reduces; the month names its largest loss and its size; it suggests and
   never orders (no "compre", "você deve vender", "vamos aplicar", no urgency);
   it never refers to a chart, since a chart may be left out to fit two pages;
-  a sentence that says "multimercado" names only multimarket funds; with
+  the fund written next to "multimercado" is a multimarket fund; with
   nothing the letter may name as left out of the month (the matured CDB stays
   hidden), the month says nothing about what was left out; when the plan
   leaves a profile limit broken for the next letters, the suggestions say the
-  reduction continues; Portuguese; at most 550 words written by the LLM. 26
-  checks in all.
+  reduction continues; every market term is explained the first time, and each
+  explanation sits with its own term (below); Portuguese; at most 650 words
+  written by the LLM. 28 checks in all.
+
+**Plain words: a glossary checked in code** (18/12/2026). The judge scored
+clarity 3 in every letter for a term left unexplained ("CDI", "pontos
+percentuais", "multimercado", "crédito privado"), although the prompt asked to
+explain each one: asking is not checking. `config/letter.yaml` now holds a
+glossary (14 terms, each with the ways it is written and a short explanation:
+"o CDI (a taxa de referência da renda fixa)"; the wording is a hypothesis to
+review with compliance). The brief sends it to the LLM with the asset names
+that hold a term ("CDB BANCO BTG PACTUAL S.A." uses CDB), and two checks follow:
+
+- The first time the LLM's text uses a term, the same sentence carries its
+  explanation, word for word, before or after it. Longer forms are found
+  first: "Tesouro IPCA+ 2029" is the bond and not a use of the IPCA, and
+  "IPCA + 7,47%" is a rate.
+- An explanation in parentheses sits with its own term: one letter wrote "A
+  inflação (a inflação oficial)", the IPCA's explanation after the plain word
+  (4 of 10 letters). The IPCA's explanation became "o índice oficial de
+  inflação", and that fell to 1 of 10, fixed by the correction.
+
+Two choices came from measuring. Words inside a quote are the report's and are
+not checked: asked to explain a term found in a quote, gpt-4.1 wrote the
+explanation inside the quote in 4 of 5 letters, and a changed quote fails its
+own check. The cost is known: a quote full of market terms still reaches the
+client (a gpt-5.4-mini judge flagged one, step 8). And an explanation may be
+written again later: a check for "once only" failed 8 of 10 first tries, and
+gpt-4.1 kept explaining CDB and Tesouro IPCA+ again in the suggestions even
+after the correction; a repeated explanation costs words, not clarity. The
+explanations add 60 to 90 words, so the limit went from 550 to 650: Albert's
+second page still ended 200 points above the bottom, and two pages are checked
+on the PDF itself.
+
+Measuring the letters (`scripts/eval_letter.py --scenarios albert beatriz`,
+gpt-4.1, 10 letters per client) also found five flaws in older checks, now
+fixed and tested: "Riza" matched inside "desvalorizar" (names now match whole
+words); the sentence splitter cut at "S.A. ("; "desfavorável" and "menos
+favorável" read as praise; a sentence that favored WEGE3 and then said the plan
+reduces PETR4 failed the coherence check (it now reads clause by clause); and a
+sentence naming an equity fund and then "JGP Strategy, um fundo multimercado"
+failed twice in a row (the word now goes with the fund written nearest to it).
+Two prompt rules that fought each other were merged (the copy rule and the
+sign rule: "caíram 5,94%", never "caíram -5,94%"), and with nothing to say
+about what was left out of the month, the brief leaves the list out instead of
+sending it empty: with an empty list, gpt-4.1 still wrote "Nenhum investimento
+ficou de fora", which is false.
+
+| Letters, gpt-4.1, 10 per client | Albert: 1st try | accepted | words | Beatriz: 1st try | accepted | words |
+|---|---|---|---|---|---|---|
+| Before the glossary (commit 6cb2766) | 7/10 | 9/10 | 556 | 0/10 | 10/10 | 517 |
+| With the glossary and the fixes above | 7/10 | 10/10 | 601 | 9/10 | 9/10 | 575 |
+
+Beatriz's 0/10 was the doubled sign ("caiu -16,38%") in every first try.
 
 **A second client, to test what Albert's month cannot show** (18/12/2026,
 decided by Guilherme: "very different" and "the opposite: if Albert gained,
@@ -477,8 +529,8 @@ return of all funds, with a doubled sign) and Albert's "ações e fundos de aç�
 +17,34%" (the stocks' return only); the labels of both now say what they cover.
 Plan: reduce PETR4 by R$ 19,000 (20.0% of equity, over the 15% cap per asset:
 obligatory), then CDB 40%, Tesouro IPCA+ 2035 30%, Tesouro Selic 2031 30%;
-MGLU3's fall asks for a talk, never a sale. Judge: clarity 3 ("multimercado"
-not explained), average 4.5.
+MGLU3's fall asks for a talk, never a sale. Judge, then on a 1-5 scale: clarity 3 ("multimercado"
+not explained), average 4.5; the glossary (below the check list) fixed it.
 - **The v1 letter fails** these checks: numbers that are not in the data (3,5%,
   17,4%, Selic at 9%), "Prezado João" for a client called Albert, no legal
   notice, the matured C6 CDB, and none of the moves the profile asks for.
@@ -605,61 +657,81 @@ passed; the suggestions table shows "Tesouro IPCA+ 2029 (IPCA + 7,47% ao ano)".
 Code checks every number, name and rule of the letter. What code cannot check
 is how it reads for a client without finance training. A second LLM (graph
 `judge_letter`, gpt-4.1, temperature 0, `src/judge/`) reads the finished
-letter and scores it; it never changes it. It reads only the headings and the
-paragraphs the LLM wrote: no greeting (so no name) and none of code's fixed
-text. About 2,000 tokens per letter.
+letter and gives a verdict on it; it never changes it. It reads only the
+headings and the paragraphs the LLM wrote: no greeting (so no name) and none
+of code's fixed text. About 2,100 tokens per letter.
 
-- **A closed rubric.** Four criteria, each from 1 to 5, with the levels
-  written in the rules: clarity for a lay reader, a close and professional
-  tone, suggesting without pushing, and the reason for each move. The criteria
-  are fixed fields of the schema, so each comes exactly once.
-- **The weakest passage sets the score.** For each criterion the judge first
-  copies the weakest passage of the letter, then a reason in Portuguese for the
-  advisor, then the score. Scoring the letter as a whole let one bad paragraph
-  hide among good ones (it caught only 2 of 5 spoiled letters).
+- **Four criteria, pass or fail** (since 18/12/2026): clarity for a lay
+  reader, a close and professional tone, suggesting without pushing, and the
+  reason for each move. The rules say what fails each one. A 1-to-5 scale came
+  first and gave clarity 3 to nearly every letter: a 3 says neither what is
+  wrong nor whether to act. The practice for LLM judges (Hamel Husain and
+  Eugene Yan on LLM evaluation; the CheckEval paper) is a yes or no with a
+  written critique: people agree more on yes or no, the advisor knows what to
+  read, and the verdict can be measured against labels.
+- **The weakest passage, then the critique, then the verdict.** For each
+  criterion the judge copies the passage that meets it least, writes one or
+  two sentences in Portuguese for the advisor (for a fail: the problem and the
+  fix), and only then decides. A passage that works but could be better
+  passes, with the improvement in the critique: a fail stops the advisor, so
+  it must point to a real problem for the client. The criteria are fixed
+  fields of the schema, so each comes exactly once.
 - **Checks** (`judge_checks.py`): every passage is in the letter word for
-  word and has at least 5 words; every reason is present, at most 60 words,
-  and in Portuguese. The scores themselves are an opinion and are not checked.
+  word and has at least 5 words; every critique is present, at most 60 words,
+  and in Portuguese. The verdicts themselves are an opinion and are not checked.
 - **A pointer, never a gate.** The code checks decide whether a letter goes to
-  the advisor. The score orders the advisor's reading (the sheet shows the
-  lowest score and what to read first; with many clients, low scores first),
-  and compares prompts or models by the average. If the judge fails its checks
-  twice, the letter goes on without a score and the sheet asks for a careful
-  reading.
+  the advisor. A fail says which passage to read first (the sheet lists the
+  criteria that failed), and the verdicts compare prompts or models against
+  labeled letters. If the judge fails its checks twice, the letter goes on
+  without a verdict and the sheet asks for a careful reading.
 
-**Measured before it was trusted** (`scripts/eval_judge.py`, 17/12/2026). There
-is no golden score, so the judge read letters whose weak point is known: ours,
-the v1 letter, and copies of ours each spoiled on one criterion by a fixed
-passage (pressure, jargon, moves without reasons, a cold tone). A criterion is
-"caught" when the spoiled letter scores 3 or less, below ours.
+**Measured on labeled letters** (`scripts/eval_judge.py`, 19/12/2026). Per
+client (Albert and Beatriz): the letter run.py wrote, every criterion labeled
+pass, and 8 copies, each broken on one criterion in one of two ways (pressure
+by a deadline or by a promise; jargon in English or in Portuguese; moves
+without reasons or with a vague one; a cold tone or a condescending one), with
+only that criterion labeled fail. The broken passages use none of the words in
+the judge's rules. Each letter was judged 3 times. Two numbers count: the
+share of broken criteria the judge fails (true positive rate) and of sound
+ones it passes (true negative rate); a judge that fails everything catches
+everything and is useless.
 
-| Rubric | Spoiled passages | Caught | Note |
+| Judge | Fails what is broken | Passes what is fine | Read in the answers |
 |---|---|---|---|
-| Whole letter, 5 criteria | Same words as the rubric's examples | 2 of 5 | One bad paragraph is averaged away; 6 of 14 answers passed the checks on the first try |
-| Weakest passage, 5 criteria | Same words as the rubric's examples | 4 of 5, then 5 of 6 with a softened loss | Inflated: the judge can match the words |
-| Weakest passage, 5 criteria | Words apart from the rubric | 3 of 6 | The honest test: jargon and both losses missed |
-| Clarity levels by degree (one term vs. several) | Words apart from the rubric | 4 of 6 | Honesty about losses still 0 of 2 |
-| **Final: 4 criteria** | **Words apart from the rubric** | **4 of 4** | 12 of 12 answers passed the checks on the first try |
+| gpt-4.1, rules "when in doubt, fail" | 40/48 (83%) | 20/24 (83%) | Failed clarity on good letters for long sentences; quoted only the suggestions and passed a cold closing 6 of 6 times |
+| gpt-5.4-mini, same rules | 47/48 (98%) | 15/20 (75%) | Stricter: read "a redução continua nas próximas cartas" as a decision already made |
+| **gpt-4.1, final rules** | **41/48 (85%)** | **24/24 (100%)** | Missed Beatriz's cold copy (3 of 3) and her moves without reasons (it took a reason from another paragraph); a promise once in 3, which a letter check also catches |
+| gpt-5.4-mini, final rules | 42/48 (88%) | 20/24 (83%) | Two of its fails on Beatriz's letter are real: a quote full of market terms ("Selic terminal", "p.p.", "política monetária") |
 
-The fifth criterion, honesty about losses (a loss hidden in one paragraph, or
-played down as "um leve recuo"), scored 5 in every run: gpt-4.1 does not
-compare paragraphs that far apart. It was dropped, and a letter check took its
-place: the month must name its largest loss and its size.
+What changed between the rows: the judge reads every paragraph, the closing
+included; a passage that could only be better passes; and the letter says the
+suggestion to reduce "will likely come back" in the next letters, a
+suggestion and not a decision. The judge also found a term the glossary
+lacked, "nota de crédito", now in it.
 
-The judge found real issues in our own letter: "CDI" and "pontos percentuais"
-unexplained. The letter's prompt then asked to explain each term the first
-time, and the average (five criteria then) went from 4.6 to 4.8. It also shows the letter still
-varies between runs: a later letter left "multimercado", and then "CDI",
-unexplained, and the judge flagged it each time.
+The letters were written by gpt-4.1, so a gpt-4.1 judge might favor them. A
+model of another generation, gpt-5.4-mini, failed 4 of 24 sound criteria, two
+of them for a real problem; gpt-4.1 failed none. That is no sign of
+favoritism on these labels, but the labels are ours (Claude's). gpt-4.1 stays:
+every fail it gives is worth reading, it runs at temperature 0, and gpt-5.x in
+Rivet 1.25 needs a workaround (the API's US host, and no temperature or token
+limit, which Rivet sends to any model but o1/o3/o4; `rivet.project_with_model`
+does it for evaluations).
 
-**How to trust it more: calibrate with people.** Spoiled letters show that the
-judge can tell; they do not show that its 3 is an advisor's 3. Before its
-score orders a real queue: (1) advisors score a sample of letters (say 30) on
-the same rubric, without seeing the judge's score; (2) measure agreement per
-criterion (exact and within one point) and adjust the levels where they
-disagree; (3) keep measuring in production, where the advisor's decisions are
-the human signal: a `note` about wording or a `remove` after a low score
-agrees with it, and a letter sent untouched after a low score disagrees.
+The fifth criterion of the first version, honesty about losses (a loss hidden
+in one paragraph, or played down as "um leve recuo"), passed in every run:
+gpt-4.1 does not compare paragraphs that far apart. It was dropped, and a
+letter check took its place: the month must name its largest loss and its
+size.
+
+**How to trust it more: labels from people.** Our labels show the judge can
+tell; they do not show it agrees with an advisor. Before its verdicts order a
+real queue: (1) advisors label a sample of letters (say 30), pass or fail per
+criterion, without seeing the judge's verdict; (2) measure both rates against
+them and adjust the rules where they disagree; (3) keep measuring in
+production, where the advisor's decisions are the human signal: a `note` about
+wording or a `remove` after a fail agrees with it, and a letter sent untouched
+after a fail disagrees.
 
 ## Step 9: the advisor sheet
 
@@ -670,7 +742,7 @@ state in words and never by color alone, no colored boxes. Top to bottom:
 
 - **Summary.** The state ("Pendente: confirme 4 pontos antes do envio" or
   "Pronta para envio"), the checks passed by each step, the PDF's pages and
-  any chart left out, the judge's lowest score and what to read first.
+  any chart left out, how many of the judge's criteria passed and what to read first.
 - **How to use the sheet**, in four steps: confirm, decide, apply, send.
 1. **Points to confirm before sending**: each alert with a short title, what
    to check, and a "confirmado" box.
@@ -680,7 +752,7 @@ state in words and never by color alone, no colored boxes. Top to bottom:
    "obrigatória" with its reason and no box. The profile's limits are written
    under the table; the options the plan did not use are folded below.
 3. **Points to talk about** with the client, and why.
-4. **The judge's reading**: score, weakest passage and why, per criterion.
+4. **The judge's reading**: verdict, weakest passage and critique, per criterion.
 5. **The decisions** as `advisor.yaml` text, with a note field and a copy
    button. The page's one script (`templates/revisao.js`, no server, nothing
    sent) rewrites the text as boxes are ticked, and says whether there is a

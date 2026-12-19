@@ -24,6 +24,65 @@ legal_notice: >-
   públicos não contam com a garantia do FGC. Investimentos têm riscos, inclusive
   de perda do valor aplicado.
 
+# Market terms a reader without finance training may not know, each with a short explanation
+# in plain Portuguese. The first time the letter's LLM uses a term, it copies the explanation
+# into the same sentence, in parentheses; code finds the term's first sentence and checks that
+# the explanation is there (src/letter/letter_checks.py, glossary_checks). Why: the judge
+# scored clarity 3 in every letter, each time for an unexplained term (CDI, multimercado,
+# pontos percentuais, Ibovespa, CDB, crédito privado), although the prompt asked to explain
+# them; a list written once is checkable, "explain it" is not. HYPOTHESIS: the wording is
+# ours, to be reviewed with compliance.
+# "forms" are the ways the letter may write the term, matched as whole words, without accents
+# or case. A form followed by "+" is a rate ("IPCA + 7,47% ao ano"), not the term; the longer
+# form wins ("Tesouro IPCA+ 2029" is the bond, not the IPCA). No explanation uses another term.
+glossary:
+  - term: Tesouro IPCA+
+    forms: [Tesouro IPCA+]
+    explain: título público que paga a inflação mais uma taxa fixa
+  - term: Tesouro Selic
+    forms: [Tesouro Selic]
+    explain: título público que acompanha a taxa básica de juros
+  - term: CDB
+    forms: [CDB, CDBs]
+    explain: título emitido por um banco, que paga juros
+  - term: FGC
+    forms: [FGC]
+    explain: garantia para quem investe em bancos, até um limite
+  - term: CDI
+    forms: [CDI]
+    explain: a taxa de referência da renda fixa
+  - term: Selic
+    forms: [Selic]
+    explain: a taxa básica de juros
+  - term: IPCA
+    forms: [IPCA]
+    # Was "a inflação oficial" until 18/12/2026: gpt-4.1 then wrote "A inflação (a inflação
+    # oficial)" in 4 of 10 letters, the explanation after the plain word.
+    explain: o índice oficial de inflação
+  - term: Ibovespa
+    forms: [Ibovespa]
+    explain: o índice das principais ações da bolsa
+  - term: pontos percentuais
+    forms: [pontos percentuais, ponto percentual, p.p.]
+    explain: a diferença entre duas porcentagens
+  - term: multimercado
+    forms: [multimercado, multimercados]
+    explain: fundo que combina vários tipos de investimento
+  - term: crédito privado
+    forms: [crédito privado]
+    explain: dívida de empresas
+  # Added on 18/12/2026, when the judge (step 8) failed Albert's letter for it: the reason
+  # to reduce Brave I says the profile asks for a credit rating no one has confirmed.
+  - term: nota de crédito
+    forms: [nota de crédito, notas de crédito, rating]
+    explain: a avaliação de uma agência sobre o risco de quem deve não pagar
+  - term: commodities
+    forms: [commodities, commodity]
+    explain: produtos básicos como petróleo, minério e alimentos
+  - term: liquidez
+    forms: [liquidez]
+    explain: facilidade de resgatar o dinheiro
+
 # The email that carries the letter (src/render/email_draft.py). No numbers:
 # they are all in the checked PDF. No recipient: the advisor adds it and sends.
 email:

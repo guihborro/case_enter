@@ -13,6 +13,8 @@ goes to the advisor, and the v1 letter, which must fail them.
      only known tickers; no return of the month next to an IPCA of another month.
   4. Content: every suggested move and every point to talk about is in the
      text the LLM wrote; it is in Portuguese; it fits in two pages.
+  5. Plain words: the first time the text uses a market term of the glossary
+     (config/letter.yaml), the same sentence explains it with the glossary's words.
 """
 
 import re
@@ -23,12 +25,16 @@ from src.qa.check import Check
 from src.qa.numbers import key, readings
 from src.qa.text import english_words, normalize, plain
 
-MAX_WORDS = 550  # the LLM's text; with the table and the legal notice, two pages
+# The LLM's text. 550 until 18/12/2026; the glossary's explanations add 60 to 90 words, and the
+# PDF still had room (Albert's 2nd page ended 200 pt above the bottom). Two pages stay checked
+# on the PDF itself (step 7), which leaves a chart out before it ever cuts text.
+MAX_WORDS = 650
 # Digits glued to letters are names, not numbers: LREN3, C6, B3.
 NUMBER = re.compile(r"(?<![A-Za-z\d])\d(?:[\d.,]*\d)?")
 SIGNED = re.compile(r"(?:(?<=\s)|^|(?<=\())([+\-−])\s?(\d(?:[\d.,]*\d)?)", re.M)
 DATE = re.compile(r"\b\d{2}/\d{2}/\d{4}\b")
 TICKER = re.compile(r"\b[A-Z]{4}\d{1,2}\b")
+ABBREVIATIONS = ("S.A.", "p.p.", "Ltda.")  # a period inside a name or a unit, not a sentence end
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-ZÀ-Ý\"“(])|\n+")
 GREETING = re.compile(r"\b(?:Prezad[oa](?:\(a\))?|Car[oa](?:\(a\))?|Olá,?)\s+([A-ZÀ-Ý][a-zà-ÿ]+)")
 PROMISES = [
@@ -74,10 +80,38 @@ ELLIPSIS = re.compile(r"\.\.\.|…|\[\.\.\.\]")
 # Words that speak of what was left out of the month's return (on the text without accents).
 # Words that say a reduction goes on after this month (the monthly limit holds it back).
 NEXT_LETTER_WORDS = ["proxima carta", "proximas cartas", "proximo mes", "proximos meses", "nos proximos"]
-LEFT_OUT_WORDS = ["de fora", "fora do calculo", "fora desse calculo", "fora deste calculo", "restante", "sem retorno"]
-FAVOR_WORDS = ["favorec", "favoravel", "benefici", "impulsion", "vantag", "positivo para", "bom para", "ganhar com"]
+LEFT_OUT_WORDS = [
+    "de fora",
+    "fora do calculo",
+    "fora desse calculo",
+    "fora deste calculo",
+    "restante",
+    "sem retorno",
+    # "Não entram nesse cálculo os investimentos sem dado público" (Albert, 18/12/2026)
+    "nao entra",
+    "sem dado",
+    "falta de dado",
+    "sem rendimento",
+]
+# Where one clause ends and the next turns ("..., mas", "..., enquanto", ";"), on text without accents.
+CLAUSE_BREAK = re.compile(r";|,?\s+\b(?:mas|enquanto|porem|contudo|embora|no entanto|ja)\b")
+# Words that cheer, as whole words and not negated: "desfavorável" and "menos favorável" hold
+# "favorável" but say the opposite (test client beatriz, 18/12/2026).
+FAVOR = re.compile(
+    r"(?<!menos )(?<!nao )\b(?:favorec|favoravel|benefici|impulsion|vantag|positivo para|bom para|ganhar com)"
+)
 CHART = re.compile(r"\bgrafico", re.I)  # on the text without accents
 MARKUP = re.compile(r"\||\*\*|^#|^\s*[-*•]\s|\n", re.M)
+
+
+def names(text: str, anchors: list[str]) -> bool:
+    """Does the text name one of the anchors, as whole words? "Riza" is not in "desvalorizar".
+
+    Until 18/12/2026 this was a plain substring test: a sentence on the real losing value
+    ("o real deve se desvalorizar") counted as praise of Riza Lotus Plus.
+    """
+    lowered = plain(text)
+    return any(re.search(rf"(?<!\w){re.escape(plain(a))}(?!\w)", lowered) for a in anchors)
 
 
 def _is_year(value: float) -> bool:
@@ -105,8 +139,22 @@ def _fact_numbers(ctx: LetterContext) -> tuple[dict[float, list[list[str]]], set
 
 
 def sentences(text: str) -> list[str]:
-    """Split a text into sentences (and lines), the unit in which a number must find its anchor."""
-    return [s for s in SENTENCE_END.split(text) if s.strip()]
+    """Split a text into sentences (and lines), the unit in which a number must find its anchor.
+
+    A period that closes an abbreviation ("S.A.", "p.p.") does not end the sentence: with
+    the glossary, "CDB BANCO BTG PACTUAL S.A. (título emitido por um banco...)" was cut in
+    two, and the explanation landed in another sentence.
+    """
+    found: list[str] = []
+    for line in text.split("\n"):
+        merged: list[str] = []
+        for piece in SENTENCE_END.split(line):
+            if merged and merged[-1].rstrip().endswith(ABBREVIATIONS):
+                merged[-1] = f"{merged[-1]} {piece}"
+            else:
+                merged.append(piece)
+        found += [s for s in merged if s.strip()]
+    return found
 
 
 def number_checks(text: str, ctx: LetterContext) -> list[Check]:
@@ -124,7 +172,7 @@ def number_checks(text: str, ctx: LetterContext) -> list[Check]:
             values = [key(v) for v in readings(token)]
             matches = [a for v in values for a in anchors.get(v, [])]
             if not matches:
-                not_facts.append(token)
+                not_facts.append(f'{token} in "{sentence.strip()[:100]}"')
             elif not any(_is_year(v) for v in values) and [] not in matches:
                 words = {w for anchor_list in matches for w in anchor_list}
                 if not any(plain(w) in plain(sentence) for w in words):
@@ -133,7 +181,8 @@ def number_checks(text: str, ctx: LetterContext) -> list[Check]:
         Check(
             "every number is in the fact sheet",
             not not_facts and not unknown_dates,
-            f"not in the facts: {sorted(set(not_facts)) + unknown_dates or 'none'}",
+            "not in the facts (copy a facts[].value, never compute): "
+            + ("; ".join(sorted(set(not_facts)) + unknown_dates) if not_facts or unknown_dates else "none"),
         ),
         Check("signed numbers keep their sign", not wrong_sign, f"wrong sign: {wrong_sign or 'none'}"),
         Check(
@@ -211,25 +260,22 @@ def coherence_checks(written_sections: dict[str, str], ctx: LetterContext) -> li
     reduced = [m for m in ctx.moves if m.get("action") == "reduce"]
     cheered = []
     for sentence in sentences(written_sections.get("scenario", "")):
-        lowered = plain(sentence)
-        if any(w in lowered for w in FAVOR_WORDS):
-            cheered += [
-                f'{m["asset"]}: "{sentence.strip()[:120]}"'
-                for m in reduced
-                if any(plain(a) in lowered for a in m["anchors"])
-            ]
-    # A sentence that says "multimercado" may name only multimarket funds: an equity fund
-    # called multimarket passed every other check (test client beatriz, Opportunity Capital).
+        # Clause by clause: "favorece exportadoras como WEGE3, enquanto para PETR4 o cenário
+        # segue negativo" favors WEGE3, not PETR4 (test client beatriz, 18/12/2026).
+        for clause in CLAUSE_BREAK.split(plain(sentence)):
+            if FAVOR.search(clause):
+                cheered += [f'{m["asset"]}: "{sentence.strip()[:120]}"' for m in reduced if names(clause, m["anchors"])]
+    # "Multimercado" names the fund written nearest to it: an equity fund called multimarket
+    # passed every other check (test client beatriz, Opportunity Capital). Nearest and not
+    # any fund in the sentence: "Opportunity Capital caiu 4,13% e JGP Strategy, um fundo
+    # multimercado" is right, and the whole-sentence rule failed it twice in a row.
     misclassed = []
     for sentence in sentences("\n".join(written_sections.values())):
         lowered = plain(sentence)
-        if "multimercado" in lowered:
-            misclassed += [
-                f'{f["asset"]}: "{sentence.strip()[:120]}"'
-                for f in ctx.funds
-                if f["asset_class"] != "multimarket"
-                and any(re.search(rf"\b{re.escape(plain(a))}\b", lowered) for a in f["anchors"])
-            ]
+        for label in re.finditer(r"multimercado", lowered):
+            fund = nearest_fund(lowered, label.start(), label.end(), ctx.funds)
+            if fund and fund["asset_class"] != "multimarket":
+                misclassed.append(f'{fund["asset"]}: "{sentence.strip()[:120]}"')
     # With nothing the letter may name as left out (the matured CDB stays hidden until the
     # advisor confirms it), any word on what was left out is made up: Albert's letter said
     # "Não houve ativos sem retorno divulgado" while the month covered 87% of the invested total.
@@ -246,9 +292,7 @@ def coherence_checks(written_sections: dict[str, str], ctx: LetterContext) -> li
     continues_said = not ctx.continues or any(w in suggestions for w in NEXT_LETTER_WORDS)
     loss = ctx.largest_loss
     month = plain(written_sections.get("month", ""))
-    loss_named = loss is None or (
-        any(plain(a) in month for a in loss["anchors"]) and any(plain(size) in month for size in loss["sizes"])
-    )
+    loss_named = loss is None or (names(month, loss["anchors"]) and any(plain(size) in month for size in loss["sizes"]))
     return [
         Check(
             "the scenario does not favor an asset the plan suggests reducing",
@@ -256,14 +300,15 @@ def coherence_checks(written_sections: dict[str, str], ctx: LetterContext) -> li
             "; ".join(cheered) or "none",
         ),
         Check(
-            "a sentence that says multimercado names only multimarket funds",
+            "the fund written next to multimercado is a multimarket fund",
             not misclassed,
             "; ".join(misclassed) or "none",
         ),
         Check(
             "the month speaks of what was left out only when the letter may name it",
             not left_out_talk,
-            "; ".join(f'"{s}"' for s in left_out_talk) or "none",
+            "; ".join(f'remove this sentence, the letter may name nothing left out: "{s}"' for s in left_out_talk)
+            or "none",
         ),
         Check(
             "a reduction the monthly limit holds back is said to continue in the next letters",
@@ -332,9 +377,7 @@ def compliance_checks(text: str, ctx: LetterContext) -> list[Check]:
     sells = []
     for point in ctx.talk_points:
         for sentence in sentences(text):
-            if any(plain(a) in plain(sentence) for a in point["anchors"]) and any(
-                w in plain(sentence) for w in SELL_WORDS
-            ):
+            if names(sentence, point["anchors"]) and any(w in plain(sentence) for w in SELL_WORDS):
                 sells.append(f'{point["asset"]}: "{sentence.strip()[:120]}"')
     hidden = [
         h["asset"] for h in ctx.hidden if any(re.search(rf"\b{re.escape(plain(a))}\b", lowered) for a in h["anchors"])
@@ -357,9 +400,8 @@ def compliance_checks(text: str, ctx: LetterContext) -> list[Check]:
 
 def content_checks(written: str, ctx: LetterContext) -> list[Check]:
     """Every move and talk point is in the LLM's text, in Portuguese, within the word limit."""
-    lowered = plain(written)
-    missing_moves = [m["asset"] for m in ctx.moves if not any(plain(a) in lowered for a in m["anchors"])]
-    missing_points = [p["asset"] for p in ctx.talk_points if not any(plain(a) in lowered for a in p["anchors"])]
+    missing_moves = [m["asset"] for m in ctx.moves if not names(written, m["anchors"])]
+    missing_points = [p["asset"] for p in ctx.talk_points if not names(written, p["anchors"])]
     words = re.findall(r"[A-Za-zÀ-ÿ']+", written)
     english = english_words(written)
     return [
@@ -367,6 +409,115 @@ def content_checks(written: str, ctx: LetterContext) -> list[Check]:
         Check("every point to talk about is in the text", not missing_points, f"missing: {missing_points or 'none'}"),
         Check("written in Portuguese", not english, f"English words: {english or 'none'}"),
         Check(f"at most {MAX_WORDS} words", len(words) <= MAX_WORDS, f"{len(words)} words"),
+    ]
+
+
+def _term_pattern(form: str) -> re.Pattern:
+    """A glossary form as a whole word, on plain text. Followed by "+", it is a rate
+    ("IPCA + 7,47% ao ano") or part of a bond's name, not the term."""
+    rate = "" if form.endswith("+") else r"(?!\s*\+)"
+    return re.compile(rf"(?<![\w.]){re.escape(plain(form))}(?!\w){rate}")
+
+
+def first_uses(text: str, glossary: list[dict]) -> dict[str, str]:
+    """Each glossary term the text uses -> the sentence where it first appears.
+
+    Longer forms are found first and blanked out, so "Tesouro IPCA+ 2029" is the
+    bond and not a use of "IPCA". Words inside a quote are the research report's and
+    are left out: asked to explain a term found in a quote, gpt-4.1 wrote the
+    explanation inside the quote in 4 of 5 letters (test client beatriz), even after
+    the correction, and a changed quote fails its own check. A term the letter
+    writes in its own words is explained there.
+    """
+    patterns = term_patterns(glossary)
+    first: dict[str, str] = {}
+    for sentence in sentences(text):
+        for term in terms_in(sentence, patterns):
+            first.setdefault(term, sentence.strip())
+    return first
+
+
+def term_patterns(glossary: list[dict]) -> list[tuple[re.Pattern, str]]:
+    """(pattern, term) for every form of every term, the longest forms first."""
+    forms = sorted(((form, g["term"]) for g in glossary for form in g["forms"]), key=lambda f: -len(f[0]))
+    return [(_term_pattern(form), term) for form, term in forms]
+
+
+def terms_in(sentence: str, patterns: list[tuple[re.Pattern, str]]) -> list[str]:
+    """The glossary terms a sentence uses, in the order of the patterns, quotes left out.
+
+    Each match is blanked out before the shorter forms are tried, so the bond
+    "Tesouro IPCA+" is not also a use of "IPCA".
+    """
+    lowered = plain(QUOTE.sub(lambda m: " " * len(m.group(0)), sentence))
+    found = []
+    for pattern, term in patterns:
+        if pattern.search(lowered):
+            found.append(term)
+            lowered = pattern.sub(lambda m: " " * len(m.group(0)), lowered)
+    return found
+
+
+def misplaced_explanations(text: str, glossary: list[dict]) -> list[str]:
+    """Each explanation in parentheses written in a sentence without its own term.
+
+    Albert's letter on 18/12/2026 wrote "A inflação (a inflação oficial)": the IPCA's
+    explanation (then "a inflação oficial") after a word that is not the IPCA. An explanation written again later
+    is allowed: a check that asked for one only failed 8 of 10 letters on the first
+    try, and gpt-4.1 kept explaining CDB and Tesouro IPCA+ again in the suggestions
+    even after the correction. Explaining twice costs a few words, not clarity.
+    """
+    patterns = term_patterns(glossary)
+    problems = []
+    for g in glossary:
+        opener = plain("(" + " ".join(g["explain"].split()))
+        found = [s.strip() for s in sentences(text) if opener in plain(" ".join(s.split()))]
+        problems += [
+            f'{g["term"]}: "{s[:120]}" (this sentence does not say {g["term"]}: delete '
+            f'"({g["explain"]})" from it, and never put it inside a quote)'
+            for s in found
+            if g["term"] not in terms_in(s, patterns)
+        ]
+    return problems
+
+
+def nearest_fund(lowered: str, start: int, end: int, funds: list[dict]) -> dict | None:
+    """The fund whose name is written nearest to lowered[start:end], or None if no fund is named."""
+    distances = [
+        (max(m.start() - end, start - m.end(), 0), fund)
+        for fund in funds
+        for anchor in fund["anchors"]
+        for m in re.finditer(rf"\b{re.escape(plain(anchor))}\b", lowered)
+    ]
+    return min(distances, key=lambda d: d[0])[1] if distances else None
+
+
+def glossary_checks(written: str, ctx: LetterContext) -> list[Check]:
+    """The first time the LLM's text uses a glossary term, the same sentence has its explanation.
+
+    The judge scored clarity 3 in every letter for an unexplained term, though the
+    prompt asked to explain each one: an explanation written once in config is
+    something code can check. The explanation may come before or after the term.
+    """
+    explain = {g["term"]: g["explain"] for g in ctx.glossary}
+    first = first_uses(written, ctx.glossary)
+    missing = [
+        f'{term}: "{sentence[:120]}" (explain it in this sentence with "{explain[term]}")'
+        for term, sentence in first.items()
+        if plain(" ".join(explain[term].split())) not in plain(" ".join(sentence.split()))
+    ]
+    misplaced = misplaced_explanations(written, ctx.glossary)
+    return [
+        Check(
+            "every market term is explained the first time, with the glossary's words",
+            not missing,
+            "; ".join(missing) or f"explained: {sorted(first) or 'no term used'}",
+        ),
+        Check(
+            "each explanation sits with its own term",
+            not misplaced,
+            "; ".join(misplaced) or "none",
+        ),
     ]
 
 
@@ -382,5 +533,6 @@ def check_text(full_text: str, written: str | dict[str, str], ctx: LetterContext
         + people_checks(full_text, ctx)
         + compliance_checks(full_text, ctx)
         + content_checks(written_text, ctx)
+        + glossary_checks(written_text, ctx)
         + (style_checks(sections, ctx) + coherence_checks(sections, ctx) if sections else [])
     )

@@ -8,6 +8,7 @@ or statement, and no asset the advisor must confirm first.
 
 from src import format_br as br
 from src.letter.facts import CLASSES, LetterContext, talk_points
+from src.letter.letter_checks import first_uses
 from src.letter.names import short_name
 from src.research.macro_schema import MacroView
 
@@ -85,6 +86,64 @@ def scenario(candidates: dict, macro: MacroView | None, hidden: set[str], reduce
     return themes
 
 
+def written_with_explanation(name: str, glossary_terms: list[dict]) -> dict:
+    """{"write_it_as": "CDB BANCO BTG PACTUAL S.A. (título emitido por um banco, que paga juros)"}
+    when the name holds a glossary term, else {}.
+
+    The month paragraph names the assets left out of the month, and it comes first, so
+    their names are where a term most often appears for the first time. With only the
+    glossary's in_asset_names, gpt-4.1 still left the CDB unexplained in 5 of 5 first
+    attempts (test client beatriz); code writes the text to copy.
+    """
+    explanations = [g["explain"] for g in glossary_terms if g["term"] in first_uses(name, [g])]
+    return {"write_it_as": f"{name} ({'; '.join(explanations)})"} if explanations else {}
+
+
+def left_out_of_month(ctx: LetterContext, metrics: dict, hidden: set[str]) -> dict:
+    """{"without_month_return": [...]} with each asset left out of the month and its why, or {}.
+
+    With nothing the letter may name (Albert: only the matured CDB, hidden until the
+    advisor confirms it), the key is left out instead of sent empty: with an empty
+    list and a rule saying "say nothing", gpt-4.1 still wrote "Nenhum investimento
+    ficou de fora do cálculo" in 3 of 5 first attempts, which is false.
+    """
+    items = [
+        {
+            "asset": short_name(x["name"]),
+            "why": WHY_NO_RETURN[x["reason"]],
+            **written_with_explanation(short_name(x["name"]), ctx.glossary),
+        }
+        for x in metrics["month"]["all_with_data"]["without_return"]
+        if x["name"] not in hidden
+    ]
+    return {"without_month_return": items} if items else {}
+
+
+def glossary(ctx: LetterContext, metrics: dict, plan: dict) -> list[dict]:
+    """The glossary for the LLM, with the asset names of this letter that contain each term.
+
+    An asset's name is text the reader sees: "CDB BANCO BTG PACTUAL S.A." uses CDB.
+    gpt-4.1 explained the term in the prose and missed it in the name in 5 of 5
+    first attempts (test client beatriz), so code names those assets.
+    """
+    hidden = {h["asset"] for h in ctx.hidden}
+    names = {short_name(p["name"]) for p in metrics["positions"] if p["name"] not in hidden}
+    names |= {short_name(m["asset"]) for m in plan["moves"]} | {p["asset"] for p in ctx.talk_points}
+    return [
+        {
+            "term": g["term"],
+            "also_written": [form for form in g["forms"] if form != g["term"]],
+            "explain_with": g["explain"],
+            **(
+                {"in_asset_names": found}
+                if (found := sorted(n for n in names if g["term"] in first_uses(n, [g])))
+                else {}
+            ),
+        }
+        for g in ctx.glossary
+    ]
+
+
 def brief(
     ctx: LetterContext,
     metrics: dict,
@@ -109,6 +168,7 @@ def brief(
             "compare_with": profile["benchmarks"] + ["Ibovespa only for the stock part"],
         },
         "facts": [{"value": f.value, "means": f.label, "name_it_with": f.anchors} for f in ctx.facts],
+        "glossary": glossary(ctx, metrics, plan),
         "month": {
             "positions": [
                 {
@@ -119,11 +179,7 @@ def brief(
                 for p in metrics["positions"]
                 if p["name"] not in hidden
             ],
-            "without_month_return": [
-                {"asset": short_name(x["name"]), "why": WHY_NO_RETURN[x["reason"]]}
-                for x in metrics["month"]["all_with_data"]["without_return"]
-                if x["name"] not in hidden
-            ],
+            **left_out_of_month(ctx, metrics, hidden),
         },
         "scenario": scenario(
             candidates, macro, hidden, reduced={m["asset"] for m in plan["moves"] if m["action"] == "reduce"}

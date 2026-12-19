@@ -41,10 +41,13 @@ def test_the_status_says_what_is_left_to_confirm(out_dir):
     pending = sheet.status(letter(out_dir), None, {"pages": 2})
     assert not pending["ready"] and pending["label"] == "Pendente: confirme 4 pontos antes do envio"
     done = {**letter(out_dir), "alerts": {"to_confirm": [], "confirmed": []}}
-    judge = {"lowest": 3, "average": 4.6, "to_read": ["clarity"], "scores": {"clarity": {"label": "Clareza"}}}
+    judge = {
+        "failed": ["clarity"],
+        "verdicts": {"clarity": {"label": "Clareza", "verdict": "fail"}, "tone": {"label": "Tom", "verdict": "pass"}},
+    }
     ready = sheet.status(done, judge, {"pages": 2})
     assert ready["ready"] and ready["label"] == "Pronta para envio"
-    assert ready["judge"] == {"lowest": 3, "average": "4,6"} and ready["to_read"] == ["Clareza"]
+    assert ready["judge"] == {"passed": 1, "total": 2} and ready["to_read"] == ["Clareza"]
 
 
 def test_each_suggestion_says_why_and_what_the_advisor_may_decide(out_dir):

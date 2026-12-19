@@ -9,9 +9,123 @@ entry says "this commit"; the next commit replaces that with its hash. Times are
 Brasília time. Decisions marked *Guilherme* were his call; the rest followed
 rules already agreed (`CLAUDE.md`, "Decisões").
 
+## 2026-12-19
+
+### this commit · Plain words checked in code (a glossary), and a judge that says pass or fail, measured on labeled letters
+
+Built on 18/12 (from 19:40) and 19/12 (to 00:30).
+
+- **What, part 1: a glossary the letter must follow** (step 6).
+  - `config/letter.yaml` → `glossary`: 14 market terms (Tesouro IPCA+, Tesouro
+    Selic, CDB, FGC, CDI, Selic, IPCA, Ibovespa, pontos percentuais,
+    multimercado, crédito privado, nota de crédito, commodities, liquidez), each
+    with the ways it is written and a short explanation in plain Portuguese.
+    The wording is a HYPOTHESIS, to review with compliance.
+  - The brief sends it to the LLM (`glossary` in `src/letter/brief.py`), with
+    the asset names that hold a term ("CDB BANCO BTG PACTUAL S.A." uses CDB).
+  - Two new letter checks (28 in all): the first time the LLM's text uses a
+    term, the same sentence carries its explanation, word for word; and an
+    explanation in parentheses sits with its own term. Longer forms are found
+    first ("Tesouro IPCA+ 2029" is the bond, not the IPCA; "IPCA + 7,47%" is a
+    rate). Words inside a quote are not checked, and explaining a term again
+    later is allowed (both measured, below).
+  - The word limit went from 550 to 650: the explanations add 60 to 90 words.
+    Two pages are still checked on the PDF; Albert's second page ended 200
+    points above the bottom.
+  - Prompt (`write_letter`): a "Plain words" block replaced "explain each
+    technical term"; the sign rule merged into the copy rule (they fought:
+    "caíram -5,94%"); a date only as a fact writes it; with nothing left out of
+    the month that the letter may name, the brief leaves the list out instead
+    of sending it empty; the reduction that goes on is "a suggestion that will
+    likely come back", with the real reason (each letter moves only a part).
+- **What, part 2: the judge gives pass or fail** (step 8).
+  - Per criterion: the weakest passage, then a critique in Portuguese (for a
+    fail: the problem and the fix), then the verdict. `judge.json` holds
+    `verdicts` and `failed` (no more `scores`, `lowest`, `average`).
+  - Rules: read every paragraph, the closing included; a passage that works but
+    could be better passes, with the improvement in the critique.
+  - The advisor sheet shows "N de 4 critérios aprovados", what to read first,
+    and Aprovado/Reprovado per criterion; `run.py` prints the verdicts.
+  - `scripts/eval_judge.py` rewritten: labeled letters, both clients, and two
+    numbers per criterion: the share of broken criteria failed (TPR) and of
+    sound ones passed (TNR).
+  - `rivet.project_with_model` can now make a gpt-5.x copy for evaluations (the
+    API's US host, no temperature or token limit; Rivet 1.25 sends both to any
+    model but o1/o3/o4). Tested.
+- **Why, and who decided:** *Guilherme* asked to improve the judge and the
+  recommending LLM from the research on market practice ("Sim, siga" to the
+  glossary and the judge, 18/12). The judge gave clarity 3 to nearly every
+  letter for an unexplained term, though the prompt asked to explain each one:
+  asking is not checking. The 1-5 scale said neither what was wrong nor whether
+  to act; the practice for LLM judges (Hamel Husain and Eugene Yan on LLM
+  evaluation; the CheckEval paper) is a yes or no with a critique, measured
+  against labels. Claude labeled the letters (provisional; the advisors should
+  label blind before the verdicts order a real queue) and chose to keep gpt-4.1
+  as the judge.
+- **Found by measuring** (`scripts/eval_letter.py --scenarios albert beatriz`,
+  10 letters per client, and the judge's measurement):
+  1. Five flaws in older checks, each now fixed and tested: "Riza" matched
+     inside "desvalorizar" (anchors now match whole words); the sentence
+     splitter cut at "S.A. ("; "desfavorável" and "menos favorável" read as
+     praise; a sentence that favored WEGE3 and then said the plan reduces PETR4
+     failed the coherence check (now clause by clause); and "Opportunity
+     Capital caiu 4,13% e JGP Strategy, um fundo multimercado" failed twice in a
+     row ("multimercado" now goes with the fund written nearest to it).
+  2. Asked to explain a term found inside a quote, gpt-4.1 wrote the
+     explanation inside the quote in 4 of 5 letters, and a changed quote fails
+     its own check: words inside a quote are left out of the glossary check.
+  3. A check for "explained once" failed 8 of 10 first tries, and gpt-4.1 kept
+     explaining CDB and Tesouro IPCA+ again even after the correction: dropped,
+     since a repeated explanation costs words, not clarity.
+  4. "A inflação (a inflação oficial)", the IPCA's explanation after the plain
+     word, in 4 of 10 letters: the new check, and the IPCA's explanation became
+     "o índice oficial de inflação" (then 1 of 10, fixed by the correction).
+  5. With an empty list of what was left out, the letter still said "Nenhum
+     investimento ficou de fora" or "Não entram nesse cálculo os investimentos
+     sem dado público" (false: the matured CDB is hidden): the list now goes
+     only when it has items, and the left-out words grew.
+  6. The judge found two things the letter should fix, and they were fixed:
+     "nota de crédito" unexplained (now in the glossary), and "a redução
+     continua nas próximas cartas" read as a decision already made.
+- **Measured: the letter** (gpt-4.1, 10 per client):
+
+  | | Albert 1st try | accepted | words | Beatriz 1st try | accepted | words |
+  |---|---|---|---|---|---|---|
+  | Before (6cb2766) | 7/10 | 9/10 | 556 | 0/10 | 10/10 | 517 |
+  | After | 7/10 | 10/10 | 601 | 9/10 | 9/10 | 575 |
+
+  Beatriz's 0/10 before was the doubled sign in every first try.
+- **Measured: the judge** (2 clients × (the letter + 8 copies broken on one
+  criterion, two ways each), 3 runs per letter, 54 calls per model):
+
+  | Judge | Fails what is broken | Passes what is fine |
+  |---|---|---|
+  | gpt-4.1, first rules ("when in doubt, fail") | 40/48 (83%) | 20/24 (83%) |
+  | gpt-5.4-mini, first rules | 47/48 (98%) | 15/20 (75%) |
+  | gpt-4.1, final rules | 41/48 (85%) | 24/24 (100%) |
+  | gpt-5.4-mini, final rules | 42/48 (88%) | 20/24 (83%) |
+
+  gpt-4.1 still misses Beatriz's cold copy (3 of 3) and her moves without
+  reasons (it took a reason from another paragraph). gpt-5.4-mini failed
+  Beatriz's real letter for a quote full of market terms ("Selic terminal",
+  "p.p.", "política monetária"): a real problem the glossary cannot see, since a
+  quote must stay literal. Next: pick quotes without jargon. No sign that
+  gpt-4.1 favors its own letters on these labels. About 2,150 tokens per call.
+- **Albert:** plan unchanged (reduce Brave 12,000 and Riza 10,000; CDB 48%,
+  Tesouro IPCA+ 2029 32%, Ibiuna 20%). Letter: 28 checks, 783 words with table
+  and footer, 2 pages with the 3 charts; every term explained (CDI, pontos
+  percentuais, Selic, IPCA, nota de crédito, crédito privado, CDB, Tesouro
+  IPCA+, multimercado); judge passes all 4 criteria.
+- **Beatriz:** plan unchanged. 28 checks, 818 words, 2 pages with the 3 charts;
+  judge passes all 4.
+- **Checked:** 229 tests (13 new), ruff; both clients from the cache; both
+  letters and Albert's sheet read; the report rebuilt in 2 pages (table cells
+  and three end-of-paragraph words shortened: the table on page 1 cannot break,
+  so one more line pushed it whole to page 2).
+
 ## 2026-12-18
 
-### this commit · The plan's agent rebuilt from market practice: order, spread, what the month leaves
+### 19:36 · 6cb2766 · The plan's agent rebuilt from market practice: order, spread, what the month leaves
 
 - **What:** the `recommend` step (step 5), its prompt and its checks.
   - **Prompt** (graph `recommend`): rewritten in the structure of OpenAI's GPT-4.1

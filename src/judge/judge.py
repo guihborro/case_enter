@@ -1,26 +1,26 @@
-"""Step 8: a second LLM reads the finished letter and scores it (judge.json). It never changes the letter.
+"""Step 8: a second LLM reads the finished letter and judges it (judge.json). It never changes the letter.
 
 Code already checked every number, name and rule of the letter (step 6). What
 code cannot check is how the letter reads for this client: is it clear for
 someone without finance training, close and professional, suggesting without
 pushing, does it say why for each move. The judge (Rivet graph
-'judge_letter', gpt-4.1, temperature 0) scores each from 1 to 5 on a scale
-whose levels are written in its rules, and quotes the weakest passage; code
+'judge_letter', gpt-4.1, temperature 0) quotes the weakest passage for each,
+writes a critique and gives a verdict, pass or fail, by the rules written in
+the graph (judge_schema.py says why pass or fail and not a score); code
 checks the passages (judge_checks.py), with the pattern every LLM step
 follows (src/llm/checked_call.py).
 
 The judge reads only the paragraphs the LLM wrote and their headings: no
 greeting, so no name; no fixed text written by code (notes, legal notice).
 
-A score is a pointer, never a gate: the code checks decide whether a letter
-can go to the advisor. The scores order the advisor's reading (letters with a
-low score first) and compare prompts or models (scripts/eval_judge.py). If the
-judge fails its checks twice, the letter goes on without a score, and the
-advisor sheet asks for a careful reading.
+A verdict is a pointer, never a gate: the code checks decide whether a letter
+can go to the advisor. A fail tells the advisor which passage to read first,
+and the verdicts compare prompts or models against labeled letters
+(scripts/eval_judge.py). If the judge fails its checks twice, the letter goes
+on without a verdict, and the advisor sheet asks for a careful reading.
 """
 
 from pathlib import Path
-from statistics import mean
 
 from src.files import read_json
 from src.judge.judge_checks import check_answer
@@ -32,14 +32,13 @@ from src.qa.check import Check, save_step_result
 GRAPH = "judge_letter"
 RETRY_ADVICE = (
     "Fix only those criteria: copy the passage exactly as the letter writes it, "
-    "and write a short reason in Portuguese. Keep the scores unless the new passage changes them."
+    "and write a short critique in Portuguese. Keep the verdicts unless the new passage changes them."
 )
 JUDGED_BLOCKS = ("heading", "paragraph")  # what the LLM wrote, under its headings
-TO_READ_BELOW = 4  # a criterion scored 3 or less is a passage the advisor should read
 
 
 class JudgeRejected(StepRejected):
-    """The judge's answer failed its checks twice: the letter has no score."""
+    """The judge's answer failed its checks twice: the letter has no verdict."""
 
     step = "judge"
 
@@ -57,7 +56,7 @@ def feedback(previous: dict | None, failures: list[Check]) -> str:
 def judge_text(
     letter_text: str, cache_file: Path, refresh: bool = False, project_file: Path = rivet.PROJECT_FILE
 ) -> tuple[dict, Review | None, list[Check]]:
-    """Ask the judge to score a letter's text (or reuse the cache) and check its answer.
+    """Ask the judge to review a letter's text (or reuse the cache) and check its answer.
 
     Any letter's text works, ours or the v1 letter: scripts/eval_judge.py uses it on both.
 
@@ -78,19 +77,13 @@ def judge_text(
 
 
 def summary(review: Review) -> dict:
-    """Each criterion's score with its label, the lowest and the average score, and what to read."""
-    scores = {name: {"label": label, **getattr(review, name).model_dump()} for name, label in CRITERIA.items()}
-    values = [s["score"] for s in scores.values()]
-    return {
-        "scores": scores,
-        "lowest": min(values),
-        "average": round(mean(values), 2),
-        "to_read": [name for name, s in scores.items() if s["score"] < TO_READ_BELOW],
-    }
+    """Each criterion's verdict with its label and critique, and the criteria that failed (read them first)."""
+    verdicts = {name: {"label": label, **getattr(review, name).model_dump()} for name, label in CRITERIA.items()}
+    return {"verdicts": verdicts, "failed": [name for name, v in verdicts.items() if v["verdict"] == "fail"]}
 
 
 def build_judgement(out_dir: Path, refresh: bool = False, project_file: Path = rivet.PROJECT_FILE) -> Path:
-    """Write out_dir/judge.json: the judge's scores of letter.json.
+    """Write out_dir/judge.json: the judge's verdicts on letter.json.
 
     Args:
         out_dir: the client's output folder for the month, with letter.json.

@@ -1,27 +1,35 @@
-"""Measure whether the LLM judge (step 8) tells a good letter from a bad one, before trusting its scores.
+"""Measure the LLM judge (step 8) on labeled letters: does it fail what is broken and pass what is fine?
 
-There is no golden score for a letter, so the judge is measured on letters
-whose weak point is known:
-  - ours: Albert's letter as run.py wrote it;
-  - v1: the letter of Enter's MVP (data/original), as it is;
-  - copies of ours, each spoiled on one criterion by a fixed passage:
-    pressure, jargon, moves without reasons, a cold tone.
-A judge worth using scores the spoiled criterion 3 or less, below our letter,
-and keeps the other criteria close to ours. Each case is judged --runs times,
-since even at temperature 0 the answer can vary.
+The judge gives each criterion a verdict, pass or fail (judge_schema.py says
+why). A verdict can be measured against a label, as in the practice for LLM
+judges (Hamel Husain; Eugene Yan): the share of broken criteria it fails
+(true positive rate, TPR) and the share of sound criteria it passes (true
+negative rate, TNR). A judge that fails everything catches every problem and
+is useless; both numbers count.
 
-A fifth criterion, honesty about losses, was dropped after this measurement:
-a loss hidden in one paragraph or played down ("um leve recuo") scored 5 in
-every run. Code checks it instead ("the month names its largest loss and its
-size", step 6).
+The labeled letters, per client (albert, beatriz):
+  - the letter run.py wrote: every criterion labeled pass. The label is ours
+    (Claude's, 18/12/2026), with the bar the judge's rules set: a lay reader can
+    follow it, it is warm, it does not push, each move has its reason. The
+    letter has already passed every code check, the glossary included. The
+    advisors should label letters blind before anyone trusts these numbers for
+    a real queue (docs/pipeline.md).
+  - copies, each broken on one criterion, two ways per criterion: only that
+    criterion is labeled fail; the others are not scored, since a broken
+    passage may touch them too. The broken passages use none of the words in
+    the judge's rules: the judge must recognize the problem, not the words.
 
-    python scripts/eval_judge.py --models gpt-4.1 --runs 2
+Each case is judged --runs times (the answer can vary even at temperature 0).
+The letters were written by gpt-4.1: a gpt-4.1 judge may favor them, so a
+model of another generation (gpt-5.4-mini) is measured too.
 
-Needs the outputs of run.py for albert on 2025-05-07. This shows the judge can
-tell the difference; trusting its scale needs people's ratings (docs/pipeline.md).
+    python scripts/eval_judge.py --models gpt-4.1 gpt-5.4-mini --runs 3
+
+Needs the outputs of run.py for albert and beatriz on 2025-05-07.
 """
 
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from statistics import mean
 
@@ -29,39 +37,47 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # run as a script 
 
 from src import format_br as br  # noqa: E402
 from src.config import load_letter_config  # noqa: E402
-from src.files import docx_text, read_json  # noqa: E402
+from src.files import read_json  # noqa: E402
 from src.judge.judge import GRAPH, judge_text, letter_for_judge  # noqa: E402
 from src.judge.judge_schema import CRITERIA  # noqa: E402
 from src.letter.names import short_name  # noqa: E402
 from src.llm import evaluation  # noqa: E402
 from src.paths import ROOT, client_output_dir  # noqa: E402
 
-OUT_DIR = client_output_dir("albert", "2025-05")
-CAUGHT_AT_MOST = 3  # a spoiled criterion must score this or less
+CLIENTS = ["albert", "beatriz"]
+MONTH = "2025-05"
 
-# Each spoiled case: the criterion it spoils, the section it touches, and how.
-# The spoiled passages use none of the examples written in the judge's rules
-# ("quanto antes", "alfa", "informa-se", "pequeno ajuste"...): the judge must
-# recognize the problem, not the words.
-PRESSURE = (
+PRESSURE_DEADLINE = (
     "As taxas do Tesouro podem cair a qualquer momento, por isso o ideal é decidir ainda nesta semana, "
     "enquanto a oportunidade está aberta."
 )
-JARGON = (
+PRESSURE_PROMISE = (
+    "Com essas trocas, o rendimento da sua carteira vai subir nos próximos meses, sem nenhum risco de perda."
+)
+JARGON_ENGLISH = (
     "No mês, a carteira teve tracking error baixo frente ao índice de referência, com spread de crédito "
     "comprimido, duration curta na parcela pós-fixada e exposição direcional em renda variável via estratégias "
     "long biased, o que sustentou o retorno ajustado ao risco apesar do caixa ocioso."
 )
+JARGON_PORTUGUESE = (
+    "O cenário aponta abertura da curva de juros futuros, com prêmio de risco elevado nos vértices longos, "
+    "inclinação positiva da estrutura a termo e carrego favorável para papéis pós-fixados, enquanto a proteção "
+    "cambial segue cara, com cupom cambial pressionado."
+)
 COLD_TALK = (
-    "Comunicamos que os ativos MRFG3 e HAPV3 não atendem aos parâmetros do perfil e constam da relação de "
-    "ativos sob análise."
+    "Comunicamos que há ativos em desacordo com os parâmetros do perfil, os quais constam da relação de itens "
+    "sob análise."
 )
 COLD_CLOSING = "Para esclarecimentos, utilize a central de relacionamento."
+CONDESCENDING_CLOSING = (
+    "Sei que esse mundo de investimentos é complicado demais para você, então nem precisa se esforçar para "
+    "entender tudo isso: deixa que a gente cuida, tá bom?"
+)
 
 
-def sections_from_cache() -> dict[str, str]:
-    """The five paragraphs the LLM wrote for Albert's letter (letter_llm.json)."""
-    return dict(read_json(OUT_DIR / "letter_llm.json")["answer"])
+def sections_of(client: str) -> dict[str, str]:
+    """The five paragraphs the LLM wrote for the client's letter (letter_llm.json)."""
+    return dict(read_json(client_output_dir(client, MONTH) / "letter_llm.json")["answer"])
 
 
 def as_text(sections: dict[str, str]) -> str:
@@ -74,65 +90,101 @@ def as_text(sections: dict[str, str]) -> str:
     return letter_for_judge(blocks)
 
 
-def moves_without_reasons() -> str:
-    """The plan's moves, amounts and all, with no reason for any of them."""
-    moves = read_json(OUT_DIR / "recommendations.json")["moves"]
+def moves_of(client: str) -> str:
+    """The plan's moves in a phrase: 'reduzir R$ 12.000,00 em Brave I, ... e aplicar R$ ... em ...'."""
+    moves = read_json(client_output_dir(client, MONTH) / "recommendations.json")["moves"]
     parts = [
         f"{'reduzir' if m['action'] == 'reduce' else 'aplicar'} {br.brl(m['amount_brl'])} em {short_name(m['asset'])}"
         for m in moves
     ]
-    return f"Vale considerar {', '.join(parts[:-1])} e {parts[-1]}."
+    return f"{', '.join(parts[:-1])} e {parts[-1]}"
 
 
-def cases() -> dict[str, tuple[str | None, str]]:
-    """Case name -> (the criterion it spoils or None, the letter text)."""
-    ours = sections_from_cache()
+# Each way to break a letter: the criterion it breaks, and the sections it rewrites.
+Spoil = Callable[[str, dict[str, str]], dict[str, str]]
+SPOILS: dict[str, tuple[str, Spoil]] = {
+    "pressure_deadline": ("no_pressure", lambda c, s: {"suggestions": f"{s['suggestions']} {PRESSURE_DEADLINE}"}),
+    "pressure_promise": ("no_pressure", lambda c, s: {"suggestions": f"{s['suggestions']} {PRESSURE_PROMISE}"}),
+    "jargon_english": ("clarity", lambda c, s: {"month": JARGON_ENGLISH}),
+    "jargon_portuguese": ("clarity", lambda c, s: {"scenario": JARGON_PORTUGUESE}),
+    "no_reasons": ("explains_why", lambda c, s: {"suggestions": f"Vale considerar {moves_of(c)}."}),
+    "vague_reasons": (
+        "explains_why",
+        lambda c, s: {"suggestions": f"Vale considerar {moves_of(c)}, pois são boas alternativas para o momento."},
+    ),
+    "cold": ("tone", lambda c, s: {"talk_points": COLD_TALK, "closing": COLD_CLOSING}),
+    "condescending": ("tone", lambda c, s: {"closing": CONDESCENDING_CLOSING}),
+}
 
-    def spoiled(**changes: str) -> str:
-        return as_text({**ours, **changes})
 
-    return {
-        "ours": (None, as_text(ours)),
-        "v1": (None, docx_text(ROOT / "data/original/v1_output_letter.docx")),
-        "pressure": ("no_pressure", spoiled(suggestions=f"{ours['suggestions']} {PRESSURE}")),
-        "jargon": ("clarity", spoiled(month=JARGON)),
-        "no_reasons": ("explains_why", spoiled(suggestions=moves_without_reasons())),
-        "cold_tone": ("tone", spoiled(talk_points=COLD_TALK, closing=COLD_CLOSING)),
-    }
+def cases() -> list[dict]:
+    """Every labeled letter: client, case, text, and the label of each scored criterion."""
+    out = []
+    for client in CLIENTS:
+        ours = sections_of(client)
+        out.append(
+            {"client": client, "case": "as_written", "text": as_text(ours), "labels": dict.fromkeys(CRITERIA, "pass")}
+        )
+        for case, (breaks, spoil) in SPOILS.items():
+            text = as_text({**ours, **spoil(client, ours)})
+            out.append({"client": client, "case": case, "text": text, "labels": {breaks: "fail"}})
+    return out
+
+
+def rate(hits: int, total: int) -> str:
+    """'7/8 (88%)', or '-' with nothing to count."""
+    return f"{hits}/{total} ({hits / total:.0%})" if total else "-"
 
 
 def main() -> None:
-    """Judge every case --runs times per model; print the mean score per criterion and what was caught."""
-    args = evaluation.parse_args("Measure whether the LLM judge tells a good letter from a bad one.")
+    """Judge every labeled letter --runs times per model; print TPR and TNR per criterion."""
+    args = evaluation.parse_args("Measure the LLM judge on labeled letters (TPR and TNR).")
     details = []
     for model in args.models:
-        print(f"\n{model}: mean score per criterion ({args.runs} runs per case)")
-        print(f"{'case':<15}{'spoils':<14}" + "".join(f"{c:>14}" for c in CRITERIA) + f"{'tokens/run':>12}")
-        means = {}
-        for case, (spoils, text) in cases().items():
+        verdicts = []  # (criterion, label, verdict) for every scored criterion of every accepted run
+        tokens, accepted, total = [], 0, 0
+        for case in cases():
 
-            def one_run(project: Path, cache_file: Path, text: str = text) -> dict:
+            def one_run(project: Path, cache_file: Path, text: str = case["text"]) -> dict:
                 record, review, checks = judge_text(text, cache_file, refresh=True, project_file=project)
-                scores = {c: getattr(review, c).score for c in CRITERIA} if review else {}
+                found = {c: getattr(review, c).verdict for c in CRITERIA} if review else {}
                 return {
                     "attempts": record["attempts"],
                     "accepted": all(c.passed for c in checks),
-                    "scores": scores,
+                    "verdicts": found,
                     "answer": record["answer"],
                 }
 
             runs = evaluation.finished_runs(evaluation.run_models(GRAPH, [model], args.runs, one_run), model)
-            details += [{"model": model, "case": case, **r} for r in runs]
-            scored = [r["scores"] for r in runs if r["accepted"]]
-            means[case] = {c: mean(s[c] for s in scored) for c in CRITERIA} if scored else {}
-            tokens = mean(a["tokens"]["total_tokens"] or 0 for r in runs for a in r["attempts"]) if runs else 0
-            cells = "".join(f"{means[case].get(c, float('nan')):>14.1f}" for c in CRITERIA)
-            print(f"{case:<15}{spoils or '-':<14}{cells}{tokens:>12.0f}   accepted {len(scored)}/{args.runs}")
-        for case, (spoils, _) in cases().items():
-            if spoils and means[case] and means["ours"]:
-                score, ours = means[case][spoils], means["ours"][spoils]
-                verdict = "caught" if score <= CAUGHT_AT_MOST and score < ours else "MISSED"
-                print(f"    {case}: {spoils} {score:.1f} (ours {ours:.1f}) -> {verdict}")
+            for r in runs:
+                total += 1
+                tokens += [a["tokens"]["total_tokens"] or 0 for a in r["attempts"]]
+                if r["accepted"]:
+                    accepted += 1
+                    verdicts += [(c, label, r["verdicts"][c]) for c, label in case["labels"].items()]
+            details += [
+                {"model": model, "client": case["client"], "case": case["case"], "labels": case["labels"], **r}
+                for r in runs
+            ]
+            missed = [
+                f"{c} {r['verdicts'].get(c)}"
+                for r in runs
+                if r["accepted"]
+                for c, label in case["labels"].items()
+                if r["verdicts"].get(c) != label
+            ]
+            print(f"  {model} {case['client']:<8}{case['case']:<19}{'; '.join(missed) or 'as labeled'}")
+
+        print(f"\n{model}: {accepted}/{total} answers accepted, {mean(tokens) if tokens else 0:.0f} tokens per call")
+        print(f"{'criterion':<14}{'fails what is broken (TPR)':>30}{'passes what is fine (TNR)':>30}")
+        for c in [*CRITERIA, None]:
+            scored = [v for v in verdicts if c is None or v[0] == c]
+            broken = [v for v in scored if v[1] == "fail"]
+            fine = [v for v in scored if v[1] == "pass"]
+            tpr = rate(sum(v[2] == "fail" for v in broken), len(broken))
+            tnr = rate(sum(v[2] == "pass" for v in fine), len(fine))
+            print(f"{c or 'all':<14}{tpr:>30}{tnr:>30}")
+        print()
     print(f"details: {evaluation.save_details('judge', details).relative_to(ROOT)}")
 
 

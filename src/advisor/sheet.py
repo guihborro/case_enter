@@ -3,7 +3,7 @@
 The project does not send the letter: the advisor does, after this sheet. It is
 a review form, read top to bottom:
   - Summary: ready to send, or how many points to confirm first; the automatic
-    checks, the PDF, the judge's lowest score.
+    checks, the PDF, the judge's verdicts.
   - How to use the sheet, in four steps (confirm, decide, apply, send).
   1. Points to confirm before sending, each with a "confirmed" box.
   2. The letter's suggestions: amount, why, and the advisor's decision for
@@ -121,15 +121,17 @@ def _count(n: int, one: str, many: str) -> str:
 
 
 def status(letter: dict, judge: dict | None, render: dict) -> dict:
-    """Can the letter be sent: the alerts left to confirm, the judge's lowest score, the PDF."""
+    """Can the letter be sent: the alerts left to confirm, the judge's verdicts, the PDF."""
     to_confirm = len(letter["alerts"]["to_confirm"])
     ready = to_confirm == 0
     pending = f"Pendente: confirme {_count(to_confirm, 'ponto', 'pontos')} antes do envio"
     return {
         "ready": ready,
         "label": "Pronta para envio" if ready else pending,
-        "judge": None if judge is None else {"lowest": judge["lowest"], "average": br.number(judge["average"], 1)},
-        "to_read": [judge["scores"][name]["label"] for name in judge["to_read"]] if judge else [],
+        "judge": None
+        if judge is None
+        else {"passed": len(judge["verdicts"]) - len(judge["failed"]), "total": len(judge["verdicts"])},
+        "to_read": [judge["verdicts"][name]["label"] for name in judge["failed"]] if judge else [],
         "pages": render["pages"],
         "left_out": [CHARTS.get(name, name) for name in render.get("left_out_to_fit", [])],
     }

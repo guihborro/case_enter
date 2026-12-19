@@ -86,3 +86,11 @@ def test_trying_another_model_changes_only_a_copy_and_the_check_sees_it(tmp_path
     copy = rivet.project_with_model("write_letter", "gpt-4.1-mini", tmp_path)
     assert rivet.PROJECT_FILE.read_bytes() == before
     assert unlocked_settings(copy) == ["write_letter: overrideModel='gpt-4.1-mini'"]
+
+
+def test_a_gpt5_copy_goes_to_the_us_host_without_temperature_or_max_tokens(tmp_path):
+    copy = rivet.project_with_model("judge_letter", "gpt-5.4-mini", tmp_path)
+    graph = yaml.safe_load(copy.read_text(encoding="utf-8"))["data"]["graphs"]["judge_letter"]
+    chat = next(n["data"] for name, n in graph["nodes"].items() if "]:chat " in name)
+    assert chat["endpoint"] == rivet.GPT5_ENDPOINT and chat["useTopP"] is True
+    assert "maxTokens" not in chat and "top_p" not in chat

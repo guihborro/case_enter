@@ -59,5 +59,5 @@ def load_research_mapping() -> dict:
 
 
 def load_letter_config() -> dict:
-    """The letter's fixed texts: title, greeting, headings, signature, legal notice and the email."""
+    """The letter's fixed texts: title, greeting, headings, signature, legal notice, glossary and the email."""
     return read_yaml(LETTER_FILE)

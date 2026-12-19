@@ -9,7 +9,7 @@ Facts and rules written once and reviewed by a person. The LLM never edits them.
 | `asset_master.csv` | Every asset that appears in a statement: class, segments, credit quality, CNPJ |
 | `universe.csv` | What may be suggested as a new purchase |
 | `research_mapping.yaml` | How the house macro view turns into favorable or unfavorable segments |
-| `letter.yaml` | The letter's fixed texts: title, greeting, headings, signature, legal notice |
+| `letter.yaml` | The letter's fixed texts: title, greeting, headings, signature, legal notice; the glossary of market terms |
 
 ## profiles/moderado.yaml
 
@@ -126,6 +126,15 @@ body of the email that carries the PDF. Code puts them around
 what the LLM writes, so compliance reviews them once. They hold no numbers:
 every number in the letter comes from the fact sheet. The greeting is neutral
 ("Olá, Albert,") because the statement does not say the client's gender.
+
+It also holds the glossary: each market term the letter may use (CDI, Selic,
+IPCA, CDB, multimercado, crédito privado...), the ways it is written, and a
+short explanation in plain Portuguese. The first time the letter uses a term,
+the same sentence must carry its explanation, word for word: a check in code,
+since asking the LLM to "explain each technical term" left terms unexplained
+in every letter the judge read. The explanations are a hypothesis, to review
+with compliance; a term the judge finds unexplained is added here (as "nota de
+crédito" was on 18/12/2026).
 
 ## Not here: advisor.yaml
 

@@ -41,7 +41,7 @@ Restrições: carta de até 2 páginas, PT-BR, formato carta; data de referênci
 5. Sugestões → `recommendations.json`: LLM escolhe dentro dos candidatos; código valida.
 6. Carta → `letter.json`: LLM escreve; código confere cada número.
 7. PDF: modelo HTML → Chromium (Playwright); até 2 páginas (se passar, tira um gráfico, nunca texto).
-8. Juiz → `judge.json`: outro LLM dá nota 1–5 em 4 critérios; não muda nem barra a carta.
+8. Juiz → `judge.json`: outro LLM dá aprovado/reprovado em 4 critérios, com crítica; não muda nem barra a carta.
 9. Folha do assessor → `revisao.html`: código. O assessor decide em `advisor.yaml` e roda de novo.
 Híbrido: Python faz dados, contas, regras, validação e PDF. As chamadas de LLM ficam
 em grafos do Rivet (inglês, com Graph Input/Output), chamados pelo Python via
@@ -107,9 +107,26 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
   nem amenizada ("um leve recuo"), então virou conferência de código.
 - Cada número tem fonte (`Fact.source`, PT-BR) em `letter.json` e na folha do assessor;
   o LLM não vê a fonte.
-- Juiz: nota é ponteiro, não portão. Critério só fica se pegar carta estragada de propósito
-  com palavras diferentes das regras (honestidade pegou 0 de 4 e saiu). Calibrar com notas
-  cegas de assessores antes de ordenar fila real.
+- Juiz: ponteiro, não portão. Critério só fica se pegar carta estragada de propósito
+  com palavras diferentes das regras (honestidade pegou 0 de 4 e saiu). Calibrar com rótulos
+  cegos de assessores antes de ordenar fila real.
+- Juiz aprovado/reprovado (18–19/12/2026, pedido do Guilherme: melhorar o juiz pela pesquisa de
+  boas práticas). A nota 1–5 dava clareza 3 em quase toda carta e não dizia o que fazer. Agora,
+  por critério: trecho mais fraco → crítica (problema e correção) → veredito. "Funciona mas
+  podia ser melhor" é aprovado, com a melhoria na crítica (reprovado para o assessor, então tem
+  de ser problema real). Medido em cartas rotuladas (`scripts/eval_judge.py`; rótulos do Claude,
+  provisórios): gpt-4.1 reprova 85% do que foi estragado e aprova 100% do que está certo;
+  gpt-5.4-mini, 88% e 83%. Fica o gpt-4.1: todo reprovado dele vale ler, temperatura 0, sem
+  remendo no Rivet (gpt-5.x exige o host us.api.openai.com e não aceita temperatura nem limite
+  de tokens, que o Rivet 1.25 manda para todo modelo fora o1/o3/o4).
+- Glossário em código (18/12/2026, mesmo pedido): `config/letter.yaml` tem 14 termos com a
+  explicação (HIPÓTESE de redação, rever com compliance). A 1ª vez que a carta usa um termo
+  (também dentro do nome de um ativo), a mesma frase traz a explicação, palavra por palavra; e
+  explicação entre parênteses só junto do próprio termo. Exceções medidas: palavras dentro de
+  citação não contam (o modelo punha a explicação dentro da citação, que tem de ser literal);
+  explicar de novo depois pode (exigir "uma vez só" reprovou 8 de 10 e o modelo não corrigia).
+  Limite de palavras 550 → 650 (as explicações somam 60–90; 2 páginas conferidas no PDF).
+  Termo que o juiz acha sem explicação entra no glossário ("nota de crédito", 18/12/2026).
 - `advisor.yaml` só estreita o que as regras permitem (remove, keep), nunca amplia; `note` só
   muda redação; texto livre nunca chega ao plano. Id ou nome desconhecido para a execução.
 - Limite do assessor (17/12/2026, `advisor_limits` no passo 4): ele escolhe como a carteira
@@ -297,7 +314,7 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
    ações chamado de multimercado; "R$ 312.186,20 do patrimônio" na carta do Albert; "Ganho" para
    número negativo); todas corrigidas e testadas. Carta: 24 conferências (Beatriz 721 palavras,
    Albert 761), 2 páginas; juiz média 4,5 nos dois. Plano do Albert igual. 199 testes.
-   Segue sem correção: "multimercado" sem explicação (clareza 3 no juiz).
+   Segue sem correção: "multimercado" sem explicação (clareza 3 no juiz). Corrigido no item 17.
 15. Brave pelo informe mensal da CVM (18/12/2026, ver Decisões): Albert cobre 87,0% do investido
    (+5,33%, R$ 13.745,50). Na conferência: frase falsa "não houve ativos sem retorno" (nova
    conferência, 25 no total), datas do rodapé viraram fatos, sinal dobrado com plural ou vírgula
@@ -310,4 +327,14 @@ O case não prescreve estrutura de código (só restrições e entregas). Padrã
    R$ 77.300 em CDB 48%, IPCA+ 2029 32%, Ibiuna 20%; depois do plano o crédito privado ainda
    fica em 37,93% (≈1 carta a mais). Carta: 26 conferências, 799 palavras, 2 páginas; juiz 4,5
    (clareza 3). Beatriz: reduz PETR4 19.000; CDB 48%, IPCA+ 2035 32%, WEGE3 20%. 216 testes.
-   Próximo: glossário em código (clareza 3) e juiz pass/fail medido.
+   Próximo: glossário em código (clareza 3) e juiz pass/fail medido (item 17).
+17. Glossário e juiz aprovado/reprovado (18–19/12/2026, ver Decisões). Cartas, gpt-4.1, 10 por
+   cliente: Albert 1ª tentativa 7/10 → 7/10, aceitas 9/10 → 10/10, 556 → 601 palavras; Beatriz
+   0/10 → 9/10, 10/10 → 9/10, 517 → 575. A medição achou 5 falhas antigas nas conferências
+   ("Riza" dentro de "desvalorizar"; frase cortada em "S.A. ("; "desfavorável" lido como elogio;
+   coerência agora por oração; "multimercado" vai com o fundo mais próximo). Carta: 28
+   conferências; Albert 783 palavras, Beatriz 818 (com tabela e rodapé), 2 páginas; juiz aprova
+   os 4 critérios nas duas. Plano igual. 229 testes; relatório em 2 páginas.
+   Achado do gpt-5.4-mini: a carta da Beatriz cita literalmente uma frase cheia de jargão
+   ("Selic terminal", "p.p.", "política monetária"); a citação tem de ser literal e as palavras
+   dela não passam pela conferência do glossário. Próximo: escolher citações sem jargão.

@@ -102,6 +102,8 @@ class LetterContext:
     continues: list[str] = field(default_factory=list)
     known_tickers: set[str] = field(default_factory=set)
     legal_notice: str = ""
+    # {"term", "forms", "explain"} (config/letter.yaml): explained the first time the letter uses it
+    glossary: list[dict] = field(default_factory=list)
 
     def as_dict(self) -> dict:
         """The context as plain JSON-ready data."""
@@ -572,6 +574,7 @@ def build_context(
     master: dict,
     universe: list[dict],
     legal_notice: str = "",
+    glossary: list[dict] | None = None,
 ) -> LetterContext:
     """Everything the letter step needs from the earlier steps, for the brief and for the checks."""
     statement = portfolio["statement"]
@@ -612,4 +615,5 @@ def build_context(
         ],
         known_tickers=tickers,
         legal_notice=legal_notice,
+        glossary=glossary or [],
     )

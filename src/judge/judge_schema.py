@@ -1,11 +1,16 @@
-"""What the LLM judge answers: a score from 1 to 5 per criterion, with a passage of the letter as evidence.
+"""What the LLM judge answers: pass or fail per criterion, with a passage of the letter and a critique.
 
-The criteria are fixed fields, so each one comes exactly once; the scale is
-closed (1 to 5) and every level is described in the graph's rules. The
-evidence is the weakest passage for the criterion, and the score is that
-passage's level: one bad paragraph is not averaged away by good ones. Each
-score comes after its evidence and its reason, so the model finds the passage
-before it scores, and code can check that the passage is really there.
+Pass or fail, not a 1-5 score (since 18/12/2026). The 1-5 scale put almost every
+letter at 3 in clarity, and a 3 says neither what is wrong nor whether to act.
+The practice in LLM evaluation (Hamel Husain on LLM judges; Eugene Yan; the
+CheckEval paper) is a binary verdict with a written critique: people agree more
+on yes or no than on a 3 or a 4, the advisor knows what to read, and the judge
+can be measured against labeled letters by the share of real problems it catches
+(true positive rate) and of good passages it lets pass (true negative rate).
+
+Each criterion is a fixed field, so it comes exactly once. Within it, the order
+is evidence, critique, verdict: the model finds the weakest passage and writes
+why before it decides, and code checks the passage is really in the letter.
 """
 
 from typing import Literal
@@ -24,20 +29,25 @@ CRITERIA = {
 # 17/12/2026). Code checks it instead: the month must name its largest loss and its size.
 
 
-class Score(BaseModel):
+class Verdict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     evidence: str = Field(
         description="The weakest passage of the letter for this criterion, copied word for word (at least 5 words)."
     )
-    reason: str = Field(description="One or two sentences in Brazilian Portuguese, for the advisor: why this score.")
-    score: Literal[1, 2, 3, 4, 5] = Field(description="From 1 (poor) to 5 (excellent), on the scale of the rules.")
+    critique: str = Field(
+        description=(
+            "One or two short sentences in Brazilian Portuguese, for the advisor: what this passage does for "
+            "the criterion; for a fail, the problem and what would fix it."
+        )
+    )
+    verdict: Literal["pass", "fail"] = Field(description="fail when the passage breaks the criterion, else pass.")
 
 
 class Review(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    clarity: Score
-    tone: Score
-    no_pressure: Score
-    explains_why: Score
+    clarity: Verdict
+    tone: Verdict
+    no_pressure: Verdict
+    explains_why: Verdict

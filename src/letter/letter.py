@@ -99,6 +99,7 @@ def prepare(
         master,
         config.load_universe(),
         legal_notice=letter_config["legal_notice"],
+        glossary=letter_config["glossary"],
     )
     hidden = {h["asset"] for h in ctx.hidden}
     reference_day = br.day(date.fromisoformat(metrics["reference_date"]))

@@ -214,10 +214,11 @@ def report_render(render: dict) -> None:
 
 def report_judge(judge: dict) -> None:
     """The judge's scores, and the criteria the advisor should read first."""
-    scores = ", ".join(f"{name} {s['score']}" for name, s in judge["scores"].items())
-    print(f"  [done] judge       -> judge.json (lowest {judge['lowest']}, average {judge['average']}: {scores})")
-    for name in judge["to_read"]:
-        print(f"    - read: {judge['scores'][name]['label']}: {judge['scores'][name]['reason']}")
+    verdicts = ", ".join(f"{name} {v['verdict']}" for name, v in judge["verdicts"].items())
+    passed = len(judge["verdicts"]) - len(judge["failed"])
+    print(f"  [done] judge       -> judge.json (passed {passed} of {len(judge['verdicts'])}: {verdicts})")
+    for name in judge["failed"]:
+        print(f"    - read: {judge['verdicts'][name]['label']}: {judge['verdicts'][name]['critique']}")
 
 
 def report_rejection(rejected: ChecksFailed) -> None:

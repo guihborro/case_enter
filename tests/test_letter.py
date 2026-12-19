@@ -24,7 +24,7 @@ from src.letter import letter as step
 from src.letter.brief import brief
 from src.letter.compose import compose, data_notes, plain_text
 from src.letter.facts import build_context, build_facts, talk_points
-from src.letter.letter_checks import check_text
+from src.letter.letter_checks import check_text, first_uses
 from src.letter.letter_schema import SECTIONS, Letter
 from src.letter.names import anchors_for, short_name
 from src.llm import rivet
@@ -65,7 +65,15 @@ def make_plan() -> dict:
 
 PLAN = make_plan()
 CTX = build_context(
-    PORTFOLIO, METRICS, CANDIDATES, PLAN, MACRO, FULL_MASTER, UNIVERSE, legal_notice=CONFIG["legal_notice"]
+    PORTFOLIO,
+    METRICS,
+    CANDIDATES,
+    PLAN,
+    MACRO,
+    FULL_MASTER,
+    UNIVERSE,
+    legal_notice=CONFIG["legal_notice"],
+    glossary=CONFIG["glossary"],
 )
 V = {f.key: f.value for f in CTX.facts}
 HIDDEN = {h["asset"] for h in CTX.hidden}
@@ -82,20 +90,25 @@ def good_letter() -> dict:
             f"Neste mês, os investimentos da sua carteira com dados públicos renderam {V['month_return']}, "
             f"um ganho de {V['month_pnl']}. Esse cálculo cobre {V['month_coverage']} do total investido: "
             "não encontramos a cota diária pública de Brave I. "
-            f"A diferença para o CDI, que rendeu {V['cdi']}, foi de {V['month_vs_cdi']}. "
-            f"As ações renderam {V['stocks_return']}, contra {V['ibovespa']} do Ibovespa. "
+            f"A diferença para o CDI (a taxa de referência da renda fixa), que rendeu {V['cdi']}, "
+            f"foi de {V['month_vs_cdi']} (a diferença entre duas porcentagens). "
+            f"As ações renderam {V['stocks_return']}, contra {V['ibovespa']} do Ibovespa "
+            "(o índice das principais ações da bolsa). "
             f"MRFG3 caiu {V['return_MRFG3'].lstrip('-')}. O saldo parado em conta é de {V['cash']}, "
             f"ou {V['cash_share']} do patrimônio, e deixou de render {V['cash_missed']} no mês."
         ),
         "scenario": (
-            f'Segundo o relatório da XP de {V["report_date"]}, "{V["scenario_selic"]}" Isso favorece '
+            f"Segundo o relatório da XP de {V['report_date']}, a Selic (a taxa básica de juros) deve subir: "
+            f'"{V["scenario_selic"]}" Isso favorece '
             "aplicações atreladas ao CDI. A inflação deve seguir acima da meta: "
-            f'"{V["scenario_inflation"]}" Títulos ligados ao IPCA ajudam a proteger o poder de compra.'
+            f'"{V["scenario_inflation"]}" Títulos ligados ao IPCA (o índice oficial de inflação) ajudam a proteger o '
+            "poder de compra."
         ),
         "suggestions": (
             f"Vale considerar reduzir Riza Lotus Plus em {amount('Riza')} e Brave I em {amount('Brave')}. "
-            f"Sugerimos avaliar aplicar {amount('Tesouro Selic')} em Tesouro Selic 2031, "
-            f"{amount('Tesouro IPCA+')} em Tesouro IPCA+ 2029 e {amount('Ibiuna')} em Ibiuna Hedge ST. "
+            f"Sugerimos avaliar aplicar {amount('Tesouro Selic')} em Tesouro Selic 2031 (título público que "
+            f"acompanha a taxa básica de juros), {amount('Tesouro IPCA+')} em Tesouro IPCA+ 2029 (título público "
+            f"que paga a inflação mais uma taxa fixa) e {amount('Ibiuna')} em Ibiuna Hedge ST. "
             f"Assim, o saldo em conta passaria a {V['after_cash']} do patrimônio. A redução de Riza Lotus Plus "
             "e Brave I continua nas próximas cartas, porque a mudança é gradual."
         ),
@@ -190,23 +203,40 @@ def test_a_scenario_that_favors_an_asset_the_plan_reduces_is_caught():
 def test_a_fund_called_multimarket_when_it_is_not_is_caught():
     # Found with the test client beatriz: "Entre os fundos multimercado, Opportunity Capital caiu ..."
     answer = good_letter()
-    answer["month"] += " Entre os fundos multimercado, Constellation Institucional subiu no mês."
-    assert failed(answer) == ["a sentence that says multimercado names only multimarket funds"]
+    answer["month"] += (
+        " Entre os fundos multimercado (fundo que combina vários tipos de investimento), "
+        "Constellation Institucional subiu no mês."
+    )
+    assert failed(answer) == ["the fund written next to multimercado is a multimarket fund"]
     answer["month"] = answer["month"].replace("Constellation Institucional", "Ibiuna Hedge ST")
+    assert failed(answer) == []
+
+
+def test_multimercado_goes_with_the_fund_written_next_to_it():
+    # Test client beatriz, 18/12/2026: right, and failed twice by the whole-sentence rule.
+    answer = good_letter()
+    answer["month"] += (
+        " Constellation Institucional subiu e Ibiuna Hedge ST, um fundo multimercado "
+        "(fundo que combina vários tipos de investimento), também."
+    )
     assert failed(answer) == []
 
 
 def test_with_nothing_it_may_name_as_left_out_the_month_says_nothing_about_it():
     # Found when Brave got its month from the FIDC report: only the hidden matured CDB was left
     # out, and the letter said "Não houve ativos sem retorno divulgado neste mês".
-    answer = good_letter()
-    answer["month"] += " Não houve ativos sem retorno divulgado neste mês."
-    assert failed(answer) == []  # Brave I is left out in this month, so the letter may speak of it
     ctx = dataclasses.replace(CTX, left_out=[])
-    checks = check_text(full_text(answer), {s: answer[s] for s in SECTIONS}, ctx)
-    assert [c.name for c in checks if not c.passed] == [
-        "the month speaks of what was left out only when the letter may name it"
-    ]
+    for said in (
+        " Não houve ativos sem retorno divulgado neste mês.",
+        " Não entram nesse cálculo os investimentos sem dado público.",  # Albert, 18/12/2026
+    ):
+        answer = good_letter()
+        answer["month"] += said
+        assert failed(answer) == []  # Brave I is left out in this month, so the letter may speak of it
+        checks = check_text(full_text(answer), {s: answer[s] for s in SECTIONS}, ctx)
+        assert [c.name for c in checks if not c.passed] == [
+            "the month speaks of what was left out only when the letter may name it"
+        ]
 
 
 def test_a_reduction_the_monthly_limit_holds_back_is_said_to_continue():
@@ -271,7 +301,12 @@ def test_each_investment_left_out_of_the_month_has_its_own_why_and_a_bond_is_not
 
     assert left_out == [
         {"asset": "Brave I", "why": "fundo que só publica o rendimento uma vez por mês, ainda sem o deste mês"},
-        {"asset": "CDB BANCO BTG PACTUAL S.A.", "why": "título sem preço diário público"},
+        {
+            "asset": "CDB BANCO BTG PACTUAL S.A.",
+            "why": "título sem preço diário público",
+            # its name holds a glossary term, so code writes the text to copy
+            "write_it_as": "CDB BANCO BTG PACTUAL S.A. (título emitido por um banco, que paga juros)",
+        },
     ]  # the matured C6 CDB stays hidden from the letter's LLM
     notes = data_notes(metrics, MACRO, hidden=set())
     assert "Sem cota ou preço diário público" in notes and "S.A.." not in notes
@@ -342,7 +377,10 @@ def test_a_comparison_told_the_other_way_round_is_caught():
 
 
 def test_a_return_of_the_month_next_to_an_ipca_of_another_month_is_caught():
-    sentence = f"A carteira rendeu {V['month_return']}, e o IPCA em 12 meses foi {V['ipca_12m']}."
+    sentence = (
+        f"A carteira rendeu {V['month_return']}, e o IPCA (o índice oficial de inflação) em 12 meses "
+        f"foi {V['ipca_12m']}."
+    )
     assert failed(added("month", sentence)) == [
         "no return of the month in the same sentence as an IPCA of another month"
     ]
@@ -355,7 +393,7 @@ def test_a_sale_of_a_holding_under_review_is_caught_even_when_denied():
 
 
 def test_the_matured_bond_must_not_be_mentioned():
-    assert failed(added("closing", "O CDB do C6 também merece atenção.")) == [
+    assert failed(added("closing", "O CDB (título emitido por um banco, que paga juros) do C6 merece atenção.")) == [
         "no mention of an asset the advisor must confirm first"
     ]
 
@@ -387,7 +425,7 @@ def test_every_move_and_every_talk_point_must_be_in_the_text():
 
 def test_english_and_length_are_checked():
     assert failed(added("closing", "This is the plan.")) == ["written in Portuguese"]
-    assert failed(added("closing", "palavra " * 600)) == ["at most 550 words"]
+    assert failed(added("closing", "palavra " * 700)) == ["at most 650 words"]
 
 
 def test_markup_in_a_paragraph_is_caught():
@@ -402,8 +440,8 @@ def test_markup_in_a_paragraph_is_caught():
         "Você deve vender o Riza Lotus Plus ainda este mês.",  # obligation
         "Precisa aplicar o saldo em conta.",
         "Vamos aplicar o saldo em Tesouro IPCA+ 2029.",  # the advisor carrying it out
-        "Faremos a compra do CDB.",
-        "Recomendo que você invista no CDB.",
+        "Faremos a compra do Ibiuna Hedge ST.",
+        "Recomendo que você invista no Ibiuna Hedge ST.",
         "Compre Tesouro IPCA+ 2029 agora.",  # imperative
         "Vale aplicar imediatamente.",  # urgency
         "Não perca esta taxa.",
@@ -535,3 +573,98 @@ def test_cached_letter_is_reused_without_calling_the_llm(fake_llm, out_dir):
     step.build_letter(out_dir, MACRO)
     step.build_letter(out_dir, MACRO)
     assert len(calls) == 1
+
+
+# ---------- plain words: the glossary (config/letter.yaml) ----------
+
+
+def test_a_market_term_used_without_its_explanation_is_caught():
+    answer = good_letter()
+    answer["month"] = answer["month"].replace(" (a taxa de referência da renda fixa)", "")
+    assert failed(answer) == ["every market term is explained the first time, with the glossary's words"]
+
+
+def test_the_explanation_must_be_in_the_sentence_where_the_term_first_appears():
+    # Explained only later, when the reader has already met the term without it.
+    answer = good_letter()
+    answer["month"] = answer["month"].replace(" (a taxa de referência da renda fixa)", "")
+    answer["closing"] += " O CDI (a taxa de referência da renda fixa) segue como referência."
+    assert failed(answer) == ["every market term is explained the first time, with the glossary's words"]
+
+
+def test_a_term_is_explained_once_and_its_explanation_may_come_first():
+    answer = good_letter()
+    answer["closing"] = "A taxa de referência da renda fixa, o CDI, segue alta. " + answer["closing"]
+    assert failed(answer) == []
+
+
+def test_a_bond_name_and_a_rate_are_not_uses_of_the_index():
+    # "Tesouro IPCA+ 2029" is the bond; "IPCA + 7,47% ao ano" is its rate: neither asks for
+    # the IPCA's explanation. The longer form wins, and a form followed by "+" is a rate.
+    first = first_uses("Vale considerar o Tesouro IPCA+ 2029, a IPCA + 7,47% ao ano.", CONFIG["glossary"])
+    assert first == {"Tesouro IPCA+": "Vale considerar o Tesouro IPCA+ 2029, a IPCA + 7,47% ao ano."}
+    assert set(first_uses("O IPCA subiu.", CONFIG["glossary"])) == {"IPCA"}
+
+
+def test_words_inside_a_quote_are_the_reports():
+    # Asked to explain them, the model wrote inside the quote and broke it: a quote is left out.
+    assert first_uses('O relatório diz: "altas de 0,50 p.p. nas reuniões."', CONFIG["glossary"]) == {}
+    assert set(first_uses('A Selic deve subir: "altas de 0,50 p.p. nas reuniões."', CONFIG["glossary"])) == {"Selic"}
+
+
+def test_the_glossary_goes_to_the_llm_with_every_form():
+    terms = {g["term"]: g for g in brief(CTX, METRICS, CANDIDATES, PLAN, MACRO, PROFILE)["glossary"]}
+    assert terms["pontos percentuais"]["also_written"] == ["ponto percentual", "p.p."]
+    assert terms["crédito privado"]["explain_with"] == "dívida de empresas"
+    # An asset's name is text the reader sees, so the brief says which names hold a term.
+    assert terms["Tesouro IPCA+"]["in_asset_names"] == ["Tesouro IPCA+ 2029"]
+    assert "in_asset_names" not in terms["Ibovespa"]
+
+
+def test_an_asset_is_named_by_whole_words_only():
+    # "Riza" inside "desvalorizar" is no praise of Riza Lotus Plus, which the plan reduces.
+    answer = added("scenario", "O real deve se desvalorizar frente ao dólar, o que pode favorecer exportadoras.")
+    assert failed(answer) == []
+    assert failed(added("scenario", "A Selic alta favorece Riza Lotus Plus.")) == [
+        "the scenario does not favor an asset the plan suggests reducing"
+    ]
+
+
+def test_an_abbreviation_does_not_end_the_sentence():
+    from src.letter.letter_checks import sentences
+
+    text = "Ficou de fora o CDB BANCO BTG PACTUAL S.A. (título emitido por um banco, que paga juros). Outra frase."
+    assert sentences(text) == [
+        "Ficou de fora o CDB BANCO BTG PACTUAL S.A. (título emitido por um banco, que paga juros).",
+        "Outra frase.",
+    ]
+    assert sentences("Linha um S.A.\nLinha dois.") == ["Linha um S.A.", "Linha dois."]
+
+
+def test_with_nothing_left_out_the_brief_has_no_list_to_talk_about():
+    metrics = json.loads(json.dumps(METRICS))
+    metrics["month"]["all_with_data"]["without_return"] = []
+    assert "without_month_return" not in brief(CTX, metrics, CANDIDATES, PLAN, MACRO, PROFILE)["month"]
+
+
+def test_the_scenario_is_read_clause_by_clause():
+    # What one clause favors is not the asset the next clause names (test client beatriz).
+    for said in (
+        "A Selic alta favorece aplicações ligadas ao CDI, mas o plano sugere reduzir Riza Lotus Plus pelo limite.",
+        "O dólar alto favorece exportadoras, enquanto para Riza Lotus Plus o cenário segue neutro.",
+        "O plano sugere reduzir Riza Lotus Plus pelo cenário desfavorável ao crédito.",
+        "O cenário é menos favorável para Riza Lotus Plus.",
+    ):
+        assert failed(added("scenario", said)) == []
+    said = "A Selic alta favorece o Riza Lotus Plus, mas o plano sugere reduzi-lo pelo limite."
+    assert failed(added("scenario", said)) == ["the scenario does not favor an asset the plan suggests reducing"]
+
+
+def test_an_explanation_goes_with_its_own_term_and_may_come_again():
+    # Albert's letter, 18/12/2026: the IPCA's explanation after "inflação".
+    answer = good_letter()
+    answer["scenario"] += " A inflação (o índice oficial de inflação) deve seguir alta."
+    assert failed(answer) == ["each explanation sits with its own term"]
+    answer = good_letter()
+    answer["closing"] += " O CDI (a taxa de referência da renda fixa) segue alto."
+    assert failed(answer) == []
