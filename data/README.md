@@ -42,3 +42,7 @@ and 4 read real data. `statement.txt` is written by
   file differs (docs/pipeline.md, step 2).
 - `original/` keeps the first version of the workflow (v1) and its letter, used as the "before".
 - `external/` is a cache for public data downloaded by the pipeline (BCB, CVM, B3 prices).
+  Code reads a saved file first and downloads only when it is missing. The small
+  files the letters of 07/05/2025 read (`bcb/`, `tesouro/`, `yahoo/`, about 90 KB) are
+  versioned, so a clone gives the same numbers without asking Yahoo; the CVM
+  files (`cvm/`, about 25 MB) are downloaded on the first run.

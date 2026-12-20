@@ -64,7 +64,10 @@ statement (list price, retries included), once per client per month.
 Code only, writing `metrics.json`: `src/metrics/window.py` (the month window),
 `src/metrics/market_data.py` (stock closes, quotas, CDI, IPCA, Ibovespa) and
 `src/metrics/month.py` (the calculation). Public data is downloaded once and
-cached in `data/external/` (`src/market/public_data.py`).
+cached in `data/external/` (`src/market/public_data.py`); a saved file is always
+read first. The Banco Central, Tesouro and Yahoo files of 07/05/2025 are in git
+(about 90 KB), so a fresh clone does not depend on Yahoo answering; the CVM
+files are downloaded on the first run.
 
 - **Window:** 07/04/2025 to 07/05/2025, one month back from the reference date
   (assumption: the case does not say which month the letter covers).

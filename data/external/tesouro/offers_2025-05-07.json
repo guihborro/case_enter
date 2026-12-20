@@ -1,0 +1,292 @@
+[
+ {
+  "type": "Tesouro Selic",
+  "maturity": "2029-03-01",
+  "buy_rate_pct": 0.11
+ },
+ {
+  "type": "Tesouro Selic",
+  "maturity": "2028-03-01",
+  "buy_rate_pct": 0.07
+ },
+ {
+  "type": "Tesouro Selic",
+  "maturity": "2031-03-01",
+  "buy_rate_pct": 0.12
+ },
+ {
+  "type": "Tesouro Selic",
+  "maturity": "2026-03-01",
+  "buy_rate_pct": 0.01
+ },
+ {
+  "type": "Tesouro Selic",
+  "maturity": "2027-03-01",
+  "buy_rate_pct": 0.05
+ },
+ {
+  "type": "Tesouro Prefixado",
+  "maturity": "2027-01-01",
+  "buy_rate_pct": 13.97
+ },
+ {
+  "type": "Tesouro Prefixado",
+  "maturity": "2031-01-01",
+  "buy_rate_pct": 13.81
+ },
+ {
+  "type": "Tesouro Prefixado",
+  "maturity": "2026-01-01",
+  "buy_rate_pct": 14.65
+ },
+ {
+  "type": "Tesouro Prefixado",
+  "maturity": "2028-01-01",
+  "buy_rate_pct": 13.54
+ },
+ {
+  "type": "Tesouro Prefixado",
+  "maturity": "2029-01-01",
+  "buy_rate_pct": 13.65
+ },
+ {
+  "type": "Tesouro Prefixado",
+  "maturity": "2032-01-01",
+  "buy_rate_pct": 13.85
+ },
+ {
+  "type": "Tesouro IPCA+ com Juros Semestrais",
+  "maturity": "2055-05-15",
+  "buy_rate_pct": 7.21
+ },
+ {
+  "type": "Tesouro IPCA+ com Juros Semestrais",
+  "maturity": "2032-08-15",
+  "buy_rate_pct": 7.48
+ },
+ {
+  "type": "Tesouro IPCA+ com Juros Semestrais",
+  "maturity": "2040-08-15",
+  "buy_rate_pct": 7.29
+ },
+ {
+  "type": "Tesouro IPCA+ com Juros Semestrais",
+  "maturity": "2050-08-15",
+  "buy_rate_pct": 7.22
+ },
+ {
+  "type": "Tesouro IPCA+ com Juros Semestrais",
+  "maturity": "2035-05-15",
+  "buy_rate_pct": 7.39
+ },
+ {
+  "type": "Tesouro IPCA+ com Juros Semestrais",
+  "maturity": "2030-08-15",
+  "buy_rate_pct": 7.49
+ },
+ {
+  "type": "Tesouro IPCA+ com Juros Semestrais",
+  "maturity": "2026-08-15",
+  "buy_rate_pct": 9.24
+ },
+ {
+  "type": "Tesouro IPCA+ com Juros Semestrais",
+  "maturity": "2060-08-15",
+  "buy_rate_pct": 7.25
+ },
+ {
+  "type": "Tesouro IPCA+ com Juros Semestrais",
+  "maturity": "2045-05-15",
+  "buy_rate_pct": 7.32
+ },
+ {
+  "type": "Tesouro IPCA+",
+  "maturity": "2029-05-15",
+  "buy_rate_pct": 7.47
+ },
+ {
+  "type": "Tesouro IPCA+",
+  "maturity": "2050-08-15",
+  "buy_rate_pct": 7.08
+ },
+ {
+  "type": "Tesouro IPCA+",
+  "maturity": "2045-05-15",
+  "buy_rate_pct": 7.28
+ },
+ {
+  "type": "Tesouro IPCA+",
+  "maturity": "2040-08-15",
+  "buy_rate_pct": 7.21
+ },
+ {
+  "type": "Tesouro IPCA+",
+  "maturity": "2035-05-15",
+  "buy_rate_pct": 7.34
+ },
+ {
+  "type": "Tesouro IPCA+",
+  "maturity": "2026-08-15",
+  "buy_rate_pct": 9.24
+ },
+ {
+  "type": "Tesouro IGPM+ com Juros Semestrais",
+  "maturity": "2031-01-01",
+  "buy_rate_pct": 7.52
+ },
+ {
+  "type": "Tesouro Prefixado com Juros Semestrais",
+  "maturity": "2031-01-01",
+  "buy_rate_pct": 13.94
+ },
+ {
+  "type": "Tesouro Prefixado com Juros Semestrais",
+  "maturity": "2033-01-01",
+  "buy_rate_pct": 13.84
+ },
+ {
+  "type": "Tesouro Prefixado com Juros Semestrais",
+  "maturity": "2027-01-01",
+  "buy_rate_pct": 13.98
+ },
+ {
+  "type": "Tesouro Prefixado com Juros Semestrais",
+  "maturity": "2029-01-01",
+  "buy_rate_pct": 13.67
+ },
+ {
+  "type": "Tesouro Prefixado com Juros Semestrais",
+  "maturity": "2035-01-01",
+  "buy_rate_pct": 13.93
+ },
+ {
+  "type": "Tesouro Renda+ Aposentadoria Extra",
+  "maturity": "2059-12-15",
+  "buy_rate_pct": 7.17
+ },
+ {
+  "type": "Tesouro Renda+ Aposentadoria Extra",
+  "maturity": "2069-12-15",
+  "buy_rate_pct": 7.14
+ },
+ {
+  "type": "Tesouro Renda+ Aposentadoria Extra",
+  "maturity": "2074-12-15",
+  "buy_rate_pct": 7.18
+ },
+ {
+  "type": "Tesouro Renda+ Aposentadoria Extra",
+  "maturity": "2079-12-15",
+  "buy_rate_pct": 7.21
+ },
+ {
+  "type": "Tesouro Renda+ Aposentadoria Extra",
+  "maturity": "2049-12-15",
+  "buy_rate_pct": 7.27
+ },
+ {
+  "type": "Tesouro Renda+ Aposentadoria Extra",
+  "maturity": "2054-12-15",
+  "buy_rate_pct": 7.2
+ },
+ {
+  "type": "Tesouro Renda+ Aposentadoria Extra",
+  "maturity": "2064-12-15",
+  "buy_rate_pct": 7.15
+ },
+ {
+  "type": "Tesouro Renda+ Aposentadoria Extra",
+  "maturity": "2084-12-15",
+  "buy_rate_pct": 7.21
+ },
+ {
+  "type": "Tesouro Educa+",
+  "maturity": "2045-12-15",
+  "buy_rate_pct": 7.25
+ },
+ {
+  "type": "Tesouro Educa+",
+  "maturity": "2033-12-15",
+  "buy_rate_pct": 7.43
+ },
+ {
+  "type": "Tesouro Educa+",
+  "maturity": "2037-12-15",
+  "buy_rate_pct": 7.33
+ },
+ {
+  "type": "Tesouro Educa+",
+  "maturity": "2031-12-15",
+  "buy_rate_pct": 7.56
+ },
+ {
+  "type": "Tesouro Educa+",
+  "maturity": "2032-12-15",
+  "buy_rate_pct": 7.48
+ },
+ {
+  "type": "Tesouro Educa+",
+  "maturity": "2042-12-15",
+  "buy_rate_pct": 7.23
+ },
+ {
+  "type": "Tesouro Educa+",
+  "maturity": "2035-12-15",
+  "buy_rate_pct": 7.38
+ },
+ {
+  "type": "Tesouro Educa+",
+  "maturity": "2039-12-15",
+  "buy_rate_pct": 7.28
+ },
+ {
+  "type": "Tesouro Educa+",
+  "maturity": "2047-12-15",
+  "buy_rate_pct": 7.24
+ },
+ {
+  "type": "Tesouro Educa+",
+  "maturity": "2041-12-15",
+  "buy_rate_pct": 7.24
+ },
+ {
+  "type": "Tesouro Educa+",
+  "maturity": "2030-12-15",
+  "buy_rate_pct": 7.73
+ },
+ {
+  "type": "Tesouro Educa+",
+  "maturity": "2038-12-15",
+  "buy_rate_pct": 7.3
+ },
+ {
+  "type": "Tesouro Educa+",
+  "maturity": "2040-12-15",
+  "buy_rate_pct": 7.25
+ },
+ {
+  "type": "Tesouro Educa+",
+  "maturity": "2046-12-15",
+  "buy_rate_pct": 7.25
+ },
+ {
+  "type": "Tesouro Educa+",
+  "maturity": "2043-12-15",
+  "buy_rate_pct": 7.23
+ },
+ {
+  "type": "Tesouro Educa+",
+  "maturity": "2044-12-15",
+  "buy_rate_pct": 7.24
+ },
+ {
+  "type": "Tesouro Educa+",
+  "maturity": "2034-12-15",
+  "buy_rate_pct": 7.4
+ },
+ {
+  "type": "Tesouro Educa+",
+  "maturity": "2036-12-15",
+  "buy_rate_pct": 7.36
+ }
+]

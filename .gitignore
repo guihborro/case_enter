@@ -9,7 +9,10 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 
-# Cache of public data downloaded by the pipeline (BCB, CVM, B3); rebuilt on demand
+# Cache of public data downloaded by the pipeline (BCB, CVM, B3); rebuilt on demand.
+# The small files the letters of 07/05/2025 read (Banco Central, Tesouro, Yahoo; about
+# 90 KB) are versioned on purpose, with `git add -f`, so a clone runs without asking
+# Yahoo. The CVM files (about 25 MB) are not: the CVM portal is official and stable.
 data/external/
 
 # Pipeline runs (contain case data). Final deliverables are added explicitly.

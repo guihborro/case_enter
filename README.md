@@ -502,7 +502,10 @@ Lint and test settings are in `pyproject.toml`.
   B3 closes, like a fund's from the CVM quota; the file is kept as it came, and
   the advisor sees the gap for each stock.
 - **Public data** (Banco Central, CVM, Yahoo Finance, Tesouro Direto rates) is downloaded once and
-  cached in `data/external/`, which is not versioned.
+  cached in `data/external/`. The small files the letters of 07/05/2025 read
+  (Banco Central, Tesouro and Yahoo, about 90 KB) are in git, so a fresh clone
+  needs no answer from Yahoo, whose library breaks now and then. Only the CVM
+  files (about 25 MB, an official portal) are downloaded on the first run.
 
 ## Status
 

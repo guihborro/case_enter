@@ -11,7 +11,37 @@ rules already agreed (`CLAUDE.md`, "Decisões").
 
 ## 2026-12-20
 
-### this commit · Before delivery: README up to date, three plan rules confirmed, CLAUDE.md in English
+### this commit · The small public data files are in git: a clone runs without asking Yahoo
+
+- **What:** the 29 files the letters of 07/05/2025 read from Banco Central (CDI,
+  IPCA), Tesouro Transparente (bonds on sale that day) and Yahoo Finance (B3 and
+  Ibovespa closes; first trade and dividend dates for the profile's R1), 88 KB in
+  all, are versioned in `data/external/` with `git add -f`. The folder stays in
+  `.gitignore`, with a comment saying why these files are in git: a new date or
+  source is still only a cache. The CVM files (about 25 MB) stay out. Leftover
+  files from earlier investigations stay out too. README, `data/README.md` and
+  `docs/pipeline.md` say so.
+- **Why:** `data/external/` was not in git, so a clone downloaded everything on
+  its first run. Banco Central, Tesouro and the CVM are official portals; Yahoo's
+  library breaks now and then, and Yahoo blocks automated requests. A failure
+  stops step 2, and whoever runs the clone gets an error and no letter. The numbers
+  would not change on a new download (a month return is the ratio of two closes,
+  and Yahoo adjusts every past close by the same factor after a split); the risk
+  was the run failing.
+- **Decided by:** *Guilherme* ("se subirmos os dados... o projeto encontraria os
+  dados e não tentaria pegar novos dados, se sim pode seguir").
+- **Checked:**
+  - Every source reads its saved file before downloading (`src/market/public_data.py`).
+  - Albert and Beatriz ran with the internet blocked: every step done. That run
+    listed the cache files read, which are the 29 versioned here.
+  - A fresh clone, with the CVM files and the LLM answers copied in, ran both
+    clients with the internet blocked. Its letters equal this checkout's
+    letters. Matching LLM answers also show the inputs were identical: the cache
+    key is the inputs plus the graph.
+  - 247 tests; ruff.
+- **Albert's letter:** unchanged.
+
+### 19:20 · c553564 · Before delivery: README up to date, three plan rules confirmed, CLAUDE.md in English
 
 - **What:**
   - `README.md`: v1 is described as it is (one final prompt from three LLM
