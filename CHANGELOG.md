@@ -11,7 +11,43 @@ rules already agreed (`CLAUDE.md`, "Decisões").
 
 ## 2026-12-20
 
-### this commit · How this was built: a short section in the README
+### this commit · The README split in three: overview, decisions, engineering
+
+- **What:** the README went from 609 to 330 lines. Its text was moved, not
+  rewritten:
+  - `docs/decisions.md` (new, 60 lines): "Key decisions and trade-offs" and
+    "Known limits";
+  - `docs/engineering.md` (new, 163 lines): "AI engineering practices",
+    "Evaluation", "Code design", "Tests and code quality", "How this was built";
+  - `docs/pipeline.md`, step 9: the table of `advisor.yaml` keys, and two
+    sentences that were only in the README. The rest of the advisor's loop
+    was already in steps 4 and 9;
+  - the README keeps what a README is for: what it is, why a v2 (one
+    paragraph; the detail is in the report), how to run (with the Rivet app),
+    how it works, the advisor's loop in one paragraph, the project tree, a new
+    "Documentation" table that points to every document, configuration, and
+    confidentiality;
+  - the "Status" table left the README: this file holds the history.
+- **Why:** Guilherme: the README was becoming the place for everything that was
+  done, which is not its job. Each reader now has one place: someone who opens
+  the repository reads the README, and someone who wants the choices reads
+  `docs/decisions.md`. The presentation will be a deck of its own, after
+  delivery.
+- **Decided by:** *Guilherme* ("Pode fazer a divisão!!!"), after an exact count of
+  where each of the 609 lines would go.
+- **Checked:**
+  - A script split the file by line ranges and rewrote each link for its new
+    folder.
+  - A second script compared every line of the old README with the new files:
+    the only lines missing are the ones meant to go. Those are the old contents
+    list, the long "Why a v2" (in the report, section 1), the advisor's detail
+    (in `docs/pipeline.md`, steps 4 and 9) and "Status" (here).
+  - Every relative link and anchor in the 10 tracked Markdown files: 52 links,
+    none broken.
+  - 247 tests; ruff.
+- **Albert's letter:** unchanged.
+
+### 19:56 · 327fb17 · How this was built: a short section in the README
 
 - **What:** `README.md` has a new section, "How this was built", linked from
   its contents. It covers:

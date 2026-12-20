@@ -796,8 +796,10 @@ state in words and never by color alone, no colored boxes. Top to bottom:
    saw (with a link to its `graph_inputs` file and its tokens), and where each
    number comes from.
 
-**The advisor's decisions** (`src/decisions.py`). The advisor writes them in
-`output/<client>/<YYYY-MM>/advisor.yaml` and runs the same command:
+**The advisor's decisions** (`src/decisions.py`). To change the letter, the
+advisor does not edit the PDF or chat with the model. They write the decisions
+in `output/<client>/<YYYY-MM>/advisor.yaml` (the sheet's boxes write the text)
+and run the same command:
 
 ```yaml
 remove: ["C3"]               # leave the large-bank CDB out of the plan
@@ -806,13 +808,22 @@ confirmed: ["matured_bond"]  # I already talked with the client about the mature
 note: "O Albert prefere explicações curtas."
 ```
 
+| Key | Step | What happens | What still guards it |
+|---|---|---|---|
+| `remove` | 4 | Those purchases leave the list; the LLM plans again among the rest, and the money is still fully used | The profile's limits (step 4, `advisor_limits`), then every plan check |
+| `keep` | 4 | The reduction of that holding is dropped this month, so the purchase budget shrinks | The profile's limits (step 4, `advisor_limits`), then every plan check |
+| `note` | 6 | Only the letter's LLM reads it, for wording | Every letter check: a note cannot bring in a number or break a rule |
+| `confirmed` | 6 | The alert moves to "confirmed"; with none left, the sheet says "ready to send" | — |
+
 `run.py` reads the file once, checks it (known keys, lists of names, a note of
 at most 300 characters), and gives each step only its part: `remove` and `keep`
 to step 4, which applies the profile's limits (step 4 above), `note` and
 `confirmed` to step 6. Free text never reaches the plan.
 The cache reruns only what changed: `confirmed` calls no model, `note` writes a
 new letter, `remove` and `keep` a new plan and a new letter, and every check
-runs on them. `letter.json` records the decisions in effect.
+runs on them. An id or a name that matches nothing stops the run with the list
+of valid ones, so a typo is never ignored. `letter.json` records the decisions
+in effect.
 
 Tried on Albert (17/12/2026) with `remove: [C3]`, `confirmed` and the note: C3 left the
 list, and the LLM planned again among the rest (Tesouro IPCA+ 2029, Tesouro

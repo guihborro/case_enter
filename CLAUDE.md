@@ -61,7 +61,11 @@ The case prescribes no code structure (only constraints and deliverables). Patte
 - Dependencies go one way: `run.py` → steps → shared. Steps do not call each other's
   logic; they exchange data through the JSON files in `output/` and share only schemas.
 - A docstring and types on every function; `ruff check` and `ruff format` (settings in `pyproject.toml`).
-- Each step in detail in `docs/pipeline.md`; the README is the overview.
+- Documents (20/12/2026): the README is the overview (what it is, how to run, how it works,
+  where each thing is); each step in detail in `docs/pipeline.md`; decisions, trade-offs and
+  known limits in `docs/decisions.md`; AI practices, evaluation, code design, tests and how it
+  was built in `docs/engineering.md`; history in `CHANGELOG.md`. New detail goes to docs/, not
+  the README.
 
 ## Decisions
 - One run = one client + one date = one letter.
@@ -363,7 +367,8 @@ The case prescribes no code structure (only constraints and deliverables). Patte
    proposed by Claude confirmed by Guilherme. This file translated to English. The small public
    data files (Banco Central, Tesouro, Yahoo; 88 KB) went into git, and a clean clone ran both
    clients offline with identical results. README sections "Key decisions and trade-offs" and
-   "Known limits", then "How this was built"; the short report says Brave's month comes from a report published after the
+   "Known limits", then "How this was built", then the README split in three (README, docs/decisions.md,
+   docs/engineering.md; see Code structure); the short report says Brave's month comes from a report published after the
    letter's date (still 2 pages). Still open: packaging the delivery and the test from scratch
    in a clone (delivery order: 5 → 8 → 7 → 1 → 2 → email to Clara, replying to her 14/12 email
    with the two PDFs, the repository as a zip, and the private GitHub link).
