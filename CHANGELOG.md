@@ -11,7 +11,31 @@ rules already agreed (`CLAUDE.md`, "Decisões").
 
 ## 2026-12-20
 
-### this commit · Key decisions, trade-offs and known limits, written down
+### this commit · How this was built: a short section in the README
+
+- **What:** `README.md` has a new section, "How this was built", linked from
+  its contents. It covers:
+  - the project was built with Claude Code, and every commit names it as co-author;
+  - who did what: Guilherme directed and made the judgment calls; Claude wrote
+    the code, prompts and documents, ran the measurements and proposed options;
+  - what `CLAUDE.md` is (the agent's working memory; in Portuguese until
+    20/12/2026);
+  - what the CHANGELOG records;
+  - "measure, then decide";
+  - how the agent's own work is checked;
+  - the local `notes/`.
+
+  The project tree lists `CLAUDE.md`.
+- **Why:** Enter's email says AI tools are welcome and that they want to see
+  how the solution was built. `CLAUDE.md` and the co-authored commits were in
+  the repository with no word about them.
+- **Decided by:** *Guilherme*: delivery item 8 ("pode seguir pro item 8").
+- **Checked:** the claims against the history: every commit since the first
+  (14/12, b6b7f40) carries the co-author line, and `CLAUDE.md` was translated
+  in c553564. 247 tests; ruff.
+- **Albert's letter:** unchanged.
+
+### 19:48 · 69d4dce · Key decisions, trade-offs and known limits, written down
 
 - **What:**
   - `README.md` has two new sections, linked from its contents.

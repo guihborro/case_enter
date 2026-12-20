@@ -363,7 +363,7 @@ The case prescribes no code structure (only constraints and deliverables). Patte
    proposed by Claude confirmed by Guilherme. This file translated to English. The small public
    data files (Banco Central, Tesouro, Yahoo; 88 KB) went into git, and a clean clone ran both
    clients offline with identical results. README sections "Key decisions and trade-offs" and
-   "Known limits"; the short report says Brave's month comes from a report published after the
+   "Known limits", then "How this was built"; the short report says Brave's month comes from a report published after the
    letter's date (still 2 pages). Still open: packaging the delivery and the test from scratch
    in a clone (delivery order: 5 → 8 → 7 → 1 → 2 → email to Clara, replying to her 14/12 email
    with the two PDFs, the repository as a zip, and the private GitHub link).

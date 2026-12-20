@@ -25,6 +25,7 @@ python run.py --client albert --date 2025-05-07
 [Evaluation](#evaluation) ·
 [Tests and code quality](#tests-and-code-quality) ·
 [Data and confidentiality](#data-and-confidentiality) ·
+[How this was built](#how-this-was-built) ·
 [Status](#status)
 
 ## Why a v2
@@ -412,6 +413,7 @@ case_enter/
 ├── scripts/                eval_*.py: measure each LLM step (and the judge) · build_report.py · rivet_demo.py · build_test_client.py
 ├── tests/                  247 tests; fixtures/ holds the hand-made golden files
 ├── CHANGELOG.md            Every change, newest first: what, why, who decided, how it was checked
+├── CLAUDE.md               The coding agent's working memory: rules, decisions, checked facts, status
 ├── docs/
 │   ├── pipeline.md          Each step in detail, with its measurements
 │   └── report.md            The case's short report (report.css, report.pdf)
@@ -563,6 +565,33 @@ Lint and test settings are in `pyproject.toml`.
   (Banco Central, Tesouro and Yahoo, about 90 KB) are in git, so a fresh clone
   needs no answer from Yahoo, whose library breaks now and then. Only the CVM
   files (about 25 MB, an official portal) are downloaded on the first run.
+
+## How this was built
+
+Enter's email welcomed AI tools, and this project was built with one:
+Guilherme worked with Claude Code, Anthropic's coding agent, from 14/12 to
+21/12/2026, and every commit names it as co-author.
+
+- **Who did what.** Guilherme directed the work and made the judgment calls:
+  what the letter may say, which data counts, what the advisor may change, which
+  limits are accepted. Claude wrote the code, the prompts and the documents, ran
+  the measurements and proposed options. Each change records who decided it.
+- **[CLAUDE.md](CLAUDE.md)** is the agent's working memory, read at the start
+  of every session. It holds the working rules (code in English, the key only in
+  `.env`, the repository private), the decisions with their reasons, the facts
+  checked in the data, and the status. It was in Portuguese, Guilherme's working
+  language, until 20/12/2026; it is in English since.
+- **[CHANGELOG.md](CHANGELOG.md)** records every change: what, why, who decided
+  (Guilherme, or a rule already agreed), how it was checked, and what it did to
+  Albert's letter. When research or reading led to a change, its entry cites it.
+- **Measure, then decide.** No model, prompt or rule stayed because it looked
+  right. Each LLM step ran several times on hand-made golden files or labeled
+  letters (`scripts/eval_*.py`), and reading the failures turned into checks in
+  code ([docs/pipeline.md](docs/pipeline.md)).
+- **What the agent wrote is checked like the model's answers:** 247 tests,
+  ruff, the checks of every step, and runs from a clean clone.
+- **Local notes** (`notes/`, not in git) hold what is not part of the delivery,
+  such as the review before sending and a study pack for the presentation.
 
 ## Status
 
