@@ -32,8 +32,9 @@ R$ 1 million. The monthly letter explains (1) how the portfolio did in the
 month, (2) how the scenario may affect it, and (3) which adjustments are worth
 considering for the client's risk profile and the house research.
 
-Enter's MVP (`data/original/v1_enter_challenge.rivet-project`) asks a single
-prompt for the whole letter. Its letter for this client
+Enter's MVP (`data/original/v1_enter_challenge.rivet-project`) writes the whole
+letter in one final prompt, from three LLM summaries of the inputs (four
+gpt-4o-mini calls). Its letter for this client
 (`data/original/v1_output_letter.docx`) greets "João" when the client is
 Albert. It uses numbers that are in no input (3,5%, 17,4%, a Selic at 9%),
 mentions a bond that matured eight months earlier, and has no legal notice. An
@@ -62,6 +63,8 @@ sending, why each suggestion, and how to change the letter.
 **Requirements:** Python 3.12+, Node.js 20+ (Rivet runs on Node), and an
 OpenAI API key.
 
+Windows (PowerShell):
+
 ```powershell
 python -m venv .venv
 .venv\Scripts\activate
@@ -70,6 +73,20 @@ npm install
 python -m playwright install chromium   # the browser that prints the PDF
 copy .env.example .env    # then paste your key into OPENAI_API_KEY
 ```
+
+macOS or Linux:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+npm install
+python -m playwright install chromium   # on Linux, add --with-deps for the browser's system libraries
+cp .env.example .env      # then paste your key into OPENAI_API_KEY
+```
+
+The code has no Windows-only path; the letter's font travels inside the page, so
+the PDF comes out the same on any system.
 
 The case files live in `data/`, as described in [data/README.md](data/README.md).
 
@@ -498,3 +515,6 @@ Lint and test settings are in `pyproject.toml`.
 | For the advisor and for trust (17/12/2026) | Done: always two pages, no order language, a source for every number, the LLM judge, the advisor sheet and `advisor.yaml` |
 | A second client (18/12/2026) | Done: Beatriz, made up, aggressive profile, a month with losses; six flaws found and fixed |
 | Brave I's month (18/12/2026) | Done: a FIDC has no daily quota, so its month is the return in its CVM monthly report, 30/04 → 31/05 in place of 07/04 → 07/05 (Guilherme's decision; [docs/pipeline.md](docs/pipeline.md), step 2) |
+| The plan's agent, rebuilt from market practice (18/12/2026) | Done: classes below their band first, no more than 60% of the month in one product, nothing bought in a class above the middle of its band, and what the month leaves for later goes to the advisor. Accepted plans went from 7 of 15 to 25 of 25 ([docs/pipeline.md](docs/pipeline.md), step 5) |
+| Plain words and the judge (18-19/12/2026) | Done: a glossary of 14 terms checked in code (each term explained the first time the letter uses it), and the judge gives pass or fail with a critique, measured on labeled letters, some broken on purpose |
+| A promise of returns (19/12/2026) | Done: caught in any wording ("sem risco", "retorno garantido", "vai render"), measured on 182 saved letters with no false alarm |

@@ -9,9 +9,38 @@ entry says "this commit"; the next commit replaces that with its hash. Times are
 Brasília time. Decisions marked *Guilherme* were his call; the rest followed
 rules already agreed (`CLAUDE.md`, "Decisões").
 
+## 2026-12-20
+
+### this commit · Before delivery: README up to date, three plan rules confirmed, CLAUDE.md in English
+
+- **What:**
+  - `README.md`: v1 is described as it is (one final prompt from three LLM
+    summaries, four gpt-4o-mini calls), not as "a single prompt"; the quick start
+    has the macOS and Linux commands next to the Windows ones; the status table
+    goes up to 19/12 (the plan's agent, the glossary and the pass/fail judge, the
+    promise check).
+  - `config/README.md`: the 60% cap per product, "no purchase in a class above
+    the middle of its band" and "the reductions use what the month allows" are
+    recorded as Guilherme's decisions. The 60% stays marked HYPOTHESIS in the
+    YAML, like the bands: the number is ours, not XP's.
+  - `CLAUDE.md`: translated from Portuguese to English, with no fact or number
+    changed; status item 19 added.
+- **Why:** a review before delivery (the case brief, the Enter emails and the
+  other candidates' repositories, read again; notes in `notes/revisao_final.md`,
+  local) found the README out of date, three rules still marked "for Guilherme to
+  confirm" (entry of 18/12, 19:36), and `CLAUDE.md` in Portuguese while the rest
+  of the repository is in English. Removing `CLAUDE.md` would not hide it: past
+  commits keep it.
+- **Decided by:** *Guilherme*: the three rules ("Assumir"), and `CLAUDE.md`
+  ("deixar mesmo, apenas traduzi-lo para inglês").
+- **Checked:** every number in the old and the new `CLAUDE.md` compared by script:
+  the only differences are the new dates (20/12/2026, January 2027, item 19). No
+  code changed: 247 tests; ruff.
+- **Albert's letter:** unchanged.
+
 ## 2026-12-19
 
-### this commit · A promise of returns is caught in any wording
+### 15:51 · 0987ae2 · A promise of returns is caught in any wording
 
 - **What:** the letter check "no promise of returns" (`src/letter/letter_checks.py`)
   was a list of fixed phrases. It is now `promises_in`: five ways to promise,

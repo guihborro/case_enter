@@ -29,6 +29,13 @@ Investimento" and selects the file.
 - **R3, bands; caps; R4, monthly limit:** hypotheses, marked in the file, to be
   replaced by XP's own suitability policy.
 - **R5:** a monthly drop of 15% or more asks for a review, never a sale.
+- **Spreading the month's purchases** (`movement.max_product_share_pct`, 60%):
+  one product takes at most 60% of a letter's purchases while its class offers
+  another product with research as good. Like the bands, the number is ours, not
+  XP's. With two rules that live in code (`src/recommend/plan_checks.py`: no
+  purchase in a class above the middle of its band, and the reductions use what
+  the month allows), it was proposed by Claude after the research on market
+  practice and confirmed by Guilherme on 20/12/2026.
 
 ## profiles/arrojado.yaml
 
