@@ -369,6 +369,10 @@ The case prescribes no code structure (only constraints and deliverables). Patte
    clients offline with identical results. README sections "Key decisions and trade-offs" and
    "Known limits", then "How this was built", then the README split in three (README, docs/decisions.md,
    docs/engineering.md; see Code structure); the short report says Brave's month comes from a report published after the
-   letter's date (still 2 pages). Still open: packaging the delivery and the test from scratch
-   in a clone (delivery order: 5 → 8 → 7 → 1 → 2 → email to Clara, replying to her 14/12 email
+   letter's date (still 2 pages). Packaging done: `deliverables/` (the letters, the advisor sheet as
+   PDF), the sample letters' LLM answers versioned (a clone needs no key), a deliverables table atop
+   the README. Test from scratch done: a GitHub clone installed by the README gave identical letters
+   without a key, and with `--refresh` passed everything with the plan's CDB/IPCA+ shares swapped;
+   Windows `activate` needed `Set-ExecutionPolicy -Scope Process` (added). Still open: the zip and
+   the email (delivery order: 5 → 8 → 7 → 1 → 2 → email to Clara, replying to her 14/12 email
    with the two PDFs, the repository as a zip, and the private GitHub link).

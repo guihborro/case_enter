@@ -11,7 +11,43 @@ rules already agreed (`CLAUDE.md`, "Decisões").
 
 ## 2026-12-20
 
-### this commit · Packaged for delivery: deliverables/, the sample letters' LLM answers, a deliverables table
+### this commit · A test from scratch, following the README; Windows activate fixed
+
+- **What:** one line in the README's Windows setup, before `activate`:
+  `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`. It applies to
+  that PowerShell window only.
+- **Why:** this is delivery item 2, the test from scratch. Someone from Enter
+  clones the repository and follows the README.
+  - Windows' default script policy (`Restricted`) refuses
+    `.venv\Scripts\activate`: "running scripts is disabled on this system".
+  - The next lines would then install into the global Python without a word.
+- **Decided by:** Claude, while doing the test Guilherme asked for ("Sim, siga").
+- **Checked:**
+  - A clone from GitHub (`1cc1896`) in a new folder, installed as the README
+    says (venv, pip, npm, Chromium). It got slightly newer libraries than this
+    checkout (`requirements.txt` sets only minimums), and the 247 tests and
+    ruff passed.
+  - **Without a key:** both clients ran. Only the CVM files were downloaded.
+    The letter, metrics, plan, candidates, judge and macro view equal this
+    checkout's. `collect_deliverables.py` rebuilt the three PDFs with the same
+    text, except the sheet's "Pasta:" line, which names the clone's folder.
+  - **With the key, `--refresh`** (Albert, about 39 thousand tokens): Node and
+    Rivet from a fresh install ran the five graphs, and every check passed.
+    - The statement's first answer had a wrong stock total (60,111.79). Four
+      checks caught it, and the correction gave the same `portfolio.json`.
+    - The macro view gave the same six directions.
+    - The plan had the same five moves and the same R$ 77,300, but swapped
+      the shares: IPCA+ 48% and CDB 32%.
+    - The letter had other words (851), 28 checks, 2 pages; the judge passed 4
+      of 4.
+    - At temperature 0 the model still varies where it chooses. This is why
+      the delivered letter's answers are versioned.
+  - **The README's Windows block, word for word,** in a PowerShell with the
+    default policy and `.env` copied from the example (empty key): the venv
+    was active, and both letters equal this checkout's.
+- **Albert's letter:** unchanged.
+
+### 20:40 · 1cc1896 · Packaged for delivery: deliverables/, the sample letters' LLM answers, a deliverables table
 
 - **What:**
   - `deliverables/`: Albert's letter (2 pages), his advisor sheet printed to

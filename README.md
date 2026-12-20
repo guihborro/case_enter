@@ -64,6 +64,7 @@ Windows (PowerShell):
 
 ```powershell
 python -m venv .venv
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass   # this window only: Windows blocks the activate script by default
 .venv\Scripts\activate
 pip install -r requirements.txt
 npm install
