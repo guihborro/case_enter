@@ -1,0 +1,52 @@
+{
+  "cache_key": {
+    "inputs_sha256": "99f566ef6908f5a90b89b717c80334b37fedb4fb81cfda9a6d117919b6e34e42",
+    "rivet_graph_sha256": "dec006cec4de18f9da84350382b3c08e384f887054cba73de95c536ebff198d5"
+  },
+  "graph": "recommend",
+  "created_at": "2026-12-18T19:31:22",
+  "attempts": [
+    {
+      "attempt": 1,
+      "tokens": {
+        "prompt_tokens": 4647,
+        "completion_tokens": 614,
+        "total_tokens": 5261
+      },
+      "failed_checks": []
+    }
+  ],
+  "answer": {
+    "analysis": "Fixed income and multimarket are both below their bands, with fixed income needing 3,242 BRL and multimarket needing 7,742 BRL to reach their respective floors. Cash is well above its band, with 55,329.68 BRL in excess. There are two reduction candidates in fixed income: C1 (private credit above limit, single position above limit, research mixed) and C2 (unconfirmed R2, research unfavorable). The total allowed for reductions this month is 22,000 BRL, which is less than the sum of their maxima, so I will allocate more to C2 due to its stronger negative reasons. The purchase budget is 77,300 BRL. To bring both fixed income and multimarket to their floors, I will allocate at least 3,242 BRL to fixed income and 7,742 BRL to multimarket, plus the amounts reduced from these classes. The remaining budget will go toward moving fixed income closer to the middle of its band, as equity is already inside its band and above its middle. Within fixed income, I will prioritize C3 (CDB de banco grande), C4 (Tesouro IPCA+ 2029), and C5 (Tesouro Selic 2031), all with favorable research. For multimarket, only C6 is available. I will use three purchases, splitting fixed income between C3 and C4, and one for multimarket (C6), with shares adding up to 100%.",
+    "summary": "This plan reduces riskier fixed income positions and reallocates to high-quality fixed income and multimarket funds to bring the portfolio closer to the profile's targets.",
+    "reductions": [
+      {
+        "candidate_id": "C2",
+        "amount_brl": 12000,
+        "rationale": "This fund does not confirm the required credit grade and research is unfavorable, so reducing exposure is prudent."
+      },
+      {
+        "candidate_id": "C1",
+        "amount_brl": 10000,
+        "rationale": "This position is above the private credit and single position limits, so a reduction is needed to align with the profile."
+      }
+    ],
+    "purchases": [
+      {
+        "candidate_id": "C3",
+        "share_pct": 48,
+        "rationale": "A large-bank CDB benefits from higher Selic rates and strengthens the fixed income allocation with high credit quality."
+      },
+      {
+        "candidate_id": "C4",
+        "share_pct": 32,
+        "rationale": "Tesouro IPCA+ 2029 protects purchasing power against high inflation and helps bring fixed income toward its target."
+      },
+      {
+        "candidate_id": "C6",
+        "share_pct": 20,
+        "rationale": "Adding to a multimarket fund diversifies the portfolio and helps bring this class up to its minimum allocation."
+      }
+    ]
+  }
+}

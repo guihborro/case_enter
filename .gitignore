@@ -15,7 +15,10 @@ __pycache__/
 # Yahoo. The CVM files (about 25 MB) are not: the CVM portal is official and stable.
 data/external/
 
-# Pipeline runs (contain case data). Final deliverables are added explicitly.
+# Pipeline runs (contain case data). Two kinds of files are versioned on purpose,
+# with `git add -f`: the LLM answers of the two sample letters (*_llm.json,
+# *_extraction.json, about 31 KB), so a clone gives the same letters without an
+# API key; the letters themselves are copied to deliverables/.
 output/
 
 # Local Claude Code settings (machine-specific)

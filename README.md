@@ -9,9 +9,24 @@
 python run.py --client albert --date 2025-05-07
 ```
 
-**The case's short report** (issues in v1, the approach, next steps): [docs/report.md](docs/report.md), also as [PDF](docs/report.pdf).
+## Deliverables
+
+| The case asks for | Where it is |
+|---|---|
+| The new monthly report, a letter in Portuguese | [deliverables/albert_letter_2025-05-07.pdf](deliverables/albert_letter_2025-05-07.pdf) (2 pages) |
+| A short report (1 or 2 pages): the issues in v1, the rationale, what next with a full month | [docs/report.pdf](docs/report.pdf) ([source](docs/report.md)) |
+| A revised language model workflow | The five LLM graphs in [rivet/monthly_letter.rivet-project](rivet/monthly_letter.rivet-project), run by the Python pipeline: [How it works](#how-it-works) |
+| Supporting code and all files needed to run | This repository: [Quick start](#quick-start) |
+
+The case's four questions for the meeting are answered in the short report:
+the main issues with v1 (section 1), how the approach was chosen (section 2,
+and each decision with its cost in [docs/decisions.md](docs/decisions.md)), the
+rollout and how to measure impact (section 3), and what a full month would add
+(section 4). [deliverables/](deliverables/README.md) also holds the advisor's
+review sheet for Albert's letter and the letter of a made-up test client.
 
 **Contents:**
+[Deliverables](#deliverables) ·
 [Why a v2](#why-a-v2) ·
 [Quick start](#quick-start) ·
 [How it works](#how-it-works) ·
@@ -40,8 +55,10 @@ verdict, pass or fail, and code writes a sheet for the advisor.
 
 ## Quick start
 
-**Requirements:** Python 3.12+, Node.js 20+ (Rivet runs on Node), and an
-OpenAI API key.
+**Requirements:** Python 3.12+ and Node.js 20+ (Rivet runs on Node). An
+OpenAI API key is needed only to ask the model again: the LLM answers of the
+two sample letters are in git, so a fresh clone gives the same letters
+without one.
 
 Windows (PowerShell):
 
@@ -94,6 +111,11 @@ Client: albert | reference date: 2025-05-07 | output: output\albert\2025-05
 ```
 
 When the LLM answers are already cached, a run takes seconds and costs nothing.
+The answers behind the two sample letters (Albert and the test client) are
+versioned, so the first run of a clone reproduces them without a key; with
+`--refresh`, the model is asked again and the key is needed. A first run also
+downloads the CVM fund quotas (about 25 MB, an official portal); the other
+public data it reads is in git.
 
 | Command | What it does |
 |---|---|
@@ -104,6 +126,7 @@ When the LLM answers are already cached, a run takes seconds and costs nothing.
 | `python scripts/rivet_demo.py --client albert --date 2025-05-07` | Copy the Rivet project with the run's inputs, to run the graphs in the Rivet app (see below) |
 | `python scripts/build_test_client.py` | Write the test client's statement from its holdings (real B3 closes of 07/05/2025) |
 | `python scripts/build_report.py` | Print the short report (`docs/report.md`) to `docs/report.pdf`, failing past 2 pages |
+| `python scripts/collect_deliverables.py` | Copy the runs' letters to `deliverables/` and print Albert's advisor sheet to PDF |
 | `python scripts/eval_letter.py --models gpt-4.1 gpt-4.1-mini --runs 5` | Measure one LLM step across models (also `eval_extraction`, `eval_macro_view`, `eval_recommend`) |
 | `python scripts/eval_judge.py --models gpt-4.1 gpt-5.4-mini --runs 3` | Measure the judge on labeled letters: how much of what is broken it fails, how much of what is fine it passes |
 | `pytest` | Run the 247 tests (no network, no LLM) |
@@ -270,6 +293,8 @@ case_enter/
 │   ├── judge/              Step 8: judge_schema.py · judge_checks.py · judge.py
 │   └── advisor/            Step 9: sheet.py (revisao.html) · templates/ (page, style, the one script)
 ├── scripts/                eval_*.py: measure each LLM step (and the judge) · build_report.py · rivet_demo.py · build_test_client.py
+│                           · collect_deliverables.py
+├── deliverables/           The letters and the advisor sheet, copied from the runs (output/ is not versioned)
 ├── tests/                  247 tests; fixtures/ holds the hand-made golden files
 ├── CHANGELOG.md            Every change, newest first: what, why, who decided, how it was checked
 ├── CLAUDE.md               The coding agent's working memory: rules, decisions, checked facts, status
@@ -279,7 +304,7 @@ case_enter/
 │   ├── pipeline.md          Each step in detail, with its measurements
 │   └── report.md            The case's short report (report.css, report.pdf)
 ├── data/                   Case inputs (see data/README.md); data/external/ is a download cache
-└── output/                 What each run writes (not versioned)
+└── output/                 What each run writes (not versioned, except the sample letters' LLM answers)
 ```
 
 ## Documentation

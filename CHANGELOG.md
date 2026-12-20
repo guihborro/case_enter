@@ -11,7 +11,41 @@ rules already agreed (`CLAUDE.md`, "Decisões").
 
 ## 2026-12-20
 
-### this commit · The README split in three: overview, decisions, engineering
+### this commit · Packaged for delivery: deliverables/, the sample letters' LLM answers, a deliverables table
+
+- **What:**
+  - `deliverables/`: Albert's letter (2 pages), his advisor sheet printed to
+    PDF (5 pages), and the test client's letter (2 pages), with a README saying
+    what each one is and where the case's other deliverables are. They are
+    copied there by `scripts/collect_deliverables.py`, which prints the sheet:
+    its HTML links to the run's other files, so a copy of the HTML alone would
+    have broken links.
+  - The LLM answers of the two sample letters (9 files, about 31 KB:
+    `*_llm.json`, `*_extraction.json`) are versioned with `git add -f`. The
+    `.gitignore` comment says why. A fresh clone then gives the same letters
+    without an API key, and `--refresh` asks the model again.
+  - `README.md` opens with "Deliverables": the case's four deliverables and
+    where each one is, then where the short report answers the four questions
+    for the meeting. The requirements say the key is needed only to ask the
+    model again. The command table and the project tree list the new script
+    and folder.
+- **Why:** `output/` is not in git, so someone who opened the repository could
+  not see the letter without running the pipeline. A run also needed a key,
+  and with a key the model could write a different letter from the one
+  delivered. This is delivery item 1.
+- **Decided by:** *Guilherme* ("Sim, empacote"), after agreeing that the
+  delivery goes as a reply to Enter's email with the two PDFs, the repository
+  as a zip, and the private GitHub link.
+- **Checked:**
+  - The script wrote the three PDFs (2, 5 and 2 pages), and the sheet's print
+    was looked at as a page.
+  - The nine answer files hold no key and no local path.
+  - A clone with no `.env` and no `node_modules` ran both clients. It
+    downloaded only the CVM files, and its letters equal this checkout's.
+  - 247 tests; ruff; every Markdown link.
+- **Albert's letter:** unchanged.
+
+### 20:30 · e5aaf97 · The README split in three: overview, decisions, engineering
 
 - **What:** the README went from 609 to 330 lines. Its text was moved, not
   rewritten:

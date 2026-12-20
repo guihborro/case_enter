@@ -1,0 +1,138 @@
+{
+  "cache_key": {
+    "inputs_sha256": "22f19bf7af72e13d5c3df7069d0c68c730801877a5366c8108e79f941602a6dc",
+    "rivet_graph_sha256": "e41cb18ad16a38f9016877560ec09eea6d7cd04ff6ffee225b54bc796d5d05e7"
+  },
+  "graph": "extract_statement",
+  "created_at": "2026-12-18T12:11:40",
+  "attempts": [
+    {
+      "attempt": 1,
+      "tokens": {
+        "prompt_tokens": 2365,
+        "completion_tokens": 1044,
+        "total_tokens": 3409
+      },
+      "failed_checks": []
+    }
+  ],
+  "answer": {
+    "client_name": "Beatriz Lima",
+    "account": "815302",
+    "advisor_name": "Antonio Bicudo",
+    "advisor_code": "A7699",
+    "snapshot_date": "2025-05-07",
+    "snapshot_time": "18:52",
+    "total_equity": 378020.2,
+    "total_invested": 346157.73,
+    "cash_available": 31862.47,
+    "stocks_total": {
+      "value": 199300.5,
+      "allocation_pct": 57.58
+    },
+    "funds_total": {
+      "value": 114709.38,
+      "allocation_pct": 33.14
+    },
+    "fixed_income_total": {
+      "value": 32147.85,
+      "allocation_pct": 9.29
+    },
+    "stocks": [
+      {
+        "ticker": "PETR4",
+        "position_value": 75725,
+        "allocation_pct": 21.88,
+        "reported_return_pct": -14.92,
+        "quantity": 2500,
+        "avg_price": 35.6,
+        "last_price": 30.29,
+        "investment_date": "2024-03-14"
+      },
+      {
+        "ticker": "WEGE3",
+        "position_value": 39852.5,
+        "allocation_pct": 11.51,
+        "reported_return_pct": 10.1,
+        "quantity": 950,
+        "avg_price": 38.1,
+        "last_price": 41.95,
+        "investment_date": "2023-08-10"
+      },
+      {
+        "ticker": "RADL3",
+        "position_value": 30875,
+        "allocation_pct": 8.92,
+        "reported_return_pct": -34.34,
+        "quantity": 1900,
+        "avg_price": 24.75,
+        "last_price": 16.25,
+        "investment_date": "2024-02-05"
+      },
+      {
+        "ticker": "MGLU3",
+        "position_value": 26829,
+        "allocation_pct": 7.75,
+        "reported_return_pct": -34.44,
+        "quantity": 3300,
+        "avg_price": 12.4,
+        "last_price": 8.13,
+        "investment_date": "2024-02-05"
+      },
+      {
+        "ticker": "TOTS3",
+        "position_value": 26019,
+        "allocation_pct": 7.52,
+        "reported_return_pct": 25.57,
+        "quantity": 700,
+        "avg_price": 29.6,
+        "last_price": 37.17,
+        "investment_date": "2023-11-21"
+      }
+    ],
+    "funds": [
+      {
+        "name": "Opportunity Capital FIF Ações",
+        "position_value": 52418.36,
+        "allocation_pct": 15.14,
+        "reported_return_pct": 9.2,
+        "invested_value": 48000,
+        "net_value": 51755.61,
+        "investment_date": "2023-06-12",
+        "quote_date": "2025-05-07"
+      },
+      {
+        "name": "JGP Strategy Advisory FIC FIM",
+        "position_value": 35906.12,
+        "allocation_pct": 10.37,
+        "reported_return_pct": 7.18,
+        "invested_value": 33500,
+        "net_value": 35545.2,
+        "investment_date": "2023-09-20",
+        "quote_date": "2025-05-07"
+      },
+      {
+        "name": "PIMCO Income Dólar FIC FIM IE",
+        "position_value": 26384.9,
+        "allocation_pct": 7.62,
+        "reported_return_pct": -5.77,
+        "invested_value": 28000,
+        "net_value": 26384.9,
+        "investment_date": "2024-12-03",
+        "quote_date": "2025-05-07"
+      }
+    ],
+    "fixed_income": [
+      {
+        "name": "CDB BANCO BTG PACTUAL S.A. - JAN/2027",
+        "position_value": 32147.85,
+        "allocation_pct": 9.29,
+        "invested_value": 28000,
+        "investment_date": "2024-01-18",
+        "application_date": "2024-01-18",
+        "maturity_date": "2027-01-18",
+        "rate": "102% CDI"
+      }
+    ]
+  }
+}

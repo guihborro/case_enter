@@ -1,0 +1,41 @@
+{
+  "cache_key": {
+    "inputs_sha256": "9212ed8eee18bac12493a1208fe3ef405a9192a5bc41c18e24dbc442a80662ee",
+    "rivet_graph_sha256": "5e33843bb94064115563ab100babe152b9055f02e105cb81adcd2cb413457034"
+  },
+  "graph": "judge_letter",
+  "created_at": "2026-12-18T23:56:07",
+  "attempts": [
+    {
+      "attempt": 1,
+      "tokens": {
+        "prompt_tokens": 1910,
+        "completion_tokens": 358,
+        "total_tokens": 2268
+      },
+      "failed_checks": []
+    }
+  ],
+  "answer": {
+    "clarity": {
+      "evidence": "O saldo parado em conta está em R$ 31.862,47 (8,4% do patrimônio), que deixou de render R$ 319,52 no mês se estivesse aplicado a 100% do CDI.",
+      "critique": "A frase é clara, mas o termo \"aplicado a 100% do CDI\" pode não ser totalmente intuitivo para quem não tem formação financeira, apesar de CDI ter sido explicado antes. Uma explicação rápida do que significa \"100% do CDI\" ajudaria ainda mais.",
+      "verdict": "pass"
+    },
+    "tone": {
+      "evidence": "Se quiser discutir os resultados do mês ou tirar dúvidas sobre as sugestões, estou à disposição. Fique à vontade para marcar um horário para conversarmos.",
+      "critique": "O tom é acolhedor, próximo e respeitoso, mostrando disponibilidade e abertura para o cliente.",
+      "verdict": "pass"
+    },
+    "no_pressure": {
+      "evidence": "Vale considerar os ajustes sugeridos pelo plano para equilibrar o portfólio. Sugerimos avaliar a redução de R$ 19.000,00 em PETR4, pois este investimento sozinho passa do limite que o perfil aceita para um só ativo.",
+      "critique": "As sugestões são apresentadas de forma consultiva, sem pressão, urgência ou promessa de resultado. O texto deixa claro que a decisão é do cliente.",
+      "verdict": "pass"
+    },
+    "explains_why": {
+      "evidence": "Sugerimos avaliar a redução de R$ 19.000,00 em PETR4, pois este investimento sozinho passa do limite que o perfil aceita para um só ativo.",
+      "critique": "Cada sugestão de ajuste vem acompanhada de uma justificativa clara, relacionada ao perfil do cliente ou ao cenário econômico.",
+      "verdict": "pass"
+    }
+  }
+}

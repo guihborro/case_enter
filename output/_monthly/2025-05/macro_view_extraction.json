@@ -1,0 +1,60 @@
+{
+  "cache_key": {
+    "inputs_sha256": "e2a65f12d7ac9e377bbdb20706504351a0a7d9790bc2570b21207bd8bd21a917",
+    "rivet_graph_sha256": "522a959ce16997c823f91041af03ec59fe83844a046feaf2b4861bb449880042"
+  },
+  "graph": "read_macro_view",
+  "created_at": "2026-12-14T22:42:34",
+  "attempts": [
+    {
+      "attempt": 1,
+      "tokens": {
+        "prompt_tokens": 12654,
+        "completion_tokens": 466,
+        "total_tokens": 13120
+      },
+      "failed_checks": []
+    }
+  ],
+  "answer": {
+    "report_date": "2025-02-06",
+    "themes": [
+      {
+        "theme": "selic",
+        "direction": "rising",
+        "summary": "XP projects the Selic rate to reach 15,50% at the end of 2025, with hikes of 1,00-0,75-0,50 p.p. in the next three Copom meetings.",
+        "evidence": "Vemos a taxa Selic terminal em 15,50%, com altas de 1,00-0,75-0,50 p.p. nas próximas três reuniões de política monetária."
+      },
+      {
+        "theme": "inflation",
+        "direction": "above_target",
+        "summary": "XP forecasts IPCA inflation at 6,1% for 2025, above the 3% target and the 4,5% upper tolerance band.",
+        "evidence": "Mantivemos a projeção de 6,1% para o IPCA de 2025."
+      },
+      {
+        "theme": "activity",
+        "direction": "slowing",
+        "summary": "XP expects GDP growth to slow from 3,6% in 2024 to 2,0% in 2025.",
+        "evidence": "Projetamos avanço de 2,0% para o PIB de 2025, após aumento de 3,6% em 2024."
+      },
+      {
+        "theme": "brl",
+        "direction": "weakening",
+        "summary": "XP projects the exchange rate at 6,20 reais per dollar at the end of 2025, up from 6,17 at the end of 2024.",
+        "evidence": "projetamos a taxa de câmbio em 6,20 reais por dólar no final de 2025 e 6,40 reais por dólar no final de 2026"
+      },
+      {
+        "theme": "commodity_prices",
+        "direction": "falling",
+        "summary": "XP maintains a bearish view for international commodity prices in 2025.",
+        "evidence": "mantemos a visão baixista para os preços internacionais das commodities."
+      },
+      {
+        "theme": "fiscal_risk",
+        "direction": "rising",
+        "summary": "XP expects public debt to continue rising, reaching 80,3% of GDP in 2025 and 83,9% in 2026, with ongoing concerns about fiscal sustainability.",
+        "evidence": "A dívida pública continuará a subir em ritmo acelerado, ampliando preocupações sobre a sustentabilidade fiscal."
+      }
+    ]
+  }
+}
