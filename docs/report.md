@@ -56,7 +56,7 @@ an issue above, and each choice of model was measured.
 | 3 · Research view | LLM, once a month: closed list of directions + literal quote | Code checks every quote and number against the report |
 | 4 · Profile rules | Code: rules written once in YAML; Tesouro bonds at the day's rate | Suitability is compliance: the same answer for every moderate client |
 | 5 · Plan | LLM chooses among the candidates code allows (27 checks) | Judgment goes to the LLM; limits and amounts go to code |
-| 6 · Letter | LLM writes from a fact sheet (28 checks) | Each number formatted by code, with a source and a word naming it; terms explained; it suggests, never orders |
+| 6 · Letter | LLM writes from a fact sheet (28 checks) | Numbers formatted by code, each with a source and a naming word; terms explained; suggests, never orders |
 | 7 · PDF | Code: HTML, its own font, 3 SVG charts, Chromium (3 checks) | Two pages on any computer: past that a chart is left out, never text; an email draft carries it |
 | 8 · Judge | A second LLM: pass or fail, with a critique | Clarity, tone, pressure and a reason per move: what code cannot check |
 | 9 · Advisor sheet | Code | What to confirm, why each suggestion, where each number comes from |
@@ -98,13 +98,14 @@ an issue above, and each choice of model was measured.
     reaches the plan.
 - **Hybrid by design.** Prompts live in Rivet graphs (versioned, English,
     temperature 0, JSON schema, locked by a test); Python does the rest.
-    Answers are cached by inputs and graph, so a rerun costs nothing.
 
 **Result for Albert.**
 
 - **The month:** +5.33% on the assets with public data (87% of the invested
-    total), against the CDI's 1.00%; stocks +17.34% against the Ibovespa's
-    +6.22%, rebounding from the tariff fall of early April. No asset lost.
+    total; Brave I by its May report, published after the letter's date, as
+    the letter says), against the CDI's 1.00%; stocks +17.34% against the
+    Ibovespa's +6.22%, rebounding from the tariff fall of early April. No asset
+    lost.
 - **The plan:** reduce Brave by R$ 12,000 and Riza by R$ 10,000 (to go on
     next month), and invest R$ 77,300 (CDB 48%, Tesouro IPCA+ 2029 at
     IPCA + 7.47% 32%, Ibiuna 20%). Idle cash
@@ -112,9 +113,8 @@ an issue above, and each choice of model was measured.
     inside its band. The two stocks outside the profile (MRFG3, HAPV3) become
     "let's talk", never "sell".
 - **Cost:** about US$ 0.07 per letter with the judge, plus US$ 0.03 a month
-    for the research view, shared by all clients. 247 automated tests; a
-    made-up aggressive client with a month of losses ran with just a new
-    profile.
+    for the research view, shared by all clients. 247 tests; a made-up
+    aggressive client in a month of losses ran on a new profile alone.
 
 ## 3. Rollout and impact
 
@@ -140,9 +140,8 @@ an issue above, and each choice of model was measured.
 - **Real recommendations.** Tesouro bonds are already named with the day's
     rate; CDBs and funds need XP's product shelf and model portfolios. Add the
     other profiles as YAML reviewed by compliance.
-- **Advisor queue.** Today a sheet and a YAML file per letter; next, a queue of
-    letters ordered by alerts and judge verdicts, whose buttons write the same
-    decisions. The advisors' decisions feed the evaluation.
+- **Advisor queue.** From a sheet per letter to a queue ordered by alerts and
+    judge verdicts, whose buttons write the same decisions and feed the evaluation.
 - **Evaluation at scale.** From five plan situations to 30–50 clients with
     edge cases on every prompt or model change; the judge calibrated on
     advisors' labels.

@@ -11,7 +11,44 @@ rules already agreed (`CLAUDE.md`, "Decisões").
 
 ## 2026-12-20
 
-### this commit · The small public data files are in git: a clone runs without asking Yahoo
+### this commit · Key decisions, trade-offs and known limits, written down
+
+- **What:**
+  - `README.md` has two new sections, linked from its contents.
+    - "Key decisions and trade-offs": 13 decisions, each with what it gains and
+      what it gives up. Among them: code computes every number, Python with
+      Rivet, gpt-4.1 by measurement, one correction then stop, the profile as
+      rules, the research read not obeyed, only data public on the date, gradual
+      moves, the advisor decides, two pages always.
+    - "Known limits": 11 items. The first is Brave I's month, from a report
+      published after the letter's date. The others: the month window, the
+      statement from April 2024, our numbers in the profile, generic CDBs, fund
+      fees not compared, the plan varying between runs, the jargon quote, one
+      kind of incoherence checked, one client per run, macOS and Linux not run.
+  - `docs/report.md`: the month's result says that Brave I's return comes from
+    its May report, published after the letter's date, as the letter says.
+    Four phrases were shortened to stay within two pages, and none of them lost
+    a fact: the cache sentence (in the README), the test count's wording, the
+    advisor queue, the letter row of the table.
+- **Why:** Enter's email says the presentation explores "cálculos,
+  recomendações, arquitetura e principais trade-offs". Before this, the
+  decisions were spread over `CLAUDE.md`, `docs/pipeline.md` and this file, and
+  no section said what each one costs. Brave's month was explained only in
+  `docs/pipeline.md`, while the short report said "+5.33% on the assets with
+  public data".
+- **Decided by:** *Guilherme*: delivery item 5 ("Sim, comece pelo 5"), and
+  Brave keeping May's report, said openly.
+- **Checked:**
+  - Every number in the new sections was taken from the files that hold it:
+    the profile YAML (30% cap, 20% monthly limit), `recommendations.json`
+    (37.93% after the plan), the measurement tables in `docs/pipeline.md`
+    (10/10 and 9/10 letters accepted).
+  - Report rebuilt: 2 pages. The first draft had 3, and a script that measures
+    each line of the page found which phrases to shorten.
+  - 247 tests; ruff.
+- **Albert's letter:** unchanged.
+
+### 19:40 · 64a6b48 · The small public data files are in git: a clone runs without asking Yahoo
 
 - **What:** the 29 files the letters of 07/05/2025 read from Banco Central (CDI,
   IPCA), Tesouro Transparente (bonds on sale that day) and Yahoo Finance (B3 and
