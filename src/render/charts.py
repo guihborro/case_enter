@@ -109,6 +109,7 @@ def month_returns_chart(facts: dict[str, str]) -> str | None:
     right = RETURNS_WIDTH - (room if high > 0 else 0)
 
     def x(value: float) -> float:
+        """The horizontal position of a value on this chart's scale."""
         return left + (value - low) / (high - low) * (right - left)
 
     row, bar, gap = 19, 11, 9
@@ -157,6 +158,7 @@ def contribution_chart(rows: list[tuple[str, str]]) -> str | None:
     right = ALLOCATION_WIDTH - (room if high > 0 else 0)
 
     def x(value: float) -> float:
+        """The horizontal position of a value on this chart's scale."""
         return left + (value - low) / (high - low) * (right - left)
 
     row, bar = 17, 10
@@ -221,6 +223,7 @@ def allocation_chart(facts: dict[str, str], allocation_after: dict) -> str | Non
     left, right = max(ALLOCATION_LABEL_WIDTH, _room([name for _, name in rows]) + 8) + room, ALLOCATION_WIDTH - room
 
     def x(value: float) -> float:
+        """The horizontal position of a value on this chart's scale."""
         return left + value / highest * (right - left)
 
     # An arrowhead shows the direction of each change, from today to after the moves.

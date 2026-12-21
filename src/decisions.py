@@ -51,6 +51,7 @@ class Decisions:
         return {k: list(v) if isinstance(v, tuple) else v for k, v in asdict(self).items()}
 
     def __bool__(self) -> bool:
+        """True when the advisor decided anything: an empty file changes nothing."""
         return any((self.remove, self.keep, self.confirmed, self.note))
 
 

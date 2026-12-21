@@ -17,6 +17,7 @@ copied with only the model changed.
 
 import sys
 from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # run as a script from any folder
@@ -32,11 +33,12 @@ MACRO = MacroView.model_validate(read_json(monthly_output_dir("2025-05") / "macr
 CLIENTS = ["albert", "beatriz"]
 
 
-def one_run_for(client: str):
+def one_run_for(client: str) -> Callable[[Path, Path], dict]:
     """The function that writes one client's letter once and keeps its text and failed checks."""
     ctx, inputs, assemble, _ = prepare(client_output_dir(client, "2025-05"), MACRO)
 
     def one_run(project: Path, cache_file: Path) -> dict:
+        """Write the letter once and keep its text and failed checks."""
         record, letter, checks = write_and_check(ctx, inputs, assemble, cache_file, refresh=True, project_file=project)
         answer = record["answer"]
         return {

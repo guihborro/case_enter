@@ -11,7 +11,33 @@ rules already agreed (`CLAUDE.md`, "Decisões").
 
 ## 2026-12-20
 
-### this commit · A test from scratch, following the README; Windows activate fixed
+### this commit · Final review before delivery: docstrings on inner functions, a letter's token count
+
+- **What:**
+  - A docstring on the 8 functions that had none: inner helpers (`x` in the
+    charts, `print_with`, `one_run`) and two special methods. Also the return
+    type of `scripts/eval_letter.py`'s `one_run_for`. Now every one of the 335
+    functions has a docstring, as CLAUDE.md says.
+  - `docs/engineering.md`: a letter costs about US$ 0.06 to 0.09, not "≈16
+    thousand tokens". It is about 21 thousand tokens when every step passes on
+    the first try, and 31 thousand for Albert's delivered letter: its first
+    draft left "nota de crédito" unexplained, and the glossary check asked for
+    the correction.
+- **Why:** Guilherme asked for one more review of the whole project against
+  the case before the zip and the email.
+  - The review read again the brief, Enter's email, the letter, the report,
+    the Rivet graphs, the code, the documentation and the git history.
+  - These two were the only gaps found.
+- **Decided by:** Claude, in the review Guilherme asked for.
+- **Checked:**
+  - 247 tests; ruff (lint and format).
+  - Albert's run from cache: 28 checks, 783 words, 2 pages.
+  - An AST count: no function without a docstring.
+  - The tokens were recounted from the saved LLM answers.
+  - In the 35 commits: no API key, no `.env`, no personal email, no home path.
+- **Albert's letter:** unchanged.
+
+### 20:56 · 2020afe · A test from scratch, following the README; Windows activate fixed
 
 - **What:** one line in the README's Windows setup, before `activate`:
   `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`. It applies to

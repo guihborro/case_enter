@@ -41,6 +41,7 @@ class ChecksFailed(Exception):
     step = "step"
 
     def __init__(self, failures: list[Check], report: Path) -> None:
+        """Keep the failed checks and the file that reports them."""
         self.failures = failures
         self.report = report
         super().__init__(f"{len(failures)} {self.step} check(s) failed; see {report}")

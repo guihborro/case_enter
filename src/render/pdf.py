@@ -127,6 +127,7 @@ def build_pdf(out_dir: Path) -> Path:
     pdf_file, rejected_pdf = out_dir / "letter.pdf", out_dir / "letter_rejected.pdf"
 
     def print_with(leave_out: frozenset[str]) -> int:
+        """Print the letter without the charts named and return the number of pages."""
         html = letter_html(letter, allocation_after, headings, leave_out)
         (out_dir / "letter.html").write_text(html, encoding="utf-8")
         print_pdf(html, pdf_file)

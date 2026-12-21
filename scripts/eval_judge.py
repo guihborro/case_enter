@@ -146,6 +146,7 @@ def main() -> None:
         for case in cases():
 
             def one_run(project: Path, cache_file: Path, text: str = case["text"]) -> dict:
+                """Judge this letter once and keep each criterion's verdict."""
                 record, review, checks = judge_text(text, cache_file, refresh=True, project_file=project)
                 found = {c: getattr(review, c).verdict for c in CRITERIA} if review else {}
                 return {
