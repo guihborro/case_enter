@@ -39,11 +39,12 @@ attempts.
 | Letter | gpt-4.1 | 5/5 | 5/5 | Compared the month with the CDI in 5/5 | gpt-4.1-mini: compared with the CDI in 1/5, twice as slow |
 | Judge (19/12/2026) | gpt-4.1 | 54/54 | 54/54 | Failed 41 of 48 criteria broken on purpose (85%) and passed 24 of 24 sound ones (100%), 3 runs per letter. A fifth criterion (honesty about losses) caught 0 of 4 and was dropped: a letter check covers it | gpt-5.4-mini: 88% and 83% |
 
-At list prices, a letter costs about US$ 0.06 to 0.09 with the judge: about 21
-thousand tokens when every step passes on the first try, and 31 thousand for
-Albert's delivered letter, whose first draft left "nota de crédito" unexplained
-and needed its one correction. The research view adds US$ 0.03 a month, shared
-by all clients. Rivet's own
+At list prices, a letter costs about US$ 0.06 with the judge (about 21
+thousand tokens, Albert's delivered letter) when every step passes on the
+first try, and up to about US$ 0.09 when steps need their one correction (31
+thousand tokens for an earlier version of his letter, whose first draft left
+"nota de crédito" unexplained). The research view adds US$ 0.03 a month,
+shared by all clients. Rivet's own
 cost field came out 1,000 times too small, so only tokens are logged. The
 details, and what reading the answers taught the checks, are in
 [docs/pipeline.md](pipeline.md).

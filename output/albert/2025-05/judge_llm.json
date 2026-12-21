@@ -1,40 +1,40 @@
 {
   "cache_key": {
-    "inputs_sha256": "c6d3dee60b7d99d1bfe6e59f739cb5dfdcb5bd164d51af15402fa5afddf1d342",
+    "inputs_sha256": "38fddb6e0e305643ad51f032ddf01053e48afc905e1676238ff5bc454fc97214",
     "rivet_graph_sha256": "5e33843bb94064115563ab100babe152b9055f02e105cb81adcd2cb413457034"
   },
   "graph": "judge_letter",
-  "created_at": "2026-12-18T23:55:41",
+  "created_at": "2026-12-20T22:24:22",
   "attempts": [
     {
       "attempt": 1,
       "tokens": {
-        "prompt_tokens": 1807,
-        "completion_tokens": 383,
-        "total_tokens": 2190
+        "prompt_tokens": 1827,
+        "completion_tokens": 310,
+        "total_tokens": 2137
       },
       "failed_checks": []
     }
   ],
   "answer": {
     "clarity": {
-      "evidence": "Essas sugestões seguem porque o perfil pede nota de crédito (a avaliação de uma agência sobre o risco de quem deve não pagar) confirmada e limites para crédito privado (dívida de empresas), e o cenário de economia mais lenta aumenta o risco desses investimentos.",
-      "critique": "O trecho explica termos técnicos como 'nota de crédito' e 'crédito privado' entre parênteses, facilitando o entendimento para quem não tem formação financeira. O texto todo segue esse padrão de clareza.",
+      "evidence": "O saldo parado em conta está em R$ 74.672,62, o que representa 19,3% do patrimônio, e deixou de render R$ 748,82 no mês se estivesse aplicado ao CDI.",
+      "critique": "A frase é longa, mas está clara e explica o termo CDI. O leitor leigo consegue acompanhar o raciocínio.",
       "verdict": "pass"
     },
     "tone": {
-      "evidence": "Se quiser conversar sobre as sugestões ou tirar dúvidas sobre algum investimento, estou à disposição. Fique à vontade para marcar um horário para falarmos com calma.",
-      "critique": "O tom é próximo, respeitoso e acolhedor, tratando o cliente como 'você' e mostrando disponibilidade para conversar.",
+      "evidence": "Se quiser conversar sobre os ajustes sugeridos ou tirar dúvidas sobre algum investimento, estou à disposição. Fique à vontade para marcar um horário para falarmos com calma.",
+      "critique": "O tom é acolhedor, próximo e respeitoso, mostrando disponibilidade e atenção ao cliente.",
       "verdict": "pass"
     },
     "no_pressure": {
-      "evidence": "Para alinhar a carteira ao perfil Moderado e ao cenário, sugerimos avaliar reduzir R$ 12.000,00 em Brave I e R$ 10.000,00 em Riza Lotus Plus.",
-      "critique": "O texto sugere movimentos e deixa claro que são sugestões para avaliar, sem impor urgência ou pressão. O cliente é convidado a conversar e decidir junto.",
+      "evidence": "Vale considerar os ajustes sugeridos para alinhar a carteira ao perfil Moderado e ao cenário atual.",
+      "critique": "A carta sugere ajustes de forma leve, sem impor urgência ou pressão, deixando claro que a decisão é do cliente.",
       "verdict": "pass"
     },
     "explains_why": {
-      "evidence": "Essas sugestões seguem porque o perfil pede nota de crédito (a avaliação de uma agência sobre o risco de quem deve não pagar) confirmada e limites para crédito privado (dívida de empresas), e o cenário de economia mais lenta aumenta o risco desses investimentos.",
-      "critique": "Cada sugestão de ajuste vem acompanhada de uma explicação clara, conectando o motivo ao perfil do cliente e ao cenário econômico. Isso ajuda o cliente a entender o porquê das recomendações.",
+      "evidence": "O plano propõe reduzir R$ 12.000,00 em Brave I, pois não há confirmação da nota de crédito (a avaliação de uma agência sobre o risco de quem deve não pagar) exigida pelo perfil e o cenário é desfavorável para esse tipo de fundo.",
+      "critique": "Cada sugestão de ajuste vem acompanhada de uma justificativa clara, relacionada ao perfil do cliente e ao cenário atual.",
       "verdict": "pass"
     }
   }

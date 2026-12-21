@@ -11,7 +11,50 @@ rules already agreed (`CLAUDE.md`, "Decisões").
 
 ## 2026-12-20
 
-### this commit · Final review before delivery: docstrings on inner functions, a letter's token count
+### this commit · The letter compares like with like, and says "100% do CDI" in plain words
+
+- **What:**
+  - **The letter's prompt** (`write_letter`, the month paragraph) has one new
+    rule: compare assets only by the same measure, % with %, reais with
+    reais, since a large position can gain more reais with a smaller return.
+  - **The idle-cash fact** (`src/letter/facts.py`, `cash_missed`) now says
+    "teria rendido no mês se estivesse aplicado rendendo o mesmo que o CDI".
+    It used to say "se rendesse 100% do CDI".
+  - Both letters were written again (the cache depends on the graph and the
+    fact sheet), so the deliverables, the versioned LLM answers, the README's
+    sample run (826 words) and the cost sentence in `docs/engineering.md`
+    changed with them.
+- **Why:** Guilherme asked what could clearly be improved and fixed fast.
+  - **The comparison:** Albert's letter said Brave I and Riza "tiveram ganhos
+    menores, de R$ 924,20 e R$ 1.090,51", right after funds named by their
+    return in %. In reais, both gained more than Constellation (R$ 902,18), as
+    the chart below the paragraph shows. The sentence mixed % and R$, and was
+    wrong to a reader who checks.
+  - **The jargon:** when written again, the test client's judge failed
+    clarity on "aplicado a 100% do CDI", jargon with no explanation. Albert's
+    letter had the same words and its judge had let them pass. They came from
+    our own fact, so the fact now says it plainly, as with other terms the
+    judge found.
+- **Decided by:** Claude, in the review Guilherme asked for ("algo que tá meio
+  ruim e dá pra gente resolver rápido").
+- **Checked:**
+  - Both letters were accepted on the first try: 28 checks, 2 pages with the
+    3 charts, and the judge passed 4 of 4.
+  - Both letters were read in full against the old ones. The data, the plan
+    and every amount are unchanged; only the wording changed.
+  - Albert's letter is clearer in three places:
+    - no % against R$;
+    - the scenario now links slower growth to private-credit funds, the same
+      reason the plan reduces Brave and Riza. The old letter said a higher
+      Selic favors CDI-linked investments, then suggested reducing Riza, a DI
+      fund;
+    - each reduction has its own reason.
+  - 247 tests; ruff; the deliverables collected again (2, 2 and 5 pages).
+- **Albert's letter:** new wording, 582 words by the LLM (826 with the table
+  and the footer); the same numbers and plan. It now passes every step on
+  the first try: about 21 thousand tokens, US$ 0.06.
+
+### 22:13 · d197b8d · Final review before delivery: docstrings on inner functions, a letter's token count
 
 - **What:**
   - A docstring on the 8 functions that had none: inner helpers (`x` in the

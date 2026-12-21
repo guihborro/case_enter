@@ -103,7 +103,7 @@ Client: albert | reference date: 2025-05-07 | output: output\albert\2025-05
     - selic rising, inflation above_target, activity slowing, brl weakening, commodity_prices falling, fiscal_risk rising
   [done] candidates  -> candidates.json (profile Moderado: 14 candidates, 3 items to review)
   [done] recommend   -> recommendations.json (5 moves: purchases R$ 77.300,00, reductions R$ 22.000,00)
-  [done] letter      -> letter.json (28 checks passed, 783 words; text in letter.txt)
+  [done] letter      -> letter.json (28 checks passed, 826 words; text in letter.txt)
     - confirm before sending [matured_bond]: CDB BANCO C6 CONSIGNADO S.A. - SET/2024 venceu em 05/09/2024 ...
   [done] render      -> letter.pdf (2 pages, 3 checks passed; the page itself in letter.html)
   [done] email       -> email.eml (PDF attached; the advisor adds the client's address and sends)
@@ -269,7 +269,7 @@ case_enter/
 │   ├── universe.csv             What may be suggested to buy
 │   ├── research_mapping.yaml    Macro theme + direction -> favorable / unfavorable segments
 │   ├── asset_master.csv         Each holding's class, CNPJ and ticker history
-│   └── letter.yaml              The letter's fixed texts (headings, greeting, signature, legal notice), the glossary and the email's
+│   └── letter.yaml              The letter's fixed texts (headings, greeting, signature, legal notice), the glossary, and the email's text
 ├── rivet/
 │   ├── monthly_letter.rivet-project   The 5 LLM graphs: prompts, model, output schema
 │   └── run_graph.mjs                  Runs one graph with @ironclad/rivet-node

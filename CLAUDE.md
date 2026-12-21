@@ -115,6 +115,9 @@ The case prescribes no code structure (only constraints and deliverables). Patte
   vai subir"), "mais segura", "para garantir que..." and the legal notice. Before, it was a list of
   phrases, and "Os retornos são garantidos." passed.
 - The letter never mentions a chart: a chart may be left out to fit in 2 pages.
+- The letter compares assets only by the same measure, % with %, R$ with R$ (20/12/2026, a prompt
+  rule). "Ganhos menores, de R$ 924,20 e R$ 1.090,51" next to funds in % was wrong in reais. The
+  idle-cash fact says "rendendo o mesmo que o CDI", not "100% do CDI" (jargon the judge flagged).
 - The month names the largest loss and its size (R$ or %): the judge did not catch a loss hidden
   or softened ("um leve recuo"), so it became a code check.
 - Every number has a source (`Fact.source`, in Portuguese) in `letter.json` and on the advisor sheet;
@@ -373,6 +376,7 @@ The case prescribes no code structure (only constraints and deliverables). Patte
    PDF), the sample letters' LLM answers versioned (a clone needs no key), a deliverables table atop
    the README. Test from scratch done: a GitHub clone installed by the README gave identical letters
    without a key, and with `--refresh` passed everything with the plan's CDB/IPCA+ shares swapped;
-   Windows `activate` needed `Set-ExecutionPolicy -Scope Process` (added). Still open: the zip and
-   the email (delivery order: 5 → 8 → 7 → 1 → 2 → email to Clara, replying to her 14/12 email
+   Windows `activate` needed `Set-ExecutionPolicy -Scope Process` (added). Final review: docstrings,
+   both letters written again (compare like with like; no "100% do CDI"): Albert 826 words, Beatriz
+   786, 1st try, judge 4/4, plan unchanged. Still open: sending the email (delivery order: 5 → 8 → 7 → 1 → 2 → email to Clara, replying to her 14/12 email
    with the two PDFs, the repository as a zip, and the private GitHub link).

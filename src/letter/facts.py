@@ -185,7 +185,7 @@ def _total_facts(metrics: dict) -> list[Fact]:
         ),
         Fact(
             "cash_missed",
-            "Quanto o saldo parado deixou de render no mês se rendesse 100% do CDI",
+            "Quanto o saldo parado teria rendido no mês se estivesse aplicado rendendo o mesmo que o CDI",
             br.brl(cash["cdi_income_missed"]),
             CASH + ["cdi", "rend"],
             f"Cálculo do código: saldo × CDI de {_window(metrics)} (Banco Central, série SGS 12), antes de impostos",
