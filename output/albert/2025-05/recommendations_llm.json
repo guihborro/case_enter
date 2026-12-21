@@ -1,7 +1,7 @@
 {
   "cache_key": {
     "inputs_sha256": "99f566ef6908f5a90b89b717c80334b37fedb4fb81cfda9a6d117919b6e34e42",
-    "rivet_graph_sha256": "dec006cec4de18f9da84350382b3c08e384f887054cba73de95c536ebff198d5"
+    "rivet_graph_sha256": "7ce9dff2e806e41b22165eb8e237dea0c5501ad3a835cf44d8f68b992952dce6"
   },
   "graph": "recommend",
   "created_at": "2026-12-18T19:31:22",

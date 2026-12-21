@@ -1,7 +1,7 @@
 {
   "cache_key": {
     "inputs_sha256": "4d4eae53ad81ce4b7f0511af04a9a93c44bc8a2bd10447f5af569bfb9fbbc7c6",
-    "rivet_graph_sha256": "6aafafde13af0bfd6c2ae72757a4bfcd6410cf178cee3b7cebde7deb4050e0ca"
+    "rivet_graph_sha256": "5502536f9b2540d29a848e4fdc42c1a77a5714686cea049e0eee509751cd7c61"
   },
   "graph": "write_letter",
   "created_at": "2026-12-20T22:24:16",

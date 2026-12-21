@@ -11,7 +11,38 @@ rules already agreed (`CLAUDE.md`, "Decisões").
 
 ## 2026-12-20
 
-### this commit · The letter compares like with like, and says "100% do CDI" in plain words
+### this commit · The Rivet project as Guilherme saved it in the Rivet app; the saved answers follow it
+
+- **What:**
+  - `rivet/monthly_letter.rivet-project` is now the file Guilherme saved in the
+    Rivet app at 23:16. The app wrote the file in its own format.
+  - The nine saved LLM answers (`output/**/*_llm.json`, `*_extraction.json`)
+    now carry the new fingerprint of their graph (`rivet_graph_sha256`); one
+    line changes in each. No model was called.
+- **Why:**
+  - Guilherme checked the file in the app and wants it in the delivery ("AS
+    ALTERAÇÕES TINHAM SIDO FEITAS POR MIM... NÃO MEXA NELES"; "cria ou
+    ajusta o .zip de novo").
+  - A cached answer is reused only for the same inputs and the same graph
+    fingerprint. The new file changed the fingerprint of all five graphs, so a
+    clone would have asked the model again: a different letter with a key,
+    none without one.
+  - Claude had first restored the file from git without asking. That was
+    wrong, and the file was put back byte for byte.
+- **Decided by:** *Guilherme*.
+- **Checked:**
+  - Every block of the five graphs was compared with the previous version.
+    The prompts, models, temperatures, schemas and connections are the same.
+    The difference found in the parsed file is the empty `data` the app
+    drops from the five "Parse JSON" blocks.
+  - So each answer still belongs to the prompt that produced it. A re-key was
+    done only where the stored fingerprint matched the previous graph.
+  - Both clients ran with no API key; both letters equal the delivered ones.
+  - `tests/test_rivet.py` (models, temperature 0, nothing set at run time)
+    passes on the new file, and so do all 247 tests; ruff.
+- **Albert's letter:** unchanged.
+
+### 22:26 · c505a22 · The letter compares like with like, and says "100% do CDI" in plain words
 
 - **What:**
   - **The letter's prompt** (`write_letter`, the month paragraph) has one new
